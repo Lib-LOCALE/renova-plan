@@ -251,7 +251,10 @@ class Editor {
       this.gestureEnd = () => {
         const b = this.measure!.b;
         this.tip = tool === 'measure' ? this.tip : null;
-        if (tool === 'dim' && dist(a, b) > 0.05) app.commit((p) => void p.dims.push({ id: uid('d'), level: app.level, a, b, offset: -0.2 }));
+        if (tool === 'dim' && dist(a, b) > 0.05) {
+          app.showDims = true;
+          app.commit((p) => void p.dims.push({ id: uid('d'), level: app.level, a, b, offset: -0.2 }));
+        }
         if (tool === 'calibrate' && dist(a, b) > 0.05) this.calibration = { a, b };
         if (tool !== 'measure') this.measure = null;
       };
