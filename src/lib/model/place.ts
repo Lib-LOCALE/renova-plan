@@ -25,7 +25,7 @@ export const ROOM_PRESETS: RoomPreset[] = [
 ];
 
 // Ces meubles se posent librement ; les autres viennent s'adosser au mur le plus proche.
-const FREE = new Set(['coffee-table', 'dining-table', 'rug', 'island', 'plant', 'office-chair', 'bathtub-free']);
+const FREE = new Set(['coffee-table', 'dining-table', 'rug', 'island', 'plant', 'office-chair', 'bathtub-free', 'wire-coffee-table', 'high-chair', 'dining-wood-set', 'bar-stool']);
 const BACK_AT_FRONT = new Set(['sofa', 'armchair', 'chair']);
 const grid = (v: number, s = 0.05) => Math.round(v / s) * s;
 const walls = (p: Project, level: string, phase: Phase) => p.walls.filter((w) => w.level === level && visibleIn(w.status, phase));

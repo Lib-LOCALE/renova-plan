@@ -97,6 +97,53 @@ export function itemSymbol(kind: string, w: number, d: number): string {
         .join('');
       return base(0.01) + posts + line(x + 0.05, y / 3, -x - 0.05, y / 3) + line(x + 0.05, -y / 3, -x - 0.05, -y / 3);
     }
+    case 'baby-bed': {
+      const bars = Array.from({ length: 7 }, (_, i) => x + 0.14 + (i * (w - 0.28)) / 6)
+        .map((bx) => line(bx, y, bx, y + 0.05) + line(bx, -y - 0.05, bx, -y))
+        .join('');
+      return base(0.03) + rect(x + 0.05, y + 0.05, w - 0.1, d - 0.1, 'fd', 0.02) + bars;
+    }
+    case 'kallax-4x6':
+      return base(0.01) + line(-w / 4, y, -w / 4, -y) + line(0, y, 0, -y) + line(w / 4, y, w / 4, -y) + line(x, -y - 0.04, -x, -y - 0.04);
+    case 'bamboo-rack':
+      return base(0.02) + line(x + 0.04, 0, -x - 0.04, 0) + [-0.22, 0, 0.22].map((hx) => line(hx, -0.07, hx, 0.07)).join('');
+    case 'changing-table':
+      return base(0.02) + rect(x + 0.08, y + 0.06, w - 0.16, d - 0.12, 'fd', 0.04);
+    case 'kids-bookcase':
+      return base(0.01) + line(x + 0.03, y / 2, -x - 0.03, y / 2) + line(x + 0.03, 0, -x - 0.03, 0) + line(x + 0.03, -y / 2, -x - 0.03, -y / 2);
+    case 'gaming-desk':
+      return (
+        base(0.015) +
+        rect(x + 0.04, y + 0.08, 0.22, 0.44, 'fd', 0.01) +
+        line(-0.56, y + 0.2, -0.02, y + 0.14) +
+        line(0.02, y + 0.14, 0.56, y + 0.2) +
+        rect(-0.22, -y - 0.22, 0.44, 0.14, 'fd', 0.01)
+      );
+    case 'indus-shelf-tall':
+      return base(0.01) + [-1, 1].flatMap((a) => [-1, 1].map((b) => rect(a * (w / 2 - 0.02) - 0.015, b * (d / 2 - 0.02) - 0.015, 0.03, 0.03, 'fd'))).join('') + line(x, 0, -x, 0);
+    case 'indus-bookcase-3':
+      return base(0.01) + line(-w / 6, y, -w / 6, -y) + line(w / 6, y, w / 6, -y) + line(x, 0, -x, 0);
+    case 'corner-sofa':
+      return (
+        `<path class="fu" d="M${n(x)} ${n(y)}H${n(-x)}V${n(y + 0.95)}H${n(x + 0.98)}V${n(-y)}H${n(x)}Z"/>` +
+        line(x + 0.2, y + 0.24, -x - 0.22, y + 0.24) +
+        line(x + 0.2, y + 0.24, x + 0.2, -y - 0.06) +
+        line(-x - 0.22, y + 0.05, -x - 0.22, y + 0.9) +
+        line(x + 0.98, y + 0.24, x + 0.98, y + 0.95) +
+        line(0.18, y + 0.24, 0.18, y + 0.95)
+      );
+    case 'tv-living-set':
+      return base(0.015) + rect(-0.72, y + 0.02, 1.44, 0.05, 'fu', 0.008) + line(-w / 6, -y - 0.05, -w / 6, -y) + line(w / 6, -y - 0.05, w / 6, -y);
+    case 'indus-shelf-light':
+      return base(0.01) + line(x + 0.04, y, x + 0.04, -y) + line(-x - 0.04, y, -x - 0.04, -y) + line(x, 0, -x, 0);
+    case 'wire-coffee-table':
+      return circle(0, 0, w / 2, 'fu') + circle(0, 0, w * 0.36);
+    case 'high-chair':
+      return base(0.04) + rect(x + 0.06, y + 0.08, w - 0.12, d * 0.56, 'fd', 0.03) + line(x + 0.05, -y - 0.1, -x - 0.05, -y - 0.1);
+    case 'dining-wood-set':
+      return base(0.02) + [-0.3, 0.3].flatMap((k) => [circle(w * k, y - 0.14, 0.14), circle(w * k, -y + 0.14, 0.14)]).join('');
+    case 'bar-stool':
+      return circle(0, 0, w * 0.42, 'fu') + line(x + 0.07, y + 0.05, -x - 0.07, y + 0.05);
     default:
       return base() + line(x + 0.04, 0, -x - 0.04, 0);
   }

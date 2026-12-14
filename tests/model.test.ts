@@ -175,8 +175,12 @@ describe('fichiers et rendu', () => {
     expect(svg).not.toContain('PhaseTest');
   });
 
-  it('modélise les 8 meubles personnels en 2D et en 3D', () => {
-    const kinds = ['bed-perso', 'cododo', 'crate-nightstand', 'laundry-tower', 'tv-wood-stand', 'piano-keyboard', 'kallax-2x4', 'metal-shelf'];
+  it('modélise les 23 meubles personnels en 2D et en 3D', () => {
+    const kinds = [
+      'bed-perso', 'cododo', 'crate-nightstand', 'laundry-tower', 'tv-wood-stand', 'piano-keyboard', 'kallax-2x4', 'metal-shelf',
+      'baby-bed', 'kallax-4x6', 'bamboo-rack', 'changing-table', 'kids-bookcase', 'gaming-desk', 'indus-shelf-tall',
+      'indus-bookcase-3', 'corner-sofa', 'tv-living-set', 'indus-shelf-light', 'wire-coffee-table', 'high-chair', 'dining-wood-set', 'bar-stool',
+    ];
     for (const kind of kinds) {
       const entry = CATALOG.find((c) => c.kind === kind);
       expect(entry?.group).toBe('Mes meubles');
