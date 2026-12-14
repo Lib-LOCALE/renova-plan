@@ -176,9 +176,9 @@ describe('fichiers et rendu', () => {
     expect(svg).not.toContain('PhaseTest');
   });
 
-  it('modélise les 23 meubles personnels en 2D et en 3D', () => {
+  it('modélise les 25 meubles personnels en 2D et en 3D', () => {
     const kinds = [
-      'bed-perso', 'cododo', 'crate-nightstand', 'laundry-tower', 'tv-wood-stand', 'piano-keyboard', 'kallax-2x4', 'metal-shelf',
+      'bed-perso', 'cododo', 'crate-nightstand', 'washer-perso', 'dryer-perso', 'laundry-tower', 'tv-wood-stand', 'piano-keyboard', 'kallax-2x4', 'metal-shelf',
       'baby-bed', 'kallax-4x6', 'bamboo-rack', 'changing-table', 'kids-bookcase', 'gaming-desk', 'indus-shelf-tall',
       'indus-bookcase-3', 'corner-sofa', 'tv-living-set', 'indus-shelf-light', 'wire-coffee-table', 'high-chair', 'dining-wood-set', 'bar-stool',
     ];
@@ -239,5 +239,19 @@ describe('fichiers et rendu', () => {
     moveRef(p, { kind: 'opening', id: o2!.id }, { x: o1!.offset - o2!.offset, y: 0 }, 'after');
     expect(Math.abs(o2!.offset - o1!.offset)).toBeGreaterThanOrEqual(o1!.width / 2 + o2!.width / 2 + 0.039);
     expect(o2!.offset).toBeGreaterThanOrEqual(prevOff - 0.5);
+  });
+
+  it('place le lave-linge et le sèche-linge dissociés côte à côte le long du mur sans chevauchement', () => {
+    const p = emptyProject();
+    addBoxedRoom(p, 'l0', 'Buanderie', 0, 0, 2.2, 2.2);
+    const washer = placeItem(p, 'l0', 'after', 'washer-perso', { x: 0.4, y: 0.35 }, 'new');
+    const dryer = placeItem(p, 'l0', 'after', 'dryer-perso', { x: 0.95, y: 0.35 }, 'new');
+    for (const item of [washer, dryer]) {
+      for (const c of boxCorners(item)) {
+        expect(c.x).toBeGreaterThanOrEqual(0.01);
+        expect(c.y).toBeGreaterThanOrEqual(0.01);
+      }
+    }
+    expect(checkItemCollision(p, 'l0', 'after', dryer, [dryer.id])).toBeNull();
   });
 });

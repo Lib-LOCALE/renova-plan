@@ -241,6 +241,29 @@ export function buildItem(m: Mesher, it: Item, base: number) {
       for (const [by0, by1] of [[0.04, 0.12], [0.19, 0.27]]) rb(-hw + 0.016, hw - 0.016, -hd, -hd + 0.018, yOff + by0, yOff + by1, color, 0.002);
       break;
     }
+    case 'washer-perso': {
+      rb(-hw, hw, -hd, hd, 0.02, h, paint('#f2f3f4'), 0.02);
+      rb(-hw + 0.01, hw - 0.01, hd - 0.002, hd + 0.002, 0.71, 0.716, paint('#cfd3d7'), 0.001);
+      rb(-hw + 0.03, -0.09, hd - 0.002, hd + 0.003, 0.725, 0.755, paint('#dce0e4'), 0.003);
+      rb(0.06, 0.22, hd - 0.002, hd + 0.003, 0.735, 0.815, paint('#1e2228'), 0.004);
+      frontDisc(-0.01, 0.775, hd + 0.005, 0.038, paint('#bfc4ca'));
+      frontDisc(-0.01, 0.775, hd + 0.008, 0.028, paint('#f2f3f4'));
+      frontDisc(0, 0.39, hd + 0.004, 0.195, paint('#9fa5ac'));
+      frontDisc(0, 0.39, hd + 0.007, 0.14, paint('#20242a'));
+      rb(0.11, 0.23, hd - 0.002, hd + 0.002, 0.04, 0.11, paint('#dce0e4'), 0.002);
+      break;
+    }
+    case 'dryer-perso': {
+      rb(-hw, hw, -hd, hd, 0.02, h, paint('#f4f5f6'), 0.02);
+      rb(-hw + 0.005, hw - 0.005, hd - 0.004, hd + 0.003, 0.72, h - 0.005, paint('#1d2024'), 0.006);
+      rb(-hw + 0.025, -0.09, hd - 0.002, hd + 0.003, 0.685, 0.708, paint('#cfd3d7'), 0.003);
+      frontDisc(-0.02, 0.785, hd + 0.006, 0.042, paint('#c4c9cf'));
+      frontDisc(0, 0.44, hd + 0.004, 0.225, paint('#14171b'));
+      frontDisc(0, 0.44, hd + 0.007, 0.185, paint('#22262c'));
+      rb(-hw + 0.04, -0.02, hd - 0.002, hd + 0.002, 0.05, 0.19, paint('#e2e5e8'), 0.002);
+      for (let i = 0; i < 4; i++) rb(0.06, 0.24, hd - 0.002, hd + 0.003, 0.065 + i * 0.028, 0.077 + i * 0.028, paint('#30353a'), 0.002);
+      break;
+    }
     case 'laundry-tower': {
       rb(-hw, hw, -hd, hd, 0.02, 0.85, paint('#f2f3f4'), 0.02);
       rb(-hw + 0.01, hw - 0.01, hd - 0.002, hd + 0.002, 0.72, 0.726, paint('#cfd3d7'), 0.001);
