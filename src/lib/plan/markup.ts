@@ -100,11 +100,21 @@ function openingMarkup(o: Opening, w: Wall, center: Pt, site: boolean): string {
     out += `<polygon class="wg${st}" points="${poly(q)}"/><path class="wm" d="M${P(a)}L${P(b)}"/>`;
     if (o.kind === 'bay-window') out += `<path class="wm" d="M${P(c)}m${n(nrm.x * t)} ${n(nrm.y * t)}L${P(add(c, mul(nrm, -t)))}"/>`;
     if (o.kind === 'french-window') {
-      const r = o.width / 2;
-      const p1 = add(a, mul(nrm, s * t));
-      const p2 = add(p1, mul(nrm, s * r));
-      const p3 = add(c, mul(nrm, s * t));
-      out += `<path class="dr${st}" d="M${P(p1)}L${P(p2)}A${n(r)} ${n(r)} 0 0 ${crossSign(nrm, d, s)} ${P(p3)}"/>`;
+      if (o.width <= 1.1) {
+        const hinge = h < 0 ? a : b;
+        const dir = -h;
+        const r = o.width;
+        const p1 = add(hinge, mul(nrm, s * t));
+        const p2 = add(p1, mul(nrm, s * r));
+        const p3 = add(add(hinge, mul(d, dir * r)), mul(nrm, s * t));
+        out += `<path class="dr${st}" d="M${P(p1)}L${P(p2)}A${n(r)} ${n(r)} 0 0 ${crossSign(nrm, d, s * dir)} ${P(p3)}"/>`;
+      } else {
+        const r = o.width / 2;
+        const p1 = add(a, mul(nrm, s * t));
+        const p2 = add(p1, mul(nrm, s * r));
+        const p3 = add(c, mul(nrm, s * t));
+        out += `<path class="dr${st}" d="M${P(p1)}L${P(p2)}A${n(r)} ${n(r)} 0 0 ${crossSign(nrm, d, s)} ${P(p3)}"/>`;
+      }
     }
   } else if (o.kind === 'passage' || o.kind === 'garage-door') {
     out += `<path class="dr ds${st}" d="M${P(add(a, mul(nrm, t)))}L${P(add(b, mul(nrm, t)))}M${P(add(a, mul(nrm, -t)))}L${P(add(b, mul(nrm, -t)))}"/>`;

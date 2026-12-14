@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { computeEstimate, estimateCsv } from '../src/lib/model/estimate';
-import { detectRoom, polygonArea, rectPoints, solidSpans } from '../src/lib/model/geometry';
+import { detectRoom, polygonArea, rectPoints, solidSpans, boxCorners } from '../src/lib/model/geometry';
 import { parseProject } from '../src/lib/model/migrate';
-import { addBoxedRoom, addOpening, addWall, deleteRefs, moveRoomEdge, moveWall, moveWallEnd } from '../src/lib/model/ops';
+import { addBoxedRoom, addOpening, addWall, deleteRefs, moveRef, moveRoomEdge, moveWall, moveWallEnd } from '../src/lib/model/ops';
 import { blankProject, sampleFlat } from '../src/lib/model/templates';
 import { emptyProject, visibleIn } from '../src/lib/model/types';
-import { eraseRef, placeItem, placeOpening, placeRoom, roomOverlaps, ROOM_PRESETS } from '../src/lib/model/place';
+import { checkItemCollision } from '../src/lib/model/physics';
+import { eraseRef, placeItem, placeOpening, placeRoom, roomOverlaps, ROOM_PRESETS, rotateRefs } from '../src/lib/model/place';
 import { hitTest, snapPoint } from '../src/lib/plan/hit';
 import { planMarkup, standaloneSvg } from '../src/lib/plan/markup';
 import { CATALOG } from '../src/lib/model/catalog';
@@ -192,5 +193,51 @@ describe('fichiers et rendu', () => {
       buildItem(m, it, 0);
       expect(m.buckets.size).toBeGreaterThan(0);
     }
+  });
+
+  it('cale les meubles dans les angles et bloque le débattement de porte (façon Les Sims)', () => {
+    const p = emptyProject();
+    addBoxedRoom(p, 'l0', 'Chambre', 0, 0, 4, 3);
+    const sofa = placeItem(p, 'l0', 'after', 'sofa', { x: 0.2, y: 0.2 }, 'new', 90);
+    for (const c of boxCorners(sofa)) {
+      expect(c.x).toBeGreaterThanOrEqual(0.01);
+      expect(c.y).toBeGreaterThanOrEqual(0.01);
+    }
+    rotateRefs(p, [{ kind: 'item', id: sofa.id }], 90, 'after');
+    for (const c of boxCorners(sofa)) {
+      expect(c.x).toBeGreaterThanOrEqual(0.01);
+      expect(c.y).toBeGreaterThanOrEqual(0.01);
+    }
+
+    const desk = placeItem(p, 'l0', 'after', 'desk', { x: 2.2, y: 1.5 }, 'new');
+    const chair = placeItem(p, 'l0', 'after', 'chair', { x: 2.2, y: 1.5 }, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', chair, [chair.id])).toBeNull();
+    const rug = placeItem(p, 'l0', 'after', 'rug', { x: 2.2, y: 1.5 }, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', desk, [desk.id])).toBeNull();
+    void rug;
+
+    const north = p.walls[0];
+    const door = addOpening(p, north, 2, 'door', 'new', { flip: false });
+    const blocker = addItem(p, 'l0', 'coffee-table', 2, 0.45, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', blocker, [blocker.id])?.kind).toBe('door');
+    const clear = addItem(p, 'l0', 'coffee-table', 3.1, 0.8, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', clear, [clear.id])).toBeNull();
+    void door;
+  });
+
+  it('gère les ouvertures sans chevauchement et leur sens selon le curseur', () => {
+    const p = emptyProject();
+    addWall(p, 'l0', { x: 0, y: 0 }, { x: 3.0, y: 0 }, 'partition');
+    const o1 = placeOpening(p, 'l0', 'after', 'window', { x: 0.7, y: 0.3 }, 'new');
+    expect(o1).toBeTruthy();
+    expect(o1!.flip).toBe(false);
+    const o2 = placeOpening(p, 'l0', 'after', 'window', { x: 0.7, y: -0.3 }, 'new');
+    expect(o2).toBeTruthy();
+    expect(o2!.flip).toBe(true);
+    expect(Math.abs(o2!.offset - o1!.offset)).toBeGreaterThanOrEqual(o1!.width / 2 + o2!.width / 2 + 0.039);
+    const prevOff = o2!.offset;
+    moveRef(p, { kind: 'opening', id: o2!.id }, { x: o1!.offset - o2!.offset, y: 0 }, 'after');
+    expect(Math.abs(o2!.offset - o1!.offset)).toBeGreaterThanOrEqual(o1!.width / 2 + o2!.width / 2 + 0.039);
+    expect(o2!.offset).toBeGreaterThanOrEqual(prevOff - 0.5);
   });
 });

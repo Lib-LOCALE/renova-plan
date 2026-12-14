@@ -438,7 +438,18 @@ export class HouseScene {
       m.box(w.a, base, d, x1 - bar, x1, y0, top, -0.04, 0.04, 'frame');
       m.box(w.a, base, d, x0, x1, y0, y0 + bar, -0.04, 0.04, 'frame');
       if (top >= o.sill + o.height - 1e-3) m.box(w.a, base, d, x0, x1, top - bar, top, -0.04, 0.04, 'frame');
-      const parts = o.width > 1.6 ? 3 : o.width > 0.7 ? 2 : 1;
+      const parts =
+        o.kind === 'bay-window'
+          ? o.width > 2.4
+            ? 3
+            : 2
+          : o.kind === 'french-window'
+            ? o.width > 1.1
+              ? 2
+              : 1
+            : o.width > 1.0
+              ? 2
+              : 1;
       for (let i = 1; i < parts; i++) m.box(w.a, base, d, x0 + (i * o.width) / parts - 0.025, x0 + (i * o.width) / parts + 0.025, y0, top, -0.035, 0.035, 'frame');
       m.box(w.a, base, d, x0 + bar, x1 - bar, y0 + bar, top - bar * 0.5, -0.006, 0.006, { front: 'glass', back: 'glass' });
       if (o.tag) this.labels.push({ id: o.id, text: o.tag, kind: o.tag === '?' ? 'flag' : 'tag', pos: new THREE.Vector3(w.a.x + d.x * o.offset, base + Math.min(top, y0 + 1), w.a.y + d.y * o.offset) });
@@ -451,6 +462,7 @@ export class HouseScene {
     }
     if (o.kind === 'entry-door') {
       m.box(w.a, base, d, x0, x1, 0, top, -0.03, 0.03, 'entry');
+      m.box(w.a, base, d, o.offset - 0.07, o.offset + 0.07, 0.3, Math.max(0.4, top - 0.25), -0.034, 0.034, 'glass');
       return;
     }
     // Vantail entrouvert : donne la profondeur sans masquer le passage.

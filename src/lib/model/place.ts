@@ -1,6 +1,7 @@
 import { catalogEntry, OPENING_DEFAULTS } from './catalog';
 import { add, bounds, mul, pointInPolygon, projectOnWall, round, wallLength, wallNormal } from './geometry';
-import { addBoxedRoom, addItem, addOpening, addStair, clampOffset, deleteRefs } from './ops';
+import { addBoxedRoom, addItem, addOpening, addStair, deleteRefs } from './ops';
+import { clampToWallSide, findFreeOpeningOffset, resolveWalls, snapToItems } from './physics';
 import type { FloorMaterial, Item, Opening, OpeningKind, Phase, Project, Pt, Ref, Room, Stair, StairShape, Status, Wall, WallKind } from './types';
 import { visibleIn } from './types';
 
@@ -39,11 +40,11 @@ function nearestWall(list: Wall[], q: Pt, reach: (w: Wall) => number) {
   return best;
 }
 
-export function placeItem(p: Project, level: string, phase: Phase, kind: string, q: Pt, status: Status, turn = 0): Item {
+export function placeItem(p: Project, level: string, phase: Phase, kind: string, q: Pt, status: Status, turn = 0, opts?: { free?: boolean }): Item {
   const e = catalogEntry(kind);
   let at = { x: grid(q.x), y: grid(q.y) };
   let rotation = turn;
-  if (!FREE.has(kind)) {
+  if (!opts?.free && !FREE.has(kind)) {
     const near = nearestWall(walls(p, level, phase), q, (w) => w.thickness / 2 + e.d / 2 + 0.45);
     if (near) {
       const n = wallNormal(near.wall);
@@ -54,13 +55,25 @@ export function placeItem(p: Project, level: string, phase: Phase, kind: string,
       rotation = Math.round((deg * 180) / Math.PI) + turn;
     }
   }
-  return addItem(p, level, kind, at.x, at.y, status, { rotation });
+  const item = addItem(p, level, kind, at.x, at.y, status, { rotation });
+  if (!opts?.free) {
+    resolveWalls(p, level, phase, item, q, true);
+    snapToItems(p, level, phase, item, [item.id]);
+    resolveWalls(p, level, phase, item, q, false);
+  }
+  return item;
 }
 
 export function placeOpening(p: Project, level: string, phase: Phase, kind: OpeningKind, q: Pt, status: Status): Opening | null {
   const near = nearestWall(walls(p, level, phase), q, () => 1.1);
-  if (!near || wallLength(near.wall) < OPENING_DEFAULTS[kind].width + 0.06) return null;
-  return addOpening(p, near.wall, clampOffset(near.wall, grid(near.t), OPENING_DEFAULTS[kind].width), kind, status);
+  if (!near) return null;
+  const len = wallLength(near.wall);
+  if (len < 0.55) return null;
+  const width = Math.min(OPENING_DEFAULTS[kind].width, round(len - 0.04));
+  if (width < 0.5) return null;
+  const offset = findFreeOpeningOffset(p, near.wall, phase, grid(near.t), width);
+  if (offset === null) return null;
+  return addOpening(p, near.wall, offset, kind, status, { width, flip: clampToWallSide(near.wall, q) });
 }
 
 /** Recale un rectangle sur les murs voisins pour que les pièces s'emboîtent seules. */
@@ -133,10 +146,12 @@ export function eraseRef(p: Project, ref: Ref, phase: Phase) {
   else target.status = target.status === 'demolish' ? 'existing' : 'demolish';
 }
 
-export function rotateRefs(p: Project, refs: Ref[], deg: number) {
+export function rotateRefs(p: Project, refs: Ref[], deg: number, phase: Phase = 'after') {
   for (const r of refs) {
     const list = r.kind === 'item' ? p.items : r.kind === 'stair' ? p.stairs : null;
     const e = list?.find((x) => x.id === r.id);
-    if (e) e.rotation = (e.rotation + deg + 360) % 360;
+    if (!e) continue;
+    e.rotation = (e.rotation + deg + 360) % 360;
+    if (r.kind === 'item') resolveWalls(p, e.level, phase, e as Item, e, false);
   }
 }
