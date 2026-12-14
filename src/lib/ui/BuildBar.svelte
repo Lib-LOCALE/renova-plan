@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Armchair, Bath, BedDouble, BrickWall, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Square, StickyNote, AppWindow } from '@lucide/svelte';
+  import { Armchair, Bath, BedDouble, BrickWall, ChevronLeft, ChevronRight, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Square, StickyNote, AppWindow } from '@lucide/svelte';
   import { CATALOG, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
   import { ROOM_PRESETS } from '../model/place';
   import type { OpeningKind, WallKind } from '../model/types';
@@ -59,8 +59,45 @@
   ];
   let tab = $state('build');
   let thumbs = $state<Record<string, string>>({});
+  let tilesEl = $state<HTMLDivElement | null>(null);
+  let canLeft = $state(false);
+  let canRight = $state(false);
   const tiles = $derived(TABS.find((x) => x.id === tab)!.tiles());
   const samePlace = (a: Placement | null, b?: Placement) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+
+  function updateScroll() {
+    if (!tilesEl) return;
+    canLeft = tilesEl.scrollLeft > 2;
+    canRight = tilesEl.scrollLeft < tilesEl.scrollWidth - tilesEl.clientWidth - 2;
+  }
+
+  $effect(() => {
+    void tab;
+    const el = tilesEl;
+    if (!el) return;
+    el.scrollLeft = 0;
+    const raf = requestAnimationFrame(updateScroll);
+    const ro = new ResizeObserver(updateScroll);
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  });
+
+  function scrollStrip(dir: -1 | 1) {
+    if (!tilesEl) return;
+    tilesEl.scrollBy({ left: dir * Math.max(240, tilesEl.clientWidth * 0.72), behavior: 'smooth' });
+  }
+
+  function wheelX(e: WheelEvent) {
+    const el = e.currentTarget as HTMLElement;
+    if (el.scrollWidth <= el.clientWidth) return;
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (!delta) return;
+    e.preventDefault();
+    el.scrollLeft += delta;
+  }
 
   onMount(() => {
     let stop = false;
@@ -94,23 +131,27 @@
     <button class="hammer" class:on={app.tool === 'erase'} onclick={() => setTool('erase')}><Hammer size={22} />{t('Supprimer')}</button>
   </div>
   <div class="cat">
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" onwheel={wheelX}>
       {#each TABS as x}
         {@const Icon = x.icon}
         <button role="tab" aria-selected={tab === x.id} onclick={() => (tab = x.id)}><Icon size={16} />{t(x.label)}</button>
       {/each}
     </div>
-    <div class="tiles">
-      {#each tiles as tile (tile.id)}
-        {@const Icon = tile.icon}
-        <button class="tile" class:on={on(tile)} title={t(tile.label)} onpointerdown={(e) => press(tile, e)} onclick={() => click(tile)}>
-          <span class="pic" style={tile.swatch ? `background:${tile.swatch} center/cover` : ''}>
-            {#if tile.thumb && thumbs[tile.thumb]}<img src={thumbs[tile.thumb]} alt="" draggable="false" />{:else if Icon}<Icon size={32} />{/if}
-          </span>
-          <b>{t(tile.label)}</b>
-          {#if tile.note}<small>{t(tile.note)}</small>{/if}
-        </button>
-      {/each}
+    <div class="tiles-wrap">
+      {#if canLeft || canRight}<button class="nav left" type="button" aria-label={t('Défiler à gauche')} disabled={!canLeft} onclick={() => scrollStrip(-1)}><ChevronLeft size={18} /></button>{/if}
+      <div class="tiles" bind:this={tilesEl} onscroll={updateScroll} onwheel={wheelX}>
+        {#each tiles as tile (tile.id)}
+          {@const Icon = tile.icon}
+          <button class="tile" class:on={on(tile)} title={t(tile.label)} onpointerdown={(e) => press(tile, e)} onclick={() => click(tile)}>
+            <span class="pic" style={tile.swatch ? `background:${tile.swatch} center/cover` : ''}>
+              {#if tile.thumb && thumbs[tile.thumb]}<img src={thumbs[tile.thumb]} alt="" draggable="false" />{:else if Icon}<Icon size={32} />{/if}
+            </span>
+            <b>{t(tile.label)}</b>
+            {#if tile.note}<small>{t(tile.note)}</small>{/if}
+          </button>
+        {/each}
+      </div>
+      {#if canLeft || canRight}<button class="nav right" type="button" aria-label={t('Défiler à droite')} disabled={!canRight} onclick={() => scrollStrip(1)}><ChevronRight size={18} /></button>{/if}
     </div>
   </div>
 </section>
@@ -123,11 +164,16 @@
   .main button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .main .hammer.on { background: var(--st-demolish); border-color: var(--st-demolish); color: #fff; }
   .cat { flex: 1; min-width: 0; display: grid; grid-template-rows: auto 1fr; }
-  .tabs { display: flex; gap: 2px; padding: 6px 8px 2px; overflow-x: auto; scrollbar-width: none; }
+  .tabs { display: flex; gap: 2px; min-width: 0; padding: 6px 8px 2px; overflow-x: auto; scrollbar-width: none; }
   .tabs button { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--soft); font-size: 14px; white-space: nowrap; }
   .tabs button:hover { background: var(--panel-2); color: var(--ink); }
   .tabs button[aria-selected='true'] { background: var(--ink); color: var(--panel); font-weight: 650; }
-  .tiles { display: flex; gap: 6px; min-height: 0; padding: 5px 8px 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tiles-wrap { position: relative; flex: 1; display: flex; align-items: stretch; min-width: 0; min-height: 0; }
+  .tiles { flex: 1; display: flex; gap: 6px; min-width: 0; min-height: 0; padding: 5px 8px 6px; overflow-x: auto; overflow-y: hidden; }
+  .nav { flex: 0 0 28px; display: grid; place-items: center; margin: 5px 0 8px; padding: 0; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); color: var(--ink); }
+  .nav.left { margin-left: 6px; }
+  .nav.right { margin-right: 6px; }
+  .nav:hover:not(:disabled) { background: var(--panel-2); border-color: var(--accent); }
   .tile { position: relative; flex: 0 0 108px; display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 2px; min-width: 0; padding: 3px 4px 4px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--plan-sheet); cursor: grab; touch-action: none; }
   .tile:hover { border-color: var(--accent); transform: translateY(-1px); }
   .tile.on { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
