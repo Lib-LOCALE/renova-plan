@@ -326,6 +326,225 @@ export function buildItem(m: Mesher, it: Item, base: number) {
       }
       break;
     }
+    case 'baby-bed': {
+      const mat = paint('#cbb79b');
+      for (const a of [-1, 1]) {
+        for (const b of [-1, 1]) rb(a * (hw - 0.02) - 0.02, a * (hw - 0.02) + 0.02, b * (hd - 0.02) - 0.02, b * (hd - 0.02) + 0.02, 0, h, color, 0.005);
+      }
+      rb(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, 0.27, 0.31, color, 0.01);
+      rb(-hw + 0.03, hw - 0.03, -hd + 0.03, hd - 0.03, 0.31, 0.42, mat, 0.03);
+      for (const z of [-hd + 0.02, hd - 0.02]) {
+        rb(-hw, hw, z - 0.015, z + 0.015, h - 0.04, h, color, 0.005);
+        rb(-hw, hw, z - 0.015, z + 0.015, 0.25, 0.29, color, 0.005);
+        for (let i = 1; i <= 11; i++) {
+          const bx = -hw + (i * w) / 12;
+          cyl(bx, z, 0.009, 0.29, h - 0.04, color);
+        }
+      }
+      for (const x of [-hw + 0.02, hw - 0.02]) {
+        rb(x - 0.015, x + 0.015, -hd, hd, h - 0.04, h, color, 0.005);
+        rb(x - 0.015, x + 0.015, -hd, hd, 0.25, 0.29, color, 0.005);
+        for (let i = 1; i <= 5; i++) {
+          const bz = -hd + (i * d) / 6;
+          cyl(x, bz, 0.009, 0.29, h - 0.04, color);
+        }
+      }
+      cyl(hw - 0.18, hd - 0.02, 0.012, h, 1.22, paint(WOOD));
+      rb(hw - 0.38, hw - 0.16, hd - 0.22, hd, 1.19, 1.22, paint(WOOD), 0.005);
+      break;
+    }
+    case 'kallax-4x6': {
+      const bin = paint('#e1e2e5');
+      const inner = paint('#2a2e33');
+      const toys = ['#4b7bb8', '#c8554b', '#569b6c', '#e0b84f', '#8b6bb5'];
+      rb(-hw, hw, -hd, hd, 0, 0.04, color, 0.006);
+      rb(-hw, hw, -hd, hd, h - 0.04, h, color, 0.006);
+      rb(-hw, -hw + 0.04, -hd, hd, 0.04, h - 0.04, color, 0.006);
+      rb(hw - 0.04, hw, -hd, hd, 0.04, h - 0.04, color, 0.006);
+      rb(-hw + 0.04, hw - 0.04, -hd, -hd + 0.01, 1.49, h - 0.04, inner, 0.002);
+      const cw = (w - 0.08) / 4;
+      for (let c = 1; c < 4; c++) {
+        const cx = -hw + 0.04 + c * cw;
+        rb(cx - 0.012, cx + 0.012, -hd, hd, 0.04, h - 0.04, color, 0.004);
+      }
+      const ys = [0.04, 0.39, 0.74, 1.09, 1.44, 1.49, 1.85, h - 0.04];
+      for (const sy of [0.39, 0.74, 1.09, 1.44, 1.49, 1.85]) rb(-hw + 0.04, hw - 0.04, -hd, hd, sy - 0.012, sy + 0.012, color, 0.004);
+      for (let col = 0; col < 4; col++) {
+        const x0 = -hw + 0.045 + col * cw + (col > 0 ? 0.012 : 0);
+        const x1 = -hw + 0.045 + (col + 1) * cw - (col < 3 ? 0.022 : 0.01);
+        for (let r = 0; r < 4; r++) rb(x0, x1, -hd + 0.03, hd - 0.015, ys[r] + 0.015, ys[r + 1] - 0.015, bin, 0.01);
+        for (let r = 5; r < 7; r++) {
+          for (let j = 0; j < 3; j++) {
+            const bx0 = x0 + 0.01 + j * ((x1 - x0 - 0.02) / 3);
+            const bx1 = bx0 + (x1 - x0 - 0.04) / 3;
+            rb(bx0, bx1, -hd + 0.05, hd - 0.03, ys[r] + 0.015, ys[r + 1] - 0.04, paint(toys[(col + r + j) % toys.length]), 0.004);
+          }
+        }
+      }
+      break;
+    }
+    case 'bamboo-rack': {
+      for (const a of [-1, 1]) {
+        for (const b of [-1, 1]) rb(a * (hw - 0.03) - 0.015, a * (hw - 0.03) + 0.015, b * (hd - 0.04) - 0.015, b * (hd - 0.04) + 0.015, 0, h, color, 0.005);
+        rb(a * (hw - 0.03) - 0.015, a * (hw - 0.03) + 0.015, -hd + 0.03, hd - 0.03, 0.12, 0.15, color, 0.004);
+      }
+      rb(-hw + 0.04, hw - 0.04, -hd + 0.05, hd - 0.05, 0.13, 0.155, color, 0.004);
+      cyl(0, 0, 0.012, h - 0.07, h - 0.045, color);
+      rb(-hw + 0.03, hw - 0.03, -0.014, 0.014, h - 0.07, h - 0.045, color, 0.01);
+      const clothes = ['#2d4159', '#ece8df', '#6f7782', '#394f6b'];
+      for (let i = 0; i < 4; i++) {
+        const cx = -hw + 0.14 + i * 0.17;
+        rb(cx - 0.065, cx + 0.065, -0.14, 0.14, 0.72, h - 0.12, paint(clothes[i]), 0.015);
+      }
+      break;
+    }
+    case 'changing-table': {
+      const mat = paint('#b8afa2');
+      for (const a of [-1, 1]) {
+        for (const b of [-1, 1]) rb(a * (hw - 0.025) - 0.022, a * (hw - 0.025) + 0.022, b * (hd - 0.025) - 0.022, b * (hd - 0.025) + 0.022, 0, h, color, 0.006);
+      }
+      for (const sy of [0.15, 0.48, 0.81]) rb(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, sy, sy + 0.028, color, 0.005);
+      for (const x of [-hw + 0.02, hw - 0.02]) {
+        rb(x - 0.012, x + 0.012, -hd + 0.02, hd - 0.02, 0.83, h, color, 0.005);
+        for (let i = 1; i <= 4; i++) cyl(x, -hd + (i * d) / 5, 0.009, 0.17, 0.81, color);
+      }
+      rb(-hw + 0.02, hw - 0.02, -hd + 0.01, -hd + 0.034, 0.83, h, color, 0.005);
+      rb(-hw + 0.05, hw - 0.05, -hd + 0.04, hd - 0.03, 0.838, 0.895, mat, 0.03);
+      break;
+    }
+    case 'kids-bookcase': {
+      for (const a of [-1, 1]) for (const b of [-1, 1]) cyl(a * (hw - 0.05), b * (hd - 0.05), 0.016, 0, 0.06, paint(WOOD));
+      rb(-hw, -hw + 0.022, -hd, hd, 0.06, h - 0.05, color, 0.005);
+      rb(hw - 0.022, hw, -hd, hd, 0.06, h - 0.05, color, 0.005);
+      rb(-hw, hw, -hd, -hd + 0.02, 0.06, h, color, 0.008);
+      rb(-hw + 0.02, hw - 0.02, -hd, hd, 0.06, 0.085, color, 0.004);
+      const bookCols = ['#5a8fc2', '#e07a5f', '#f2cc8f', '#81b29a'];
+      for (let s = 0; s < 3; s++) {
+        const sy = 0.12 + s * 0.21;
+        rb(-hw + 0.02, hw - 0.02, -hd + 0.02, hd, sy, sy + 0.02, color, 0.003);
+        rb(-hw + 0.02, hw - 0.02, hd - 0.02, hd, sy + 0.05, sy + 0.08, color, 0.004);
+        for (let j = 0; j < 4; j++) {
+          const bx = -hw + 0.05 + j * ((w - 0.12) / 4);
+          rb(bx, bx + 0.11, -hd + 0.04, hd - 0.03, sy + 0.02, sy + 0.18, paint(bookCols[(s + j) % 4]), 0.004);
+        }
+      }
+      break;
+    }
+    case 'gaming-desk': {
+      const dark = paint('#1d2024');
+      for (const a of [-1, 1]) {
+        rb(a * (hw - 0.14) - 0.03, a * (hw - 0.14) + 0.03, -hd + 0.06, hd - 0.06, 0, 0.035, dark, 0.006);
+        rb(a * (hw - 0.14) - 0.025, a * (hw - 0.14) + 0.025, -0.04, 0.04, 0.035, 0.71, dark, 0.004);
+      }
+      rb(-hw, hw, -hd, hd, 0.71, h, color, 0.015);
+      rb(-0.48, 0.48, -0.05, hd - 0.05, h, h + 0.006, paint('#191c20'), 0.005);
+      rb(-hw + 0.04, -hw + 0.26, -hd + 0.08, -hd + 0.52, h, 1.18, dark, 0.01);
+      rb(-0.04, 0.04, -hd + 0.05, -hd + 0.11, h, 1.06, dark, 0.006);
+      for (const sx of [-0.31, 0.31]) {
+        rb(sx - 0.28, sx + 0.28, -hd + 0.14, -hd + 0.17, 0.88, 1.22, paint('#14171a'), 0.008);
+        rb(sx - 0.265, sx + 0.265, -hd + 0.17, -hd + 0.175, 0.895, 1.205, paint('#315b8c'), 0.003);
+      }
+      rb(-0.22, 0.18, 0.1, 0.24, h + 0.006, h + 0.024, dark, 0.004);
+      rb(0.24, 0.31, 0.12, 0.22, h + 0.006, h + 0.028, dark, 0.012);
+      break;
+    }
+    case 'indus-shelf-tall': {
+      const steel = paint('#1e2125');
+      for (const a of [-1, 1]) {
+        for (const b of [-1, 1]) rb(a * (hw - 0.015) - 0.012, a * (hw - 0.015) + 0.012, b * (hd - 0.015) - 0.012, b * (hd - 0.015) + 0.012, 0, h, steel, 0.003);
+        rb(a * (hw - 0.015) - 0.012, a * (hw - 0.015) + 0.012, -hd, hd, h - 0.024, h, steel, 0.003);
+      }
+      for (const sy of [0.1, 0.46, 0.84, 1.22, 1.6]) rb(-hw + 0.02, hw - 0.02, -hd + 0.015, hd - 0.015, sy, sy + 0.024, color, 0.004);
+      break;
+    }
+    case 'indus-bookcase-3': {
+      const steel = paint('#1e2125');
+      const cols: [number, number, number[]][] = [
+        [-hw, -0.3, [0.1, 0.46, 0.84, 1.22, 1.6]],
+        [-0.3, 0.3, [0.1, 0.46, 0.84, 1.22]],
+        [0.3, hw, [0.1, 0.46, 0.84, 1.22, 1.6]],
+      ];
+      for (const [cx0, cx1, shelves] of cols) {
+        const ch = shelves.at(-1)! + 0.14;
+        for (const x of [cx0 + 0.015, cx1 - 0.015]) {
+          for (const z of [-hd + 0.015, hd - 0.015]) rb(x - 0.011, x + 0.011, z - 0.011, z + 0.011, 0, ch, steel, 0.002);
+          rb(x - 0.011, x + 0.011, -hd + 0.01, hd - 0.01, ch - 0.022, ch, steel, 0.002);
+        }
+        for (const sy of shelves) rb(cx0 + 0.02, cx1 - 0.02, -hd + 0.015, hd - 0.015, sy, sy + 0.024, color, 0.003);
+      }
+      rb(-0.18, 0.15, -hd + 0.06, hd - 0.06, 0.484, 0.68, paint('#3b4a5a'), 0.005);
+      rb(-hw + 0.08, -0.45, -hd + 0.06, hd - 0.06, 0.864, 1.05, paint('#a65c42'), 0.004);
+      break;
+    }
+    case 'corner-sofa': {
+      const trim = tone(base2, 0.93);
+      const head = tone(base2, 0.96);
+      for (const lx of [-hw + 0.08, -0.2, hw - 0.08]) for (const lz of [-hd + 0.08, -hd + 0.86]) cyl(lx, lz, 0.02, 0, 0.05, paint(DARK));
+      for (const lx of [-hw + 0.08, -hw + 0.88]) cyl(lx, hd - 0.08, 0.02, 0, 0.05, paint(DARK));
+      rb(-hw, hw, -hd, -hd + 0.95, 0.05, 0.44, color, 0.06);
+      rb(-hw, -hw + 0.98, -hd + 0.7, hd, 0.05, 0.44, color, 0.06);
+      rb(-hw, hw, -hd, -hd + 0.24, 0.42, 0.72, trim, 0.05);
+      rb(-hw + 0.2, hw - 0.22, -hd, -hd + 0.18, 0.72, h, head, 0.04);
+      rb(hw - 0.22, hw, -hd, -hd + 0.95, 0.42, 0.64, trim, 0.05);
+      rb(-hw, -hw + 0.2, -hd, hd - 0.08, 0.42, 0.64, trim, 0.05);
+      rb(-hw + 0.24, -hw + 0.58, -hd + 0.26, -hd + 0.44, 0.44, 0.66, paint('#bfc4ca'), 0.04);
+      break;
+    }
+    case 'tv-living-set': {
+      const dark = paint('#1c1f24');
+      for (const a of [-1, 1]) for (const b of [-1, 1]) cyl(a * (hw - 0.1), b * (hd - 0.07), 0.018, 0, 0.08, paint(DARK));
+      rb(-hw, hw, -hd, hd, 0.08, 0.48, color, 0.012);
+      rb(-hw + 0.02, -0.32, hd - 0.02, hd + 0.005, 0.1, 0.46, dark, 0.004);
+      rb(0.32, hw - 0.02, hd - 0.02, hd + 0.005, 0.1, 0.46, dark, 0.004);
+      rb(-0.3, 0.3, hd - 0.05, hd + 0.002, 0.1, 0.44, paint('#2b2f36'), 0.002);
+      rb(-0.72, 0.72, -hd + 0.02, -hd + 0.065, 0.96, h, paint('#111418'), 0.01);
+      rb(-0.705, 0.705, -hd + 0.065, -hd + 0.07, 0.975, h - 0.015, paint('#1c2026'), 0.004);
+      break;
+    }
+    case 'indus-shelf-light': {
+      const steel = paint('#1e2125');
+      for (const a of [-1, 1]) for (const b of [-1, 1]) rb(a * (hw - 0.02) - 0.012, a * (hw - 0.02) + 0.012, b * (hd - 0.02) - 0.012, b * (hd - 0.02) + 0.012, 0, h, steel, 0.003);
+      for (const sy of [0.14, 0.56, 0.98]) rb(-hw + 0.01, hw - 0.01, -hd + 0.01, hd - 0.01, sy, sy + 0.028, color, 0.004);
+      rb(-0.32, -0.08, -hd + 0.04, hd - 0.06, 0.588, 0.8, paint('#7f9fdc'), 0.004);
+      rb(-0.06, 0.14, -hd + 0.04, hd - 0.06, 0.588, 0.78, paint('#e07a5f'), 0.004);
+      break;
+    }
+    case 'wire-coffee-table': {
+      const wire = paint('#1d2024');
+      cyl(0, 0, hw * 0.72, 0, 0.02, wire);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        cyl(Math.cos(a) * hw * 0.72, Math.sin(a) * hw * 0.72, 0.008, 0.02, h - 0.025, wire);
+      }
+      cyl(0, 0, hw, h - 0.025, h, color);
+      break;
+    }
+    case 'high-chair': {
+      const legCol = color;
+      for (const a of [-1, 1]) {
+        rb(a * (hw - 0.04) - 0.018, a * (hw - 0.04) + 0.018, -hd, hd, 0, 0.032, legCol, 0.006);
+        rb(a * (hw - 0.04) - 0.016, a * (hw - 0.04) + 0.016, -0.03, 0.03, 0.032, 0.8, legCol, 0.005);
+      }
+      rb(-hw + 0.04, hw - 0.04, -0.05, 0.16, 0.29, 0.32, legCol, 0.005);
+      rb(-hw + 0.04, hw - 0.04, -0.1, 0.14, 0.53, 0.56, legCol, 0.008);
+      rb(-hw + 0.06, hw - 0.06, -0.14, 0.16, 0.56, h, paint('#a8adb3'), 0.04);
+      break;
+    }
+    case 'dining-wood-set': {
+      const leg = tone(base2, 0.92);
+      rb(-hw, hw, -hd, hd, h - 0.045, h, color, 0.02);
+      rb(-hw + 0.07, hw - 0.07, -hd + 0.07, hd - 0.07, h - 0.11, h - 0.045, tone(base2, 0.9), 0.005);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) rb(a * (hw - 0.065) - 0.035, a * (hw - 0.065) + 0.035, b * (hd - 0.065) - 0.035, b * (hd - 0.065) + 0.035, 0, h - 0.045, leg, 0.006);
+      break;
+    }
+    case 'bar-stool': {
+      const leg = paint('#1e2125');
+      for (const a of [-1, 1]) for (const b of [-1, 1]) cyl(a * (hw - 0.05), b * (hd - 0.05), 0.013, 0, 0.74, leg);
+      rb(-hw + 0.05, hw - 0.05, -hd + 0.05, hd - 0.05, 0.26, 0.28, leg, 0.006);
+      rb(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, 0.74, 0.79, paint('#282c32'), 0.04);
+      rb(-hw + 0.02, hw - 0.02, -hd + 0.02, -hd + 0.07, 0.79, h, paint('#282c32'), 0.025);
+      break;
+    }
     default:
       rb(-hw, hw, -hd, hd, 0, h, color, 0.02);
   }
