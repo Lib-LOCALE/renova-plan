@@ -13,8 +13,9 @@ import {
   wallLength,
   wallNormal,
 } from './geometry';
-import type { FloorMaterial, Item, Opening, OpeningKind, Project, Pt, Ref, Room, Stair, Status, Wall, WallKind } from './types';
+import type { FloorMaterial, Item, Opening, OpeningKind, Phase, Project, Pt, Ref, Room, Stair, Status, Wall, WallKind } from './types';
 import { uid } from './types';
+import { findFreeOpeningOffset } from './physics';
 
 const JOINT = 0.025;
 const roundPt = (p: Pt): Pt => ({ x: round(p.x), y: round(p.y) });
@@ -252,7 +253,7 @@ export function moveRoom(p: Project, id: string, delta: Pt) {
   r.points = r.points.map((v) => roundPt(add(v, delta)));
 }
 
-export function moveRef(p: Project, ref: Ref, delta: Pt) {
+export function moveRef(p: Project, ref: Ref, delta: Pt, phase: Phase = 'after') {
   const box = (e: { x: number; y: number }) => {
     e.x = round(e.x + delta.x);
     e.y = round(e.y + delta.y);
@@ -270,7 +271,9 @@ export function moveRef(p: Project, ref: Ref, delta: Pt) {
     const o = p.openings.find((e) => e.id === ref.id)!;
     const w = p.walls.find((e) => e.id === o.wall)!;
     const dir = wallDir(w);
-    o.offset = clampOffset(w, o.offset + delta.x * dir.x + delta.y * dir.y, o.width);
+    const desired = o.offset + delta.x * dir.x + delta.y * dir.y;
+    const next = findFreeOpeningOffset(p, w, phase, desired, o.width, o.id);
+    if (next !== null) o.offset = next;
   }
 }
 

@@ -1,6 +1,7 @@
 import { untrack } from 'svelte';
 import { add, boxCorners, detectRoom, dist, mul, rotatePoint, sub, wallDir, wallNormal, wallPolygon, wallLength } from '../model/geometry';
 import { addBoxedRoom, addWall, moveRef, moveRoomEdge, moveRoomVertex, moveWallEnd, addRoom } from '../model/ops';
+import { checkItemCollision, resolveWalls, snapToItems } from '../model/physics';
 import { eraseRef, placeItem, placeOpening, placeRoom, placeStair, roomAt, roomOverlaps, rotateRefs, snapRoomRect, type RoomPreset } from '../model/place';
 import type { FloorMaterial, OpeningKind, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
 import { uid, visibleIn } from '../model/types';
@@ -43,6 +44,7 @@ class Editor {
   marquee = $state.raw<{ a: Pt; b: Pt } | null>(null);
   measure = $state.raw<{ a: Pt; b: Pt } | null>(null);
   calibration = $state.raw<{ a: Pt; b: Pt } | null>(null);
+  blocked = $state.raw<{ reason: string; zone: Pt[] } | null>(null);
   typed = $state('');
   drafting = $state(false);
   tick = $state(0);
@@ -58,6 +60,8 @@ class Editor {
   private gesture: ((q: Pt, e: PointerLike) => void) | null = null;
   private gestureEnd: ((q: Pt, e: PointerLike) => void) | null = null;
   private dragPlacing = false;
+  private freeKey = false;
+  private lastPlace: Pt | null = null;
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -112,10 +116,10 @@ class Editor {
     if (e) this.press = { x: e.clientX, y: e.clientY, world: { x: 0, y: 0 } };
   }
 
-  private applyPlacement(project: Project, q: Pt): Ref | null {
+  private applyPlacement(project: Project, q: Pt, free = false): Ref | null {
     const p = this.placing!;
     const { level, phase, drawStatus: status } = app;
-    if (p.type === 'item') return { kind: 'item', id: placeItem(project, level, phase, p.kind, q, status, this.turn).id };
+    if (p.type === 'item') return { kind: 'item', id: placeItem(project, level, phase, p.kind, q, status, this.turn, { free }).id };
     if (p.type === 'opening') {
       const o = placeOpening(project, level, phase, p.kind, q, status);
       return o && { kind: 'opening', id: o.id };
@@ -129,16 +133,30 @@ class Editor {
     return { kind: 'room', id: room.id };
   }
 
-  private placeAt(q: Pt) {
+  private placeAt(q: Pt, free = this.freeKey) {
     let ref: Ref | null = null;
+    let hit = null as { reason: string; zone: Pt[] } | null;
+    this.lastPlace = q;
     app.preview(this.base!, (project) => {
-      ref = this.applyPlacement(project, q);
+      ref = this.applyPlacement(project, q, free);
+      if (ref?.kind === 'item' && !free) {
+        const it = project.items.find((x) => x.id === ref!.id);
+        const c = it && checkItemCollision(project, app.level, app.phase, it, [it.id]);
+        if (c) hit = { reason: c.reason, zone: c.zone };
+      }
     });
-    if (!ref) this.restore();
+    if (!ref) {
+      this.restore();
+      this.blocked = null;
+      this.tip = null;
+      return null;
+    }
+    this.blocked = hit;
+    this.tip = hit ? { at: q, text: `${t(hit.reason)} · ${t('Alt pour forcer')}` } : null;
     return ref as Ref | null;
   }
 
-  private commitPlacement(q: Pt) {
+  private commitPlacement(q: Pt, free = this.freeKey) {
     const p = this.placing!;
     if (p.type === 'room') {
       const s = snapRoomRect(this.base!, app.level, app.phase, q.x - p.preset.w / 2, q.y - p.preset.h / 2, p.preset.w, p.preset.h);
@@ -148,12 +166,22 @@ class Editor {
         return;
       }
     }
-    const ref = this.placeAt(q);
+    const ref = this.placeAt(q, free);
     if (!ref) {
       if (p.type === 'opening') app.notify(t('Posez-la sur un mur.'), 'err');
       if (p.type === 'floor' || p.type === 'color') app.notify(t('Cliquez dans une pièce.'), 'err');
       return;
     }
+    if (p.type === 'item' && this.blocked && !free) {
+      const msg = this.tip?.text ?? t(this.blocked.reason);
+      this.restore();
+      this.blocked = null;
+      this.tip = null;
+      app.notify(msg, 'err');
+      return;
+    }
+    this.blocked = null;
+    this.tip = null;
     app.endPreview(this.base!);
     if (p.type === 'opening' || p.type === 'floor' || p.type === 'color') {
       this.base = app.project;
@@ -161,12 +189,13 @@ class Editor {
     }
     this.placing = null;
     this.base = null;
-    if (p.type !== 'room') app.selection = [ref];
-    else app.selection = [ref];
+    this.lastPlace = null;
+    app.selection = [ref];
   }
 
   turnPlacing() {
     this.turn = (this.turn + 90) % 360;
+    if (this.placing && this.base && this.lastPlace) this.placeAt(this.lastPlace);
   }
 
   // ---------- Souris ----------
@@ -176,7 +205,8 @@ class Editor {
     if (!q || e.button !== 0) return false;
     this.active = v;
     if (this.placing) {
-      this.commitPlacement(q);
+      this.freeKey = e.altKey;
+      this.commitPlacement(q, e.altKey);
       return true;
     }
     const tool = app.tool;
@@ -266,10 +296,16 @@ class Editor {
     return hitTest(app.project, app.level, app.phase, q, this.tol(v, q));
   }
 
-  private edit(apply: (p: Project, q: Pt, e: PointerLike) => void) {
+  private edit(apply: (p: Project, q: Pt, e: PointerLike) => void, onEnd?: (e: PointerLike) => boolean) {
     const base = app.project;
     this.gesture = (q, e) => app.preview(base, (p) => apply(p, q, e));
-    this.gestureEnd = () => app.endPreview(base);
+    this.gestureEnd = (_q, e) => {
+      if (onEnd?.(e)) {
+        app.project = base;
+        return;
+      }
+      app.endPreview(base);
+    };
   }
 
   private downSelect(v: ViewAdapter, q: Pt, e: PointerLike): boolean {
@@ -297,16 +333,50 @@ class Editor {
     if (e.shiftKey) app.select(chosen ? app.selection.filter((r) => r.id !== hit.id) : [...app.selection, hit]);
     else if (!chosen) app.select([hit]);
     const refs = app.selection;
-    this.edit((p, c, m) => {
-      let raw = sub(c, q);
-      const only = refs.length === 1 && refs[0].kind === 'wall' ? p.walls.find((w) => w.id === refs[0].id) : null;
-      if (only && !m.shiftKey) {
-        const n = wallNormal(only);
-        raw = mul(n, raw.x * n.x + raw.y * n.y);
-      }
-      const delta = m.altKey ? raw : this.gridDelta(raw);
-      for (const r of refs) moveRef(p, r, delta);
-    });
+    const singleItem = refs.length === 1 && refs[0].kind === 'item' ? app.project.items.find((i) => i.id === refs[0].id) : null;
+    let lastSafe = singleItem ? { x: singleItem.x, y: singleItem.y } : null;
+    this.edit(
+      (p, c, m) => {
+        let raw = sub(c, q);
+        const only = refs.length === 1 && refs[0].kind === 'wall' ? p.walls.find((w) => w.id === refs[0].id) : null;
+        if (only && !m.shiftKey) {
+          const n = wallNormal(only);
+          raw = mul(n, raw.x * n.x + raw.y * n.y);
+        }
+        const delta = m.altKey ? raw : this.gridDelta(raw);
+        for (const r of refs) moveRef(p, r, delta, app.phase);
+        if (singleItem && !m.altKey) {
+          const it = p.items.find((x) => x.id === singleItem.id)!;
+          resolveWalls(p, it.level, app.phase, it, lastSafe!, true);
+          snapToItems(p, it.level, app.phase, it, [it.id]);
+          resolveWalls(p, it.level, app.phase, it, lastSafe!, false);
+          const col = checkItemCollision(p, it.level, app.phase, it, [it.id]);
+          if (col) {
+            this.blocked = { reason: col.reason, zone: col.zone };
+            this.tip = { at: { x: it.x, y: it.y }, text: `${t(col.reason)} · ${t('Alt pour forcer')}` };
+          } else {
+            this.blocked = null;
+            this.tip = null;
+            lastSafe = { x: it.x, y: it.y };
+          }
+        } else {
+          this.blocked = null;
+          this.tip = null;
+          if (singleItem) lastSafe = { x: c.x, y: c.y };
+        }
+      },
+      (m) => {
+        const b = this.blocked;
+        const tip = this.tip;
+        this.blocked = null;
+        this.tip = null;
+        if (b && !m.altKey) {
+          app.notify(tip?.text ?? t(b.reason), 'err');
+          return true;
+        }
+        return false;
+      },
+    );
     return true;
   }
 
@@ -404,11 +474,16 @@ class Editor {
     }
     const v = this.viewAt(e);
     if (this.placing) {
+      this.freeKey = e.altKey;
       const q = v?.toWorld(e.clientX, e.clientY);
       if (q) {
         this.active = v;
-        this.placeAt(q);
-      } else this.restore();
+        this.placeAt(q, e.altKey);
+      } else {
+        this.restore();
+        this.blocked = null;
+        this.tip = null;
+      }
       return;
     }
     if (!v) {
@@ -452,7 +527,7 @@ class Editor {
       this.press = null;
       const v = this.viewAt(e);
       const w = v?.toWorld(e.clientX, e.clientY);
-      if (moved && w) this.commitPlacement(w);
+      if (moved && w) this.commitPlacement(w, e.altKey);
       else if (moved) this.cancel();
       return;
     }
@@ -472,6 +547,9 @@ class Editor {
       this.restore();
       this.placing = null;
       this.base = null;
+      this.blocked = null;
+      this.lastPlace = null;
+      this.tip = null;
       busy = true;
     }
     if (this.drafting) {
@@ -531,7 +609,7 @@ class Editor {
 
   rotateSelection(deg = 90) {
     const refs = app.selection;
-    app.commit((p) => rotateRefs(p, refs, deg));
+    app.commit((p) => rotateRefs(p, refs, deg, app.phase));
   }
 
   eraseSelection() {
@@ -592,10 +670,16 @@ class Editor {
 
   overlay(): OverlayShape[] {
     const out: OverlayShape[] = [];
+    const block = this.blocked;
     for (const r of app.selection) {
-      const s = this.shape(r, 'selected');
+      const s = this.shape(r, block ? 'erase' : 'selected');
       if (s) out.push(s);
     }
+    if (block && this.placing?.type === 'item') {
+      const it = app.project.items.at(-1);
+      if (it) out.push({ pts: boxCorners(it), closed: true, tone: 'erase', height: it.h });
+    }
+    if (block) out.push({ pts: block.zone, closed: true, tone: 'erase', height: 0.05 });
     const h = this.hover;
     if (h && !app.selection.some((r) => r.id === h.id)) {
       const s = this.shape(h, app.tool === 'erase' ? 'erase' : 'hover');
