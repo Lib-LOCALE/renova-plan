@@ -63,6 +63,40 @@ export function itemSymbol(kind: string, w: number, d: number): string {
       return circle(0, 0, Math.min(w, d) / 2, 'fu') + circle(0, 0, Math.min(w, d) * 0.26);
     case 'outdoor-unit':
       return base() + circle(0, 0, d * 0.36);
+    case 'bed-perso':
+      return (
+        base(0.03) +
+        line(x, y + 0.52, -x, y + 0.52) +
+        [x + 0.08, 0.04].map((px) => rect(px, y + 0.08, w / 2 - 0.12, 0.36, 'fd', 0.05)).join('')
+      );
+    case 'cododo':
+      return base(0.06) + rect(x + 0.05, y + 0.05, w - 0.1, d - 0.1, 'fd', 0.04) + line(x + 0.08, -y - 0.04, -x - 0.08, -y - 0.04);
+    case 'crate-nightstand':
+      return base(0.01) + line(x, y / 3, -x, y / 3) + line(x, -y / 3, -x, -y / 3);
+    case 'laundry-tower':
+      return (
+        base(0.02) +
+        line(x, y, -x, -y) +
+        line(-x, y, x, -y) +
+        circle(0, 0, Math.min(w, d) * 0.28) +
+        line(x + 0.04, -y - 0.06, -x - 0.04, -y - 0.06)
+      );
+    case 'tv-wood-stand':
+      return rect(-0.14, y + 0.02, 0.28, d - 0.06, 'fu', 0.01) + rect(x, -y - 0.05, w, 0.04, 'fu', 0.008);
+    case 'piano-keyboard': {
+      const keys = Array.from({ length: 11 }, (_, i) => x + ((i + 1) * w) / 12)
+        .map((kx) => line(kx, 0, kx, -y - 0.02))
+        .join('');
+      return base(0.015) + line(x, 0, -x, 0) + keys;
+    }
+    case 'kallax-2x4':
+      return base(0.01) + line(0, y, 0, -y) + line(x, -y - 0.04, -x, -y - 0.04);
+    case 'metal-shelf': {
+      const posts = [-1, 1]
+        .flatMap((a) => [-1, 1].map((b) => rect(a * (w / 2 - 0.025) - 0.02, b * (d / 2 - 0.025) - 0.02, 0.04, 0.04, 'fd')))
+        .join('');
+      return base(0.01) + posts + line(x + 0.05, y / 3, -x - 0.05, y / 3) + line(x + 0.05, -y / 3, -x - 0.05, -y / 3);
+    }
     default:
       return base() + line(x + 0.04, 0, -x - 0.04, 0);
   }

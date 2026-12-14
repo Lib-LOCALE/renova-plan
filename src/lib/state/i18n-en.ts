@@ -29,5 +29,6 @@ export const EN: Record<string, string> = {
   'Rez-de-chaussée': 'Ground floor', 'Étage': 'Upper floor', Glisser: 'Drag', Surface: 'Area', Surfaces: 'Areas', 'Projet importé': 'Imported project',
   Échap: 'Esc', Suppr: 'Del', Maj: 'Shift', Molette: 'Mouse wheel',
   Menuiseries: 'Joinery', Plomberie: 'Plumbing', Démolition: 'Demolition', 'Gros œuvre': 'Structural work', Plâtrerie: 'Drywall', Peinture: 'Painting',
+  'Mes meubles': 'My furniture', 'Lit double (perso)': 'Double bed (own)', 'Cododo bébé': 'Bedside crib', 'Chevet caisse bois': 'Wood crate nightstand', 'Colonne lavage': 'Laundry tower', 'TV pied bois': 'TV on wood stand', 'Clavier sur pied': 'Keyboard on stand', 'Kallax 2×4': 'Kallax 2×4 shelf', 'Étagère métal': 'Metal shelving unit',
   'Dépose de murs et cloisons': 'Wall and partition removal', 'Murs neufs': 'New walls', 'Cloisons neuves': 'New partitions', 'Murs des pièces créées': 'Walls of new rooms', 'Portes neuves': 'New doors', 'Fenêtres neuves': 'New windows',
 };
