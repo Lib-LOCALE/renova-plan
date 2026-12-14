@@ -15,6 +15,8 @@ export const CATALOG: CatalogEntry[] = [
   { kind: 'bed-perso', label: 'Lit double (perso)', group: 'Mes meubles', w: 1.6, d: 2.0, h: 0.56, cost: 0, color: '#8ba6ad' },
   { kind: 'cododo', label: 'Cododo bébé', group: 'Mes meubles', w: 0.93, d: 0.69, h: 0.81, cost: 0, color: '#7d7a73' },
   { kind: 'crate-nightstand', label: 'Chevet caisse bois', group: 'Mes meubles', w: 0.42, d: 0.30, h: 0.32, cost: 0, color: '#5c4028' },
+  { kind: 'washer-perso', label: 'Lave-linge Samsung', group: 'Mes meubles', w: 0.60, d: 0.60, h: 0.85, cost: 0, color: '#f2f3f4' },
+  { kind: 'dryer-perso', label: 'Sèche-linge Valberg', group: 'Mes meubles', w: 0.60, d: 0.62, h: 0.85, cost: 0, color: '#f4f5f6' },
   { kind: 'laundry-tower', label: 'Colonne lavage', group: 'Mes meubles', w: 0.60, d: 0.62, h: 1.72, cost: 0, color: '#f2f3f4' },
   { kind: 'tv-wood-stand', label: 'TV pied bois', group: 'Mes meubles', w: 1.00, d: 0.22, h: 1.65, cost: 0, color: '#4e3521' },
   { kind: 'piano-keyboard', label: 'Clavier sur pied', group: 'Mes meubles', w: 0.96, d: 0.36, h: 0.78, cost: 0, color: '#1e2126' },

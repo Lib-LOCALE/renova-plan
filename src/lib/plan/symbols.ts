@@ -73,6 +73,22 @@ export function itemSymbol(kind: string, w: number, d: number): string {
       return base(0.06) + rect(x + 0.05, y + 0.05, w - 0.1, d - 0.1, 'fd', 0.04) + line(x + 0.08, -y - 0.04, -x - 0.08, -y - 0.04);
     case 'crate-nightstand':
       return base(0.01) + line(x, y / 3, -x, y / 3) + line(x, -y / 3, -x, -y / 3);
+    case 'washer-perso':
+      return (
+        base(0.02) +
+        circle(0, 0, Math.min(w, d) * 0.3) +
+        circle(0, 0, Math.min(w, d) * 0.18) +
+        line(x + 0.04, -y - 0.06, -x - 0.04, -y - 0.06)
+      );
+    case 'dryer-perso':
+      return (
+        base(0.02) +
+        circle(0, 0, Math.min(w, d) * 0.32) +
+        line(-0.09, 0, 0.09, 0) +
+        line(0, -0.09, 0, 0.09) +
+        line(x + 0.04, -y - 0.06, -x - 0.04, -y - 0.06) +
+        line(x + 0.04, -y - 0.09, -x - 0.04, -y - 0.09)
+      );
     case 'laundry-tower':
       return (
         base(0.02) +
