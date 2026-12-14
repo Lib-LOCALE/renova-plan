@@ -28,7 +28,7 @@ export async function renderThumbs(onThumb: (key: string, src: string) => void, 
       const p = emptyProject();
       addItem(p, 'l0', c.kind, 0, 0);
       const r = Math.hypot(c.w, c.d, Math.min(c.h, 2.4)) / 2;
-      return scene.capture(p, OPTS, [0, Math.min(c.h, 2.4) / 2 + (c.kind === 'heat-pump' || c.kind === 'panel' ? 1.5 : 0), 0], [0.55, 0.5, 0.85], Math.max(r * 3.5, 0.9));
+      return scene.capture(p, OPTS, [0, Math.min(c.h, 2.4) / 2 + (c.kind === 'heat-pump' || c.kind === 'panel' ? 1.5 : c.kind === 'crate-nightstand' ? 0.44 : 0), 0], [0.55, 0.5, 0.85], Math.max(r * 3.5, 0.9));
     }]);
   }
   for (const kind of Object.keys(OPENING_DEFAULTS) as OpeningKind[]) {

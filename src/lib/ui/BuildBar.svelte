@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Armchair, Bath, BedDouble, BrickWall, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Square, StickyNote, AppWindow } from '@lucide/svelte';
+  import { Armchair, Bath, BedDouble, BrickWall, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Square, StickyNote, AppWindow } from '@lucide/svelte';
   import { CATALOG, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
   import { ROOM_PRESETS } from '../model/place';
   import type { OpeningKind, WallKind } from '../model/types';
@@ -34,6 +34,7 @@
     },
     { id: 'doors', label: 'Portes', icon: DoorOpen, tiles: () => openings(['door', 'double-door', 'sliding-door', 'passage', 'entry-door', 'garage-door']) },
     { id: 'windows', label: 'Fenêtres', icon: AppWindow, tiles: () => openings(['window', 'french-window', 'bay-window']) },
+    { id: 'mine', label: 'Mes meubles', icon: Package, tiles: () => items('Mes meubles') },
     { id: 'living', label: 'Séjour', icon: Armchair, tiles: () => items('Séjour') },
     { id: 'kitchen', label: 'Cuisine', icon: CookingPot, tiles: () => items('Cuisine') },
     { id: 'bedroom', label: 'Chambre', icon: BedDouble, tiles: () => items('Chambre') },

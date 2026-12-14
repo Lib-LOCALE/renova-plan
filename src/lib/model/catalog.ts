@@ -3,7 +3,7 @@ import type { FloorMaterial, Opening, OpeningKind, WallKind } from './types';
 export interface CatalogEntry {
   kind: string;
   label: string;
-  group: 'Séjour' | 'Cuisine' | 'Chambre' | 'Bain' | 'Bureau' | 'Technique';
+  group: 'Mes meubles' | 'Séjour' | 'Cuisine' | 'Chambre' | 'Bain' | 'Bureau' | 'Technique';
   w: number;
   d: number;
   h: number;
@@ -12,6 +12,14 @@ export interface CatalogEntry {
 }
 
 export const CATALOG: CatalogEntry[] = [
+  { kind: 'bed-perso', label: 'Lit double (perso)', group: 'Mes meubles', w: 1.6, d: 2.0, h: 0.56, cost: 0, color: '#8ba6ad' },
+  { kind: 'cododo', label: 'Cododo bébé', group: 'Mes meubles', w: 0.93, d: 0.69, h: 0.81, cost: 0, color: '#7d7a73' },
+  { kind: 'crate-nightstand', label: 'Chevet caisse bois', group: 'Mes meubles', w: 0.42, d: 0.30, h: 0.32, cost: 0, color: '#5c4028' },
+  { kind: 'laundry-tower', label: 'Colonne lavage', group: 'Mes meubles', w: 0.60, d: 0.62, h: 1.72, cost: 0, color: '#f2f3f4' },
+  { kind: 'tv-wood-stand', label: 'TV pied bois', group: 'Mes meubles', w: 1.00, d: 0.22, h: 1.65, cost: 0, color: '#4e3521' },
+  { kind: 'piano-keyboard', label: 'Clavier sur pied', group: 'Mes meubles', w: 0.96, d: 0.36, h: 0.78, cost: 0, color: '#1e2126' },
+  { kind: 'kallax-2x4', label: 'Kallax 2×4', group: 'Mes meubles', w: 0.77, d: 0.39, h: 1.47, cost: 0, color: '#f4f4f1' },
+  { kind: 'metal-shelf', label: 'Étagère métal', group: 'Mes meubles', w: 0.90, d: 0.40, h: 1.80, cost: 0, color: '#1b5fa8' },
   { kind: 'sofa', label: 'Canapé', group: 'Séjour', w: 2.2, d: 0.95, h: 0.82, cost: 950, color: '#6f7f8f' },
   { kind: 'armchair', label: 'Fauteuil', group: 'Séjour', w: 0.85, d: 0.85, h: 0.8, cost: 340, color: '#b5714b' },
   { kind: 'coffee-table', label: 'Table basse', group: 'Séjour', w: 1.1, d: 0.6, h: 0.4, cost: 180, color: '#a97c50' },
@@ -48,7 +56,7 @@ export const CATALOG: CatalogEntry[] = [
 ];
 
 export const catalogEntry = (kind: string) => CATALOG.find((c) => c.kind === kind) ?? CATALOG[0];
-export const CATALOG_GROUPS = ['Séjour', 'Cuisine', 'Chambre', 'Bain', 'Bureau', 'Technique'] as const;
+export const CATALOG_GROUPS = ['Mes meubles', 'Séjour', 'Cuisine', 'Chambre', 'Bain', 'Bureau', 'Technique'] as const;
 
 export const OPENING_DEFAULTS: Record<OpeningKind, Pick<Opening, 'width' | 'height' | 'sill'> & { label: string }> = {
   door: { label: 'Porte', width: 0.83, height: 2.04, sill: 0 },

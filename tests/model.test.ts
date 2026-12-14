@@ -8,6 +8,11 @@ import { emptyProject, visibleIn } from '../src/lib/model/types';
 import { eraseRef, placeItem, placeOpening, placeRoom, roomOverlaps, ROOM_PRESETS } from '../src/lib/model/place';
 import { hitTest, snapPoint } from '../src/lib/plan/hit';
 import { planMarkup, standaloneSvg } from '../src/lib/plan/markup';
+import { CATALOG } from '../src/lib/model/catalog';
+import { addItem } from '../src/lib/model/ops';
+import { itemSymbol } from '../src/lib/plan/symbols';
+import { buildItem } from '../src/lib/three/furniture';
+import { Mesher } from '../src/lib/three/mesher';
 
 describe('géométrie', () => {
   it('calcule les surfaces et les portions pleines', () => {
@@ -168,5 +173,20 @@ describe('fichiers et rendu', () => {
     const svg = standaloneSvg(p, 'l0', 'before');
     expect(svg.startsWith('<svg')).toBe(true);
     expect(svg).not.toContain('PhaseTest');
+  });
+
+  it('modélise les 8 meubles personnels en 2D et en 3D', () => {
+    const kinds = ['bed-perso', 'cododo', 'crate-nightstand', 'laundry-tower', 'tv-wood-stand', 'piano-keyboard', 'kallax-2x4', 'metal-shelf'];
+    for (const kind of kinds) {
+      const entry = CATALOG.find((c) => c.kind === kind);
+      expect(entry?.group).toBe('Mes meubles');
+      expect(entry?.cost).toBe(0);
+      expect(itemSymbol(kind, entry!.w, entry!.d).length).toBeGreaterThan(20);
+      const p = emptyProject();
+      const it = addItem(p, 'l0', kind, 1, 1);
+      const m = new Mesher();
+      buildItem(m, it, 0);
+      expect(m.buckets.size).toBeGreaterThan(0);
+    }
   });
 });

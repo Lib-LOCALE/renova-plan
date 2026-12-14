@@ -21,6 +21,18 @@ export function buildItem(m: Mesher, it: Item, base: number) {
   const rb = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, col = color, r = 0.04) =>
     m.prism(roundedRect(x0, x1, z0, z1, r).map(local), base + y0, base + y1, col, col, col);
   const cyl = (x: number, z: number, r: number, y0: number, y1: number, col = color) => m.prism(circlePts(x, z, r).map(local), base + y0, base + y1, col, col, col);
+  const v3 = (x: number, y: number, z: number): [number, number, number] => {
+    const q = local({ x, y: z });
+    return [q.x, base + y, q.y];
+  };
+  const frontDisc = (cx: number, cy: number, z: number, r: number, col = color, seg = 18) => {
+    const center = v3(cx, cy, z);
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2;
+      const a1 = ((i + 1) / seg) * Math.PI * 2;
+      m.triangle(col, center, v3(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, z), v3(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, z));
+    }
+  };
   const legs = (inset: number, top: number, col = paint(DARK), r = 0.018) => {
     for (const a of [-1, 1]) for (const b of [-1, 1]) cyl(a * (hw - inset), b * (hd - inset), r, 0, top, col);
   };
@@ -182,6 +194,136 @@ export function buildItem(m: Mesher, it: Item, base: number) {
     case 'radiator': {
       const n = Math.floor(w / 0.07);
       for (let i = 0; i < n; i++) rb(-hw + i * 0.07, -hw + i * 0.07 + 0.05, -hd, hd, 0.14, 0.14 + h, color, 0.012);
+      break;
+    }
+    case 'bed-perso': {
+      for (const a of [-1, 1]) {
+        cyl(a * (hw - 0.1), hd - 0.12, 0.032, 0, 0.12, paint(WOOD));
+        cyl(a * (hw - 0.1), -hd + 0.12, 0.025, 0, 0.12, paint(METAL));
+      }
+      rb(-hw, hw, -hd, hd, 0.12, 0.28, paint('#f2f2ef'), 0.02);
+      rb(-hw + 0.02, hw - 0.02, -hd + 0.02, hd - 0.02, 0.28, 0.44, paint(WHITE), 0.05);
+      rb(-hw - 0.005, hw + 0.005, -hd + 0.01, hd - 0.01, 0.34, 0.455, color, 0.05);
+      rb(-hw - 0.01, hw + 0.01, -hd + d * 0.3, hd + 0.01, 0.42, h, tone(base2, 1.12), 0.07);
+      rb(-hw + 0.1, -0.05, -hd + 0.08, -hd + 0.44, 0.45, 0.57, color, 0.07);
+      rb(0.05, hw - 0.1, -hd + 0.08, -hd + 0.44, 0.45, 0.57, paint('#fbfbf7'), 0.07);
+      break;
+    }
+    case 'cododo': {
+      const frame = color;
+      const mesh = paint('#c8c4bc');
+      const pad = paint('#ead9c8');
+      rb(-hw + 0.04, -hw + 0.09, -hd, hd, 0, 0.05, frame, 0.015);
+      rb(hw - 0.09, hw - 0.04, -hd, hd, 0, 0.05, frame, 0.015);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) cyl(a * (hw - 0.05), b * (hd - 0.05), 0.022, 0.05, 0.77, frame);
+      rb(-hw + 0.05, hw - 0.05, -0.02, 0.02, 0.18, 0.22, frame, 0.01);
+      rb(-hw + 0.05, hw - 0.05, -hd + 0.04, hd - 0.04, 0.41, 0.44, frame, 0.02);
+      rb(-hw + 0.04, hw - 0.04, -hd + 0.03, -hd + 0.06, 0.43, 0.77, frame, 0.01);
+      rb(-hw + 0.03, -hw + 0.06, -hd + 0.04, hd - 0.04, 0.43, 0.77, frame, 0.01);
+      rb(hw - 0.06, hw - 0.03, -hd + 0.04, hd - 0.04, 0.43, 0.77, frame, 0.01);
+      rb(-hw + 0.06, hw - 0.06, hd - 0.04, hd - 0.01, 0.43, 0.68, mesh, 0.008);
+      rb(-hw + 0.06, hw - 0.06, -hd + 0.06, hd - 0.05, 0.43, 0.52, pad, 0.03);
+      rb(-hw + 0.03, hw - 0.03, -hd + 0.02, -hd + 0.07, 0.76, h, frame, 0.02);
+      rb(-hw + 0.02, hw - 0.02, hd - 0.05, hd - 0.01, 0.68, 0.72, frame, 0.015);
+      break;
+    }
+    case 'crate-nightstand': {
+      const yOff = 0.44;
+      const plank = tone(base2, 1.15);
+      rb(-hw, hw, -hd, hd, yOff, yOff + 0.02, color, 0.004);
+      rb(-hw, hw, -hd, hd, yOff + h - 0.02, yOff + h, color, 0.004);
+      for (const a of [-1, 1]) {
+        for (const b of [-1, 1]) rb(a * (hw - 0.015) - 0.01, a * (hw - 0.015) + 0.01, b * (hd - 0.015) - 0.01, b * (hd - 0.015) + 0.01, yOff + 0.02, yOff + h - 0.02, plank, 0.002);
+        const sx0 = a < 0 ? -hw : hw - 0.016;
+        const sx1 = a < 0 ? -hw + 0.016 : hw;
+        for (const [sy0, sy1] of [[0.02, 0.09], [0.12, 0.2], [0.23, 0.3]]) rb(sx0, sx1, -hd, hd, yOff + sy0, yOff + sy1, plank, 0.002);
+      }
+      for (const [by0, by1] of [[0.04, 0.12], [0.19, 0.27]]) rb(-hw + 0.016, hw - 0.016, -hd, -hd + 0.018, yOff + by0, yOff + by1, color, 0.002);
+      break;
+    }
+    case 'laundry-tower': {
+      rb(-hw, hw, -hd, hd, 0.02, 0.85, paint('#f2f3f4'), 0.02);
+      rb(-hw + 0.01, hw - 0.01, hd - 0.002, hd + 0.002, 0.72, 0.726, paint('#cfd3d7'), 0.001);
+      rb(0.06, 0.22, hd - 0.002, hd + 0.003, 0.735, 0.82, paint('#1e2228'), 0.004);
+      frontDisc(-0.02, 0.775, hd + 0.005, 0.036, paint('#bfc4ca'));
+      frontDisc(0, 0.39, hd + 0.004, 0.19, paint('#9fa5ac'));
+      frontDisc(0, 0.39, hd + 0.007, 0.135, paint('#20242a'));
+      rb(-hw + 0.01, hw - 0.01, -hd + 0.01, hd - 0.01, 0.85, 0.88, paint('#e2e4e6'), 0.01);
+      rb(-hw, hw, -hd, hd, 0.88, h, paint('#f4f5f6'), 0.02);
+      rb(-hw + 0.005, hw - 0.005, hd - 0.004, hd + 0.003, 1.59, h - 0.005, paint('#1d2024'), 0.006);
+      frontDisc(-0.04, 1.655, hd + 0.006, 0.042, paint('#c4c9cf'));
+      frontDisc(0, 1.32, hd + 0.004, 0.225, paint('#14171b'));
+      frontDisc(0, 1.32, hd + 0.007, 0.185, paint('#22262c'));
+      for (let i = 0; i < 4; i++) rb(0.06, 0.24, hd - 0.002, hd + 0.003, 0.94 + i * 0.026, 0.952 + i * 0.026, paint('#30353a'), 0.002);
+      break;
+    }
+    case 'tv-wood-stand': {
+      rb(-0.13, -0.04, -hd + 0.02, -hd + 0.11, 0, 1.18, color, 0.008);
+      rb(0.04, 0.13, -hd + 0.02, -hd + 0.11, 0, 1.18, color, 0.008);
+      rb(-0.13, 0.13, -hd + 0.02, -hd + 0.18, 0.45, 0.52, color, 0.008);
+      rb(-0.13, 0.13, -hd + 0.02, -hd + 0.18, 1.1, 1.18, color, 0.008);
+      rb(-hw, hw, -hd + 0.12, -hd + 0.16, 1.06, 1.64, paint('#111418'), 0.01);
+      rb(-hw + 0.015, hw - 0.015, -hd + 0.16, -hd + 0.166, 1.075, 1.625, paint('#1c2026'), 0.004);
+      break;
+    }
+    case 'piano-keyboard': {
+      const stand = paint('#1e2126');
+      rb(-hw + 0.06, -hw + 0.1, -hd + 0.02, hd - 0.02, 0, 0.03, stand, 0.006);
+      rb(hw - 0.1, hw - 0.06, -hd + 0.02, hd - 0.02, 0, 0.03, stand, 0.006);
+      rb(-hw + 0.06, -hw + 0.1, -0.02, 0.03, 0.03, 0.7, stand, 0.006);
+      rb(hw - 0.1, hw - 0.06, -0.02, 0.03, 0.03, 0.7, stand, 0.006);
+      rb(-hw + 0.08, hw - 0.08, -0.02, 0.02, 0.28, 0.38, stand, 0.006);
+      rb(-hw, hw, -hd + 0.02, hd - 0.02, 0.7, 0.765, paint('#20242a'), 0.01);
+      rb(-hw + 0.06, hw - 0.06, 0, hd - 0.03, 0.755, h, paint('#f5f5f2'), 0.004);
+      const sharp = [1, 1, 0, 1, 1, 1, 0];
+      const slots = 28;
+      const kw = (w - 0.14) / slots;
+      for (let i = 0; i < slots; i++) {
+        if (!sharp[i % 7]) continue;
+        const kx = -hw + 0.07 + i * kw;
+        rb(kx + kw * 0.22, kx + kw * 0.78, 0, 0.09, 0.775, h + 0.01, paint('#15171a'), 0.002);
+      }
+      break;
+    }
+    case 'kallax-2x4': {
+      const bin = paint('#d9dce0');
+      const inner = paint('#b8bcc2');
+      rb(-hw, hw, -hd, hd, 0, 0.04, color, 0.006);
+      rb(-hw, hw, -hd, hd, h - 0.04, h, color, 0.006);
+      rb(-hw, -hw + 0.04, -hd, hd, 0.04, h - 0.04, color, 0.006);
+      rb(hw - 0.04, hw, -hd, hd, 0.04, h - 0.04, color, 0.006);
+      rb(-hw + 0.04, hw - 0.04, -hd, -hd + 0.01, 0.04, h - 0.04, inner, 0.002);
+      rb(-0.012, 0.012, -hd, hd, 0.04, h - 0.04, color, 0.004);
+      for (const sy of [0.38, 0.73, 1.08]) rb(-hw + 0.04, hw - 0.04, -hd, hd, sy, sy + 0.024, color, 0.004);
+      rb(-hw + 0.045, -0.016, hd - 0.02, hd, 1.11, h - 0.045, color, 0.004);
+      rb(0.016, hw - 0.045, hd - 0.02, hd, 1.11, h - 0.045, color, 0.004);
+      frontDisc(-0.31, 1.15, hd + 0.005, 0.011, paint(METAL));
+      frontDisc(0.07, 1.15, hd + 0.005, 0.011, paint(METAL));
+      for (const [bx0, bx1, by0, by1] of [
+        [-hw + 0.05, -0.02, 0.045, 0.36],
+        [-hw + 0.05, -0.02, 0.41, 0.71],
+        [-hw + 0.05, -0.02, 0.76, 1.06],
+        [0.02, hw - 0.05, 0.41, 0.71],
+      ]) {
+        rb(bx0, bx1, -hd + 0.03, hd - 0.015, by0, by1, bin, 0.01);
+      }
+      break;
+    }
+    case 'metal-shelf': {
+      const deck = paint('#c8a97e');
+      const rail = paint(METAL);
+      for (const a of [-1, 1]) {
+        for (const b of [-1, 1]) {
+          rb(a * (hw - 0.018) - 0.018, a * (hw - 0.018) + 0.018, b * (hd - 0.018) - 0.018, b * (hd - 0.018) + 0.018, 0, h, color, 0.004);
+        }
+      }
+      for (const sy of [0.08, 0.48, 0.9, 1.32, 1.74]) {
+        rb(-hw, hw, -hd, -hd + 0.012, sy - 0.025, sy, rail, 0.002);
+        rb(-hw, hw, hd - 0.012, hd, sy - 0.025, sy, rail, 0.002);
+        rb(-hw, -hw + 0.012, -hd, hd, sy - 0.025, sy, rail, 0.002);
+        rb(hw - 0.012, hw, -hd, hd, sy - 0.025, sy, rail, 0.002);
+        rb(-hw + 0.015, hw - 0.015, -hd + 0.015, hd - 0.015, sy - 0.005, sy + 0.012, deck, 0.004);
+      }
       break;
     }
     default:
