@@ -30,7 +30,8 @@ export async function renderThumbs(onThumb: (key: string, src: string) => void, 
       const r = Math.hypot(c.w, c.d, Math.min(c.h, 2.4)) / 2;
       const y = itemElevation(c) + Math.min(c.h, 2.4) / 2;
       const smallWall = c.mount === 'wall' && c.w < 0.35;
-      const dir: [number, number, number] = smallWall ? [0.3, 0.25, 0.95] : [0.55, 0.5, 0.85];
+      const flatHob = c.kind.startsWith('cui-plaque-') && c.h <= 0.08;
+      const dir: [number, number, number] = smallWall ? [0.3, 0.25, 0.95] : flatHob ? [0.4, 0.9, 0.65] : [0.55, 0.5, 0.85];
       return scene.capture(p, OPTS, [0, y, 0], dir, Math.max(r * 3.2, 0.24));
     }]);
   }
@@ -60,7 +61,7 @@ export async function renderThumbs(onThumb: (key: string, src: string) => void, 
   }
   for (let i = 0; i < jobs.length; i++) {
     if (stopped()) break;
-    if (i % 4 === 0) await new Promise((r) => requestAnimationFrame(r));
+    if (i % 6 === 0) await new Promise((r) => requestAnimationFrame(r));
     const [key, make] = jobs[i];
     cache[key] = make();
     onThumb(key, cache[key]);

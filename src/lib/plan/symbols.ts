@@ -1,4 +1,5 @@
 import { catalogItemSymbol } from './symbols-catalog';
+import { ikeaItemSymbol } from './symbols-ikea';
 
 /** Symboles de mobilier en vue de dessus, dessinés dans un repère centré, en mètres. */
 const n = (v: number) => +v.toFixed(3);
@@ -8,7 +9,7 @@ const circle = (x: number, y: number, r: number, c = 'fd') => `<circle class="${
 const line = (a: number, b: number, c: number, d: number) => `<path class="fd" d="M${n(a)} ${n(b)}L${n(c)} ${n(d)}"/>`;
 
 export function itemSymbol(kind: string, w: number, d: number): string {
-  const dedicated = catalogItemSymbol(kind, w, d);
+  const dedicated = catalogItemSymbol(kind, w, d) ?? ikeaItemSymbol(kind, w, d);
   if (dedicated) return dedicated;
   const x = -w / 2;
   const y = -d / 2;

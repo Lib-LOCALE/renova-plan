@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Check, Copy, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
-  import { CATALOG, CATALOG_GROUPS, catalogEntry, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
+  import { CATALOG, CATALOG_GROUPS, catalogEntry, catalogFinishes, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { fmtArea, fmtLen } from '../model/estimate';
   import { add, bounds, dist, mul, polygonArea, polygonPerimeter, wallDir, wallLength } from '../model/geometry';
   import { clampOffset, levelBounds, moveWallEnd } from '../model/ops';
@@ -167,7 +167,10 @@
         <div class="deck">{#each MATERIALS as m}<button aria-pressed={room.material === m.id} onclick={() => setR((r) => (r.material = m.id))}><i style={`background:${m.color}`}></i><b>{t(m.label)}</b><small>{m.code}</small></button>{/each}</div>
       </div>
     {:else if item}
-      <label class="field"><span>{t('Modèle')}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.elevation = c.elevation; i.color = c.color; i.cost = c.cost; }); }}>{#each CATALOG_GROUPS as g}<optgroup label={t(g)}>{#each CATALOG.filter((c) => c.group === g) as c}<option value={c.kind}>{t(c.label)}{c.note ? ` · ${c.note}` : ''}</option>{/each}</optgroup>{/each}</select></label>
+      {@const meta = catalogEntry(item.kind)}
+      {@const finishes = catalogFinishes(item.kind)}
+      {@const activeFinish = finishes.find((f) => f.color.toLowerCase() === (item.color ?? meta.color).toLowerCase())}
+      <label class="field"><span>{t('Modèle')}{#if meta.brand} <small>· {meta.brand}</small>{/if}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.elevation = c.elevation; i.color = c.color; i.cost = c.cost; }); }}>{#each CATALOG_GROUPS as g}<optgroup label={t(g)}>{#each CATALOG.filter((c) => c.group === g) as c}<option value={c.kind}>{t(c.label)}{c.note ? ` · ${c.note}` : ''}</option>{/each}</optgroup>{/each}</select></label>
       <label class="field"><span>{t('Libellé')}</span><input type="text" value={item.label ?? ''} onchange={(e) => { const v = e.currentTarget.value; setI((i) => (i.label = v || undefined)); }} /></label>
       <div class="grid3">
         <Num label={t('Largeur')} value={item.w} onchange={(v) => setI((i) => (i.w = v))} />
@@ -182,6 +185,16 @@
         <Num label={t('Prix')} mode="raw" unit="€" value={item.cost ?? 0} onchange={(v) => setI((i) => (i.cost = v))} />
         <label class="field"><span>{t('Couleur')}</span><input class="clr" type="color" value={item.color ?? '#bbbbbb'} onchange={(e) => { const v = e.currentTarget.value; setI((i) => (i.color = v)); }} /></label>
       </div>
+      {#if finishes.length > 0}
+        <div class="field">
+          <span>{t('Finitions existantes')}{#if activeFinish} <small>· {activeFinish.name}</small>{/if}</span>
+          <div class="chips">
+            {#each finishes as f}
+              <button style={`background:${f.color}`} title={f.name} aria-label={f.name} aria-pressed={(item.color ?? meta.color).toLowerCase() === f.color.toLowerCase()} onclick={() => setI((i) => (i.color = f.color))}></button>
+            {/each}
+          </div>
+        </div>
+      {/if}
     {:else if stair}
       <label class="field"><span>{t('Forme')}</span><select value={stair.shape} onchange={(e) => { const v = e.currentTarget.value as Stair['shape']; setS((s) => (s.shape = v)); }}><option value="straight">{t('Droit')}</option><option value="quarter">{t('Quart tournant')}</option><option value="half">{t('Demi-tournant')}</option></select></label>
       <div class="grid2">

@@ -9,7 +9,7 @@ import { checkItemCollision } from '../src/lib/model/physics';
 import { eraseRef, placeItem, placeOpening, placeRoom, roomOverlaps, ROOM_PRESETS, rotateRefs } from '../src/lib/model/place';
 import { hitTest, snapPoint } from '../src/lib/plan/hit';
 import { planMarkup, standaloneSvg } from '../src/lib/plan/markup';
-import { CATALOG } from '../src/lib/model/catalog';
+import { CATALOG, catalogFinishes } from '../src/lib/model/catalog';
 import { addItem } from '../src/lib/model/ops';
 import { itemSymbol } from '../src/lib/plan/symbols';
 import { buildItem } from '../src/lib/three/furniture';
@@ -317,5 +317,32 @@ describe('fichiers et rendu', () => {
     const paroi = placeItem(p2, 'l0', 'after', 'sdb-paroi-120', { x: 2.2, y: 0.1 }, 'new');
     expect(checkItemCollision(p2, 'l0', 'after', bac, [bac.id])).toBeNull();
     expect(checkItemCollision(p2, 'l0', 'after', paroi, [paroi.id])).toBeNull();
+  });
+
+  it('expose les nuanciers réels et pose plaques, hottes îlots et tapis IKEA sans collision', () => {
+    for (const kind of ['ikea-kivik-3', 'cui-bas-60', 'cui-plaque-ind-4f-60', 'cui-hotte-inclinee-60', 'sdb-bac-120x90', 'elec-prise']) {
+      expect(catalogFinishes(kind).length).toBeGreaterThanOrEqual(3);
+    }
+    const p = emptyProject();
+    addBoxedRoom(p, 'l0', 'Cuisine ouverte', 0, 0, 5, 4);
+    const bas = placeItem(p, 'l0', 'after', 'cui-bas-tiroirs-60', { x: 1.0, y: 0.35 }, 'new');
+    const hob1 = placeItem(p, 'l0', 'after', 'cui-plaque-ind-4f-60', { x: bas.x, y: bas.y }, 'new');
+    const hob2 = placeItem(p, 'l0', 'after', 'cui-plaque-gaz-4f-60', { x: bas.x, y: bas.y }, 'new');
+    const ilot = placeItem(p, 'l0', 'after', 'cui-ilot-180', { x: 2.5, y: 2.0 }, 'new');
+    const hob3 = placeItem(p, 'l0', 'after', 'cui-plaque-aspirante-80', { x: ilot.x, y: ilot.y }, 'new');
+    const hood = placeItem(p, 'l0', 'after', 'cui-hotte-ilot-90', { x: ilot.x, y: ilot.y }, 'new');
+    const rail = placeItem(p, 'l0', 'after', 'elec-rail-spots', { x: 2.5, y: 1.2 }, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', hob1, [hob1.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', hob2, [hob2.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', hob3, [hob3.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', hood, [hood.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', rail, [rail.id])).toBeNull();
+
+    const p2 = emptyProject();
+    addBoxedRoom(p2, 'l0', 'Salon', 0, 0, 5, 4);
+    const sofa = placeItem(p2, 'l0', 'after', 'ikea-kivik-3', { x: 2.5, y: 0.5 }, 'new');
+    const rug = placeItem(p2, 'l0', 'after', 'ikea-stoense-tapis', { x: 2.5, y: 1.2 }, 'new');
+    expect(checkItemCollision(p2, 'l0', 'after', sofa, [sofa.id])).toBeNull();
+    expect(checkItemCollision(p2, 'l0', 'after', rug, [rug.id])).toBeNull();
   });
 });

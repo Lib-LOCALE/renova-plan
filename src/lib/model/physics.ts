@@ -15,7 +15,7 @@ export const WALL_CLEARANCE = 0.015;
 export const WALL_SNAP = 0.14;
 export const ITEM_SNAP = 0.07;
 export const ITEM_GAP = 0.01;
-export const FLOOR_FLAT = new Set(['rug']);
+export const FLOOR_FLAT = new Set(['rug', 'ikea-stoense-tapis']);
 export const OVERHEAD = new Set(['heat-pump', 'panel']);
 const SWING_DOORS = new Set(['door', 'double-door', 'entry-door', 'french-window']);
 

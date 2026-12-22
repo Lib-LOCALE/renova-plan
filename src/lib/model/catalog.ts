@@ -2,12 +2,16 @@ import type { FloorMaterial, Opening, OpeningKind, WallKind } from './types';
 import { CATALOG_ELEC } from './catalog-elec';
 import { CATALOG_KITCHEN } from './catalog-kitchen';
 import { CATALOG_BATH } from './catalog-bath';
+import { CATALOG_IKEA } from './catalog-ikea';
+import { PALETTES, type Finish, type PaletteId } from './finishes';
 
 export interface CatalogEntry {
   kind: string;
   label: string;
   group: 'Mes meubles' | 'Séjour' | 'Cuisine' | 'Chambre' | 'Bain' | 'Bureau' | 'Électricité' | 'Technique';
   sub?: string;
+  brand?: string;
+  palette?: PaletteId;
   w: number;
   d: number;
   h: number;
@@ -45,35 +49,38 @@ export const CATALOG: CatalogEntry[] = [
   { kind: 'high-chair', label: 'Chaise haute bois', group: 'Mes meubles', w: 0.46, d: 0.52, h: 0.85, cost: 0, color: '#d5b992' },
   { kind: 'dining-wood-set', label: 'Table bois chêne', group: 'Mes meubles', w: 1.60, d: 0.90, h: 0.76, cost: 0, color: '#c8a67b' },
   { kind: 'bar-stool', label: 'Tabouret de bar', group: 'Mes meubles', w: 0.42, d: 0.42, h: 0.98, cost: 0, color: '#24282d' },
-  { kind: 'sofa', label: 'Canapé', group: 'Séjour', w: 2.2, d: 0.95, h: 0.82, cost: 950, color: '#6f7f8f' },
-  { kind: 'armchair', label: 'Fauteuil', group: 'Séjour', w: 0.85, d: 0.85, h: 0.8, cost: 340, color: '#b5714b' },
-  { kind: 'coffee-table', label: 'Table basse', group: 'Séjour', w: 1.1, d: 0.6, h: 0.4, cost: 180, color: '#a97c50' },
-  { kind: 'tv-unit', label: 'Meuble TV', group: 'Séjour', w: 1.8, d: 0.42, h: 0.5, cost: 290, color: '#40464d' },
-  { kind: 'bookcase', label: 'Bibliothèque', group: 'Séjour', w: 1.2, d: 0.32, h: 2, cost: 260, color: '#c9a877' },
-  { kind: 'dining-table', label: 'Table à manger', group: 'Séjour', w: 1.8, d: 0.9, h: 0.75, cost: 520, color: '#a97c50' },
-  { kind: 'chair', label: 'Chaise', group: 'Séjour', w: 0.45, d: 0.48, h: 0.86, cost: 70, color: '#3f4750' },
-  { kind: 'plant', label: 'Plante', group: 'Séjour', w: 0.5, d: 0.5, h: 1.3, cost: 60, color: '#4f8a55' },
-  { kind: 'rug', label: 'Tapis', group: 'Séjour', w: 2, d: 1.4, h: 0.01, cost: 160, color: '#c9bba4' },
-  { kind: 'counter', label: 'Plan de travail', group: 'Cuisine', sub: 'Îlots & Plans', w: 2.4, d: 0.62, h: 0.9, note: '240×62', cost: 2200, color: '#e8e6e0' },
-  { kind: 'island', label: 'Îlot', group: 'Cuisine', sub: 'Îlots & Plans', w: 1.8, d: 0.9, h: 0.92, free: true, note: '180×90', cost: 1800, color: '#34464f' },
-  { kind: 'fridge', label: 'Réfrigérateur', group: 'Cuisine', sub: 'Électro', w: 0.7, d: 0.68, h: 1.9, note: '70×68', cost: 780, color: '#d6d9dc' },
-  { kind: 'hob', label: 'Cuisson et four', group: 'Cuisine', sub: 'Électro', w: 0.6, d: 0.62, h: 0.9, note: '60×62', cost: 720, color: '#2d3136' },
-  { kind: 'sink-unit', label: 'Évier', group: 'Cuisine', sub: 'Bas', w: 1.2, d: 0.62, h: 0.9, note: '120×62', cost: 420, color: '#e8e6e0' },
+  { kind: 'sofa', label: 'Canapé', group: 'Séjour', sub: 'Canapés', palette: 'ikea-kivik', w: 2.2, d: 0.95, h: 0.82, cost: 950, color: '#6f7f8f' },
+  { kind: 'armchair', label: 'Fauteuil', group: 'Séjour', sub: 'Fauteuils', palette: 'ikea-strandmon', w: 0.85, d: 0.85, h: 0.8, cost: 340, color: '#b5714b' },
+  { kind: 'coffee-table', label: 'Table basse', group: 'Séjour', sub: 'Tables', palette: 'ikea-wood', w: 1.1, d: 0.6, h: 0.4, cost: 180, color: '#a97c50' },
+  { kind: 'tv-unit', label: 'Meuble TV', group: 'Séjour', sub: 'Rangement & Déco', palette: 'ikea-besta', w: 1.8, d: 0.42, h: 0.5, cost: 290, color: '#40464d' },
+  { kind: 'bookcase', label: 'Bibliothèque', group: 'Séjour', sub: 'Rangement & Déco', palette: 'ikea-billy', w: 1.2, d: 0.32, h: 2, cost: 260, color: '#c9a877' },
+  { kind: 'dining-table', label: 'Table à manger', group: 'Séjour', sub: 'Tables', palette: 'ikea-oak-dark', w: 1.8, d: 0.9, h: 0.75, cost: 520, color: '#a97c50' },
+  { kind: 'chair', label: 'Chaise', group: 'Séjour', sub: 'Chaises', palette: 'ikea-chair', w: 0.45, d: 0.48, h: 0.86, cost: 70, color: '#3f4750' },
+  { kind: 'plant', label: 'Plante', group: 'Séjour', sub: 'Rangement & Déco', w: 0.5, d: 0.5, h: 1.3, cost: 60, color: '#4f8a55' },
+  { kind: 'rug', label: 'Tapis', group: 'Séjour', sub: 'Rangement & Déco', palette: 'ikea-rug', w: 2, d: 1.4, h: 0.01, cost: 160, color: '#c9bba4' },
+  ...CATALOG_IKEA.filter((c) => c.group === 'Séjour'),
+  { kind: 'counter', label: 'Plan de travail', group: 'Cuisine', sub: 'Îlots & Plans', brand: 'Leroy Merlin / Castorama / Brico Dépôt', palette: 'kitchen-facade', w: 2.4, d: 0.62, h: 0.9, note: '240×62', cost: 2200, color: '#e8e6e0' },
+  { kind: 'island', label: 'Îlot', group: 'Cuisine', sub: 'Îlots & Plans', brand: 'Leroy Merlin / Castorama / Brico Dépôt', palette: 'kitchen-facade', w: 1.8, d: 0.9, h: 0.92, free: true, note: '180×90', cost: 1800, color: '#34464f' },
+  { kind: 'fridge', label: 'Réfrigérateur', group: 'Cuisine', sub: 'Électro', brand: 'IKEA / Leroy Merlin / Castorama', palette: 'appliance', w: 0.7, d: 0.68, h: 1.9, note: '70×68', cost: 780, color: '#d6d9dc' },
+  { kind: 'hob', label: 'Cuisson et four', group: 'Cuisine', sub: 'Électro', brand: 'Leroy Merlin / Brico Dépôt / Castorama', palette: 'appliance', w: 0.6, d: 0.62, h: 0.9, note: '60×62', cost: 720, color: '#2d3136' },
+  { kind: 'sink-unit', label: 'Évier', group: 'Cuisine', sub: 'Bas', brand: 'Leroy Merlin / Castorama / Brico Dépôt', palette: 'kitchen-facade', w: 1.2, d: 0.62, h: 0.9, note: '120×62', cost: 420, color: '#e8e6e0' },
   ...CATALOG_KITCHEN,
-  { kind: 'bed-double', label: 'Lit double', group: 'Chambre', w: 1.6, d: 2.05, h: 0.6, cost: 780, color: '#dfe3e8' },
-  { kind: 'bed-single', label: 'Lit simple', group: 'Chambre', w: 0.9, d: 2, h: 0.55, cost: 340, color: '#dfe3e8' },
-  { kind: 'wardrobe', label: 'Armoire', group: 'Chambre', w: 1.8, d: 0.6, h: 2.2, cost: 620, color: '#c9bba4' },
-  { kind: 'nightstand', label: 'Chevet', group: 'Chambre', w: 0.45, d: 0.4, h: 0.5, cost: 80, color: '#a97c50' },
-  { kind: 'dresser', label: 'Commode', group: 'Chambre', w: 1, d: 0.48, h: 0.85, cost: 210, color: '#c9a877' },
-  { kind: 'basin', label: 'Meuble vasque', group: 'Bain', sub: 'Vasques', w: 0.9, d: 0.5, h: 0.85, note: '90×50', cost: 420, color: '#f0efea' },
-  { kind: 'toilet', label: 'WC', group: 'Bain', sub: 'WC & Chauffage', w: 0.4, d: 0.68, h: 0.8, note: '40×68', cost: 380, color: '#f4f4f1' },
-  { kind: 'handbasin', label: 'Lave-mains', group: 'Bain', sub: 'Vasques', w: 0.4, d: 0.25, h: 0.85, note: '40×25', cost: 150, color: '#f4f4f1' },
-  { kind: 'shower', label: 'Douche', group: 'Bain', sub: 'Douches', w: 1.2, d: 0.9, h: 2, note: '120×90', cost: 980, color: '#bcd6dc' },
-  { kind: 'bathtub', label: 'Baignoire', group: 'Bain', sub: 'Baignoires', w: 1.7, d: 0.75, h: 0.58, note: '170×75', cost: 860, color: '#f4f4f1' },
-  { kind: 'washer', label: 'Lave-linge', group: 'Bain', sub: 'Rangement & Miroirs', w: 0.6, d: 0.6, h: 0.85, note: '60×60', cost: 480, color: '#e9ebec' },
+  { kind: 'bed-double', label: 'Lit double', group: 'Chambre', sub: 'Lits', palette: 'ikea-malm', w: 1.6, d: 2.05, h: 0.6, cost: 780, color: '#dfe3e8' },
+  { kind: 'bed-single', label: 'Lit simple', group: 'Chambre', sub: 'Lits', palette: 'ikea-malm', w: 0.9, d: 2, h: 0.55, cost: 340, color: '#dfe3e8' },
+  { kind: 'wardrobe', label: 'Armoire', group: 'Chambre', sub: 'Dressings PAX', palette: 'ikea-pax', w: 1.8, d: 0.6, h: 2.2, cost: 620, color: '#c9bba4' },
+  { kind: 'nightstand', label: 'Chevet', group: 'Chambre', sub: 'Commodes', palette: 'ikea-malm', w: 0.45, d: 0.4, h: 0.5, cost: 80, color: '#a97c50' },
+  { kind: 'dresser', label: 'Commode', group: 'Chambre', sub: 'Commodes', palette: 'ikea-malm', w: 1, d: 0.48, h: 0.85, cost: 210, color: '#c9a877' },
+  ...CATALOG_IKEA.filter((c) => c.group === 'Chambre'),
+  { kind: 'basin', label: 'Meuble vasque', group: 'Bain', sub: 'Vasques', brand: 'Leroy Merlin Sensea / Castorama / Brico Dépôt', palette: 'bath-furniture', w: 0.9, d: 0.5, h: 0.85, note: '90×50', cost: 420, color: '#f0efea' },
+  { kind: 'toilet', label: 'WC', group: 'Bain', sub: 'WC & Chauffage', brand: 'Leroy Merlin / Castorama / Brico Dépôt', w: 0.4, d: 0.68, h: 0.8, note: '40×68', cost: 380, color: '#f4f4f1' },
+  { kind: 'handbasin', label: 'Lave-mains', group: 'Bain', sub: 'Vasques', brand: 'Leroy Merlin / Castorama / Brico Dépôt', palette: 'bath-furniture', w: 0.4, d: 0.25, h: 0.85, note: '40×25', cost: 150, color: '#f4f4f1' },
+  { kind: 'shower', label: 'Douche', group: 'Bain', sub: 'Douches', brand: 'Leroy Merlin Sensea / Castorama / Brico Dépôt', palette: 'shower-tray', w: 1.2, d: 0.9, h: 2, note: '120×90', cost: 980, color: '#bcd6dc' },
+  { kind: 'bathtub', label: 'Baignoire', group: 'Bain', sub: 'Baignoires', brand: 'Leroy Merlin / Castorama / Brico Dépôt', w: 1.7, d: 0.75, h: 0.58, note: '170×75', cost: 860, color: '#f4f4f1' },
+  { kind: 'washer', label: 'Lave-linge', group: 'Bain', sub: 'Rangement & Miroirs', palette: 'appliance', w: 0.6, d: 0.6, h: 0.85, note: '60×60', cost: 480, color: '#e9ebec' },
   ...CATALOG_BATH,
-  { kind: 'desk', label: 'Bureau', group: 'Bureau', w: 1.4, d: 0.7, h: 0.74, cost: 280, color: '#c9a877' },
-  { kind: 'office-chair', label: 'Siège de bureau', group: 'Bureau', w: 0.6, d: 0.6, h: 1.05, cost: 190, color: '#30363c' },
+  { kind: 'desk', label: 'Bureau', group: 'Bureau', sub: 'Bureaux', palette: 'ikea-mittzon', w: 1.4, d: 0.7, h: 0.74, cost: 280, color: '#c9a877' },
+  { kind: 'office-chair', label: 'Siège de bureau', group: 'Bureau', sub: 'Sièges', palette: 'ikea-office-chair', w: 0.6, d: 0.6, h: 1.05, cost: 190, color: '#30363c' },
+  ...CATALOG_IKEA.filter((c) => c.group === 'Bureau'),
   ...CATALOG_ELEC,
   { kind: 'water-heater', label: 'Chauffe-eau', group: 'Technique', w: 0.58, d: 0.58, h: 1.6, cost: 900, color: '#e8e9ea' },
   { kind: 'heat-pump', label: 'Unité murale', group: 'Technique', w: 0.9, d: 0.25, h: 0.3, elevation: 2.05, mount: 'wall', cost: 1200, color: '#f1f2f2' },
@@ -83,6 +90,10 @@ export const CATALOG: CatalogEntry[] = [
 ];
 
 export const catalogEntry = (kind: string) => CATALOG.find((c) => c.kind === kind) ?? CATALOG[0];
+export const catalogFinishes = (kind: string): Finish[] => {
+  const p = catalogEntry(kind).palette;
+  return p ? PALETTES[p] : [];
+};
 export const isElectrical = (kind: string) => kind.startsWith('elec-') || kind === 'panel';
 export const itemElevation = (it: { kind: string; elevation?: number }) => it.elevation ?? catalogEntry(it.kind).elevation ?? 0;
 export const CATALOG_GROUPS = ['Mes meubles', 'Séjour', 'Cuisine', 'Chambre', 'Bain', 'Bureau', 'Électricité', 'Technique'] as const;
