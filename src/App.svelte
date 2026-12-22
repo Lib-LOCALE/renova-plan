@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Box, Check, Columns2, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, Map as MapIcon, Menu, Plus, Redo2, Ruler, Save, Undo2, Wallet, X, LayoutGrid, Armchair, Palette } from '@lucide/svelte';
+  import { Box, Check, Columns2, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, Map as MapIcon, Menu, Plus, Redo2, Ruler, Save, Undo2, Wallet, X, LayoutGrid, Armchair, Palette, Zap } from '@lucide/svelte';
   import logo from '../icons/icon-static.svg?url';
   import { computeEstimate, fmtArea, fmtEur } from './lib/model/estimate';
   import type { Phase } from './lib/model/types';
@@ -165,6 +165,7 @@
     </div>
     <div class="shows" data-ui>
       <button aria-pressed={app.showFurniture} onclick={() => (app.showFurniture = !app.showFurniture)}><Armchair size={16} />{t('Meubles')}</button>
+      <button aria-pressed={app.showElectrical} onclick={() => (app.showElectrical = !app.showElectrical)}><Zap size={16} />{t('Élec')}</button>
       {#if app.layout !== '3d'}<button aria-pressed={app.showDims} onclick={() => (app.showDims = !app.showDims)}><Ruler size={16} />{t('Cotes')}</button>{/if}
     </div>
     {#if hint}<div class="hint" role="status">{t(hint)}</div>{/if}
@@ -193,7 +194,7 @@
 <Dialogs />
 
 <style>
-  .shell { position: relative; display: grid; height: 100%; grid-template: 56px minmax(0, 1fr) 156px / minmax(0, 1fr); grid-template-areas: 'top' 'work' 'build'; }
+  .shell { position: relative; display: grid; height: 100%; grid-template: 56px minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: 'top' 'work' 'build'; }
   .shell.drawer .toast { left: calc(50% - 170px); }
   .shell.drawer { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: 'top top' 'work side' 'build side'; }
   .top { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--shell); color: var(--shell-ink); min-width: 0; }
@@ -242,7 +243,7 @@
   .side-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--rule); }
   .side-head h2 { font-size: 17px; }
   .side-body { flex: 1; min-height: 0; overflow: auto; }
-  .toast { position: absolute; left: 50%; bottom: 176px; z-index: 70; display: flex; align-items: center; gap: 7px; max-width: 70vw; padding: 9px 14px; color: var(--panel); background: var(--ink); border-radius: 6px; box-shadow: var(--shadow); transform: translateX(-50%); }
+  .toast { position: absolute; left: 50%; bottom: 196px; z-index: 70; display: flex; align-items: center; gap: 7px; max-width: 70vw; padding: 9px 14px; color: var(--panel); background: var(--ink); border-radius: 6px; box-shadow: var(--shadow); transform: translateX(-50%); }
   .toast.err { background: var(--st-demolish); color: #fff; }
   @media (max-width: 1320px) { .sum { display: none; } .group .tb span { display: none; } .right .save span { display: inline; } }
   @media (max-width: 1040px) { .brand input { width: 110px; } .switch button { padding: 0 7px; } }

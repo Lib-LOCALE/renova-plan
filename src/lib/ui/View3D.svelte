@@ -97,7 +97,7 @@
 
   $effect(() => {
     const p = app.project;
-    const o = { phase: app.phase, level: app.level, mode, cut: fullHeight ? 1 : cut, hour, furniture: app.showFurniture, tint: false };
+    const o = { phase: app.phase, level: app.level, mode, cut: fullHeight ? 1 : cut, hour, furniture: app.showFurniture, electrical: app.showElectrical, tint: false };
     if (!scene) return;
     const s = scene;
     clearTimeout(timer);

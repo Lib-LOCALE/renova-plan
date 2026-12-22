@@ -25,7 +25,7 @@
     pxPerMeter: () => cam.k,
   };
 
-  const markup = $derived(planMarkup(app.project, app.level, app.phase, { highlight: app.hoverRoom, labels: app.showLabels, furniture: app.showFurniture, dims: app.showDims, tr: t }));
+  const markup = $derived(planMarkup(app.project, app.level, app.phase, { highlight: app.hoverRoom, labels: app.showLabels, furniture: app.showFurniture, electrical: app.showElectrical, dims: app.showDims, tr: t }));
   const viewBox = $derived(`${cam.x} ${cam.y} ${size.w / cam.k} ${size.h / cam.k}`);
   const gridStep = $derived.by(() => {
     for (const s of [0.1, 0.25, 0.5, 1, 2, 5]) if (s * cam.k >= 16) return s;

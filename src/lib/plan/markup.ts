@@ -1,4 +1,4 @@
-import { isGlazedKind } from '../model/catalog';
+import { isElectrical, isGlazedKind, itemElevation } from '../model/catalog';
 import { fmtArea, fmtLen } from '../model/estimate';
 import {
   add,
@@ -25,6 +25,7 @@ export interface MarkupOptions {
   highlight?: string | null;
   labels?: boolean;
   furniture?: boolean;
+  electrical?: boolean;
   dims?: boolean;
   tr?: (s: string) => string;
 }
@@ -66,6 +67,10 @@ export const PLAN_CSS = `
 .pl .fd{fill:none;stroke:var(--plan-soft);stroke-width:.8px}
 .pl .fg.new .fu{stroke:var(--st-new);stroke-width:1.4px}
 .pl .fg.demolish .fu{stroke:var(--st-demolish);stroke-dasharray:4 3}
+.pl .fu-up{fill:var(--plan-item);fill-opacity:.55;stroke:var(--plan-ink);stroke-width:.85px;stroke-dasharray:4 3}
+.pl .el{fill:none;stroke:var(--mark);stroke-width:1.45px;stroke-linecap:round;stroke-linejoin:round}
+.pl .el-f{fill:var(--plan-sheet);stroke:var(--mark);stroke-width:1.4px}
+.pl .el-t{font-size:calc(8.5px / var(--k));font-weight:700;text-anchor:middle;dominant-baseline:central;fill:var(--mark)}
 .pl .st{fill:var(--plan-sheet);fill-opacity:.7;stroke:var(--plan-ink);stroke-width:1px}
 .pl .sd{fill:none;stroke:var(--plan-soft);stroke-width:.8px}
 .pl .sa{fill:none;stroke:var(--plan-ink);stroke-width:1.25px}
@@ -177,8 +182,11 @@ export function planMarkup(p: Project, level: string, phase: Phase, opts: Markup
     if (st.level === level && st.view !== '3d' && visibleIn(st.status, phase)) s += `<g data-id="${esc(st.id)}" transform="translate(${n(st.x)} ${n(st.y)}) rotate(${n(st.rotation)})">${stairSymbol(st.w, st.d, st.shape, st.steps, st.flip)}</g>`;
   }
   if (opts.furniture !== false) {
-    for (const i of p.items) {
-      if (i.level === level && visibleIn(i.status, phase)) s += `<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${itemSymbol(i.kind, i.w, i.d)}</g>`;
+    const items = p.items
+      .filter((i) => i.level === level && visibleIn(i.status, phase) && !isElectrical(i.kind))
+      .sort((a, b) => itemElevation(a) - itemElevation(b));
+    for (const i of items) {
+      s += `<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${itemSymbol(i.kind, i.w, i.d)}</g>`;
     }
   }
   for (const w of walls) {
@@ -193,6 +201,13 @@ export function planMarkup(p: Project, level: string, phase: Phase, opts: Markup
     }
   }
   for (const w of walls) for (const o of wallOpenings(p, w.id, phase)) s += openingMarkup(o, w, center, site);
+  if (opts.electrical !== false) {
+    for (const i of p.items) {
+      if (i.level === level && visibleIn(i.status, phase) && isElectrical(i.kind)) {
+        s += `<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${itemSymbol(i.kind, i.w, i.d)}</g>`;
+      }
+    }
+  }
   if (opts.labels !== false) {
     for (const r of rooms) {
       // Au chantier, une pièce supprimée laisse la parole à celle qui la remplace.

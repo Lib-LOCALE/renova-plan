@@ -122,7 +122,22 @@ export function clampOffset(wall: Wall, offset: number, width: number): number {
 
 export function addItem(p: Project, level: string, kind: string, x: number, y: number, status: Status = 'existing', extra: Partial<Item> = {}): Item {
   const e = catalogEntry(kind);
-  const item: Item = { id: uid('i'), level, kind: e.kind, x, y, w: e.w, d: e.d, h: e.h, rotation: 0, status, color: e.color, cost: e.cost, ...extra };
+  const item: Item = {
+    id: uid('i'),
+    level,
+    kind: e.kind,
+    x,
+    y,
+    w: e.w,
+    d: e.d,
+    h: e.h,
+    ...(e.elevation ? { elevation: e.elevation } : {}),
+    rotation: 0,
+    status,
+    color: e.color,
+    cost: e.cost,
+    ...extra,
+  };
   p.items.push(item);
   return item;
 }

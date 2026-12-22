@@ -58,6 +58,7 @@ class AppState {
   grid = $state(0.05);
   snap = $state(true);
   showFurniture = $state(true);
+  showElectrical = $state(true);
   showLabels = $state(true);
   showDims = $state(false);
   theme = $state<Theme>('light');

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { isGlazedKind } from '../model/catalog';
+import { catalogEntry, isElectrical, isGlazedKind } from '../model/catalog';
 import { add, bounds, centroid, mul, projectOnWall, solidSpans, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
 import type { Level, Opening, Phase, Project, Pt, Ref, Stair, Wall } from '../model/types';
 import { visibleIn } from '../model/types';
@@ -18,6 +18,7 @@ export interface SceneOptions {
   cut: number;
   hour: number;
   furniture: boolean;
+  electrical?: boolean;
   tint: boolean;
 }
 
@@ -374,12 +375,13 @@ export class HouseScene {
     for (const s of p.stairs) {
       if (s.level === l.id && s.view !== '2d' && visibleIn(s.status, o.phase)) this.buildStair(m, s, base, l);
     }
-    if (o.furniture) {
-      for (const it of p.items) {
-        if (it.level !== l.id || !visibleIn(it.status, o.phase)) continue;
-        m.owner = `item|${it.id}`;
-        buildItem(m, it, base);
-      }
+    for (const it of p.items) {
+      if (it.level !== l.id || !visibleIn(it.status, o.phase)) continue;
+      const elec = isElectrical(it.kind);
+      if (elec ? o.electrical === false : !o.furniture) continue;
+      if (catalogEntry(it.kind).mount === 'ceiling' && limit < l.height - 0.1) continue;
+      m.owner = `item|${it.id}`;
+      buildItem(m, it, base);
     }
     m.owner = undefined;
   }

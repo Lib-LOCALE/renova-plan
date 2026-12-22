@@ -1,13 +1,14 @@
 import { untrack } from 'svelte';
+import { catalogEntry } from '../model/catalog';
 import { add, boxCorners, detectRoom, dist, mul, rotatePoint, sub, wallDir, wallNormal, wallPolygon, wallLength } from '../model/geometry';
 import { addBoxedRoom, addWall, moveRef, moveRoomEdge, moveRoomVertex, moveWallEnd, addRoom } from '../model/ops';
 import { checkItemCollision, resolveWalls, snapToItems } from '../model/physics';
 import { eraseRef, placeItem, placeOpening, placeRoom, placeStair, roomAt, roomOverlaps, rotateRefs, snapRoomRect, type RoomPreset } from '../model/place';
-import type { FloorMaterial, OpeningKind, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
+import type { FloorMaterial, Item, OpeningKind, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
 import { uid, visibleIn } from '../model/types';
 import { fmtLen } from '../model/estimate';
 import { bounds } from '../model/geometry';
-import { dimPoints, hitTest, levelWalls, snapPoint, type SnapResult } from '../plan/hit';
+import { dimPoints, hitTest, itemHitBox, levelWalls, snapPoint, type SnapResult } from '../plan/hit';
 import { app } from './app.svelte';
 import { t } from './i18n.svelte';
 
@@ -345,7 +346,7 @@ class Editor {
         }
         const delta = m.altKey ? raw : this.gridDelta(raw);
         for (const r of refs) moveRef(p, r, delta, app.phase);
-        if (singleItem && !m.altKey) {
+        if (singleItem && !m.altKey && catalogEntry(singleItem.kind).mount !== 'ceiling') {
           const it = p.items.find((x) => x.id === singleItem.id)!;
           resolveWalls(p, it.level, app.phase, it, lastSafe!, true);
           snapToItems(p, it.level, app.phase, it, [it.id]);
@@ -649,7 +650,9 @@ class Editor {
     }
     if (r.kind === 'item' || r.kind === 'stair') {
       const e = (r.kind === 'item' ? p.items : p.stairs).find((x) => x.id === r.id);
-      return e ? { pts: boxCorners(e), closed: true, tone, height: r.kind === 'item' ? (e as { h: number }).h : 0.2 } : null;
+      if (!e) return null;
+      const box = r.kind === 'item' ? itemHitBox(e as Item) : e;
+      return { pts: boxCorners(box), closed: true, tone, height: r.kind === 'item' ? (e as Item).h : 0.2 };
     }
     if (r.kind === 'opening') {
       const o = p.openings.find((e) => e.id === r.id);

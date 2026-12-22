@@ -1,3 +1,4 @@
+import { catalogEntry, isElectrical, itemElevation } from './catalog';
 import { boxCorners, dist, mul, add, projectOnWall, round, wallDir, wallLength, wallNormal, wallOpenings, wallPolygon } from './geometry';
 import type { Item, Opening, Phase, Project, Pt, Wall } from './types';
 import { visibleIn } from './types';
@@ -17,6 +18,13 @@ export const ITEM_GAP = 0.01;
 export const FLOOR_FLAT = new Set(['rug']);
 export const OVERHEAD = new Set(['heat-pump', 'panel']);
 const SWING_DOORS = new Set(['door', 'double-door', 'entry-door', 'french-window']);
+
+/** Vérifie si deux éléments se recouvrent verticalement (marge de 2 cm pour pose superposée). */
+export function verticalOverlap(a: Item, b: Item): boolean {
+  const a0 = itemElevation(a);
+  const b0 = itemElevation(b);
+  return a0 < b0 + b.h - 0.02 && b0 < a0 + a.h - 0.02;
+}
 
 function axes(box: Box2D): [Pt, Pt] {
   const r = (box.rotation * Math.PI) / 180;
@@ -114,15 +122,24 @@ export function resolveWalls(p: Project, level: string, phase: Phase, box: Box2D
 
 /** Repousse ou aimante un meuble au sol contre les autres meubles, puis recale contre les murs. */
 export function snapToItems(p: Project, level: string, phase: Phase, item: Item, ignoreIds: string[] = []) {
-  if (FLOOR_FLAT.has(item.kind) || OVERHEAD.has(item.kind)) return;
+  if (FLOOR_FLAT.has(item.kind) || isElectrical(item.kind) || catalogEntry(item.kind).mount === 'ceiling') return;
   const ignore = new Set(ignoreIds);
   const others = p.items.filter(
-    (o) => o.level === level && visibleIn(o.status, phase) && !ignore.has(o.id) && !FLOOR_FLAT.has(o.kind) && !OVERHEAD.has(o.kind),
+    (o) =>
+      o.level === level &&
+      visibleIn(o.status, phase) &&
+      !ignore.has(o.id) &&
+      !FLOOR_FLAT.has(o.kind) &&
+      !OVERHEAD.has(o.kind) &&
+      !isElectrical(o.kind) &&
+      catalogEntry(o.kind).mount !== 'ceiling' &&
+      verticalOverlap(item, o),
   );
   for (const o of others) {
+    const gap = item.kind.startsWith('cui-') && o.kind.startsWith('cui-') ? 0.002 : ITEM_GAP;
     const hit = obbOverlap(item, o);
     if (hit) {
-      const k = (hit.overlap + ITEM_GAP) / Math.max(hit.overlap, 1e-6);
+      const k = (hit.overlap + gap) / Math.max(hit.overlap, 1e-6);
       item.x += hit.mtv.x * k;
       item.y += hit.mtv.y * k;
       resolveWalls(p, level, phase, item, item, false);
@@ -134,9 +151,9 @@ export function snapToItems(p: Project, level: string, phase: Phase, item: Item,
       const dp = Math.abs((item.x - o.x) * perp.x + (item.y - o.y) * perp.y);
       const perpOverlap = halfExtent(item, perp) + halfExtent(o, perp) - dp;
       if (perpOverlap <= 0.05) continue;
-      const touch = halfExtent(item, ax) + halfExtent(o, ax) + ITEM_GAP;
-      const gap = Math.abs(Math.abs(dc) - touch);
-      if (gap <= ITEM_SNAP) {
+      const touch = halfExtent(item, ax) + halfExtent(o, ax) + gap;
+      const distGap = Math.abs(Math.abs(dc) - touch);
+      if (distGap <= ITEM_SNAP) {
         const sign = dc >= 0 ? 1 : -1;
         const shift = sign * touch - dc;
         item.x += ax.x * shift;
@@ -158,7 +175,7 @@ export interface CollisionInfo {
 
 /** Vérifie si un meuble chevauche un mur, bloque une porte ou chevauche un autre meuble. */
 export function checkItemCollision(p: Project, level: string, phase: Phase, item: Item, ignoreIds: string[] = []): CollisionInfo | null {
-  if (FLOOR_FLAT.has(item.kind) || OVERHEAD.has(item.kind)) return null;
+  if (FLOOR_FLAT.has(item.kind) || isElectrical(item.kind) || OVERHEAD.has(item.kind) || catalogEntry(item.kind).mount === 'ceiling') return null;
   const walls = p.walls.filter((w) => w.level === level && visibleIn(w.status, phase));
   for (const w of walls) {
     const len = wallLength(w);
@@ -170,17 +187,30 @@ export function checkItemCollision(p: Project, level: string, phase: Phase, item
       return { kind: 'wall', reason: 'Chevauche un mur', zone: wallPolygon(w, 0, len) };
     }
   }
-  for (const w of walls) {
-    for (const o of wallOpenings(p, w.id, phase)) {
-      const sw = doorSwingBox(w, o);
-      if (sw && (obbOverlap(item, sw)?.overlap ?? 0) > 0.02) {
-        return { kind: 'door', reason: "Bloque l'ouverture d'une porte", zone: sw.pts };
+  if (itemElevation(item) < 2.04) {
+    for (const w of walls) {
+      for (const o of wallOpenings(p, w.id, phase)) {
+        const sw = doorSwingBox(w, o);
+        if (sw && (obbOverlap(item, sw)?.overlap ?? 0) > 0.02) {
+          return { kind: 'door', reason: "Bloque l'ouverture d'une porte", zone: sw.pts };
+        }
       }
     }
   }
   const ignore = new Set(ignoreIds);
   for (const o of p.items) {
-    if (o.level !== level || !visibleIn(o.status, phase) || ignore.has(o.id) || FLOOR_FLAT.has(o.kind) || OVERHEAD.has(o.kind)) continue;
+    if (
+      o.level !== level ||
+      !visibleIn(o.status, phase) ||
+      ignore.has(o.id) ||
+      FLOOR_FLAT.has(o.kind) ||
+      OVERHEAD.has(o.kind) ||
+      isElectrical(o.kind) ||
+      catalogEntry(o.kind).mount === 'ceiling' ||
+      !verticalOverlap(item, o)
+    ) {
+      continue;
+    }
     if ((obbOverlap(item, o)?.overlap ?? 0) > 0.02) {
       return { kind: 'item', reason: 'Chevauche un autre meuble', zone: boxCorners(o) };
     }

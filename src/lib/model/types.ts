@@ -81,6 +81,8 @@ export interface Item {
   w: number;
   d: number;
   h: number;
+  /** Hauteur de pose depuis le sol en mètres (défaut 0). */
+  elevation?: number;
   rotation: number;
   status: Status;
   color?: string;

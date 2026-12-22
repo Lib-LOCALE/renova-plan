@@ -254,4 +254,68 @@ describe('fichiers et rendu', () => {
     }
     expect(checkItemCollision(p, 'l0', 'after', dryer, [dryer.id])).toBeNull();
   });
+
+  it('modélise toutes les entrées du catalogue en 2D et en 3D', () => {
+    for (const entry of CATALOG) {
+      expect(itemSymbol(entry.kind, entry.w, entry.d).length).toBeGreaterThan(20);
+      const p = emptyProject();
+      const it = addItem(p, 'l0', entry.kind, 1, 1);
+      const m = new Mesher();
+      buildItem(m, it, 0);
+      expect(m.buckets.size).toBeGreaterThan(0);
+    }
+  });
+
+  it('gère les prises, interrupteurs et éclairages sans collision et avec calque dédié', () => {
+    const p = emptyProject();
+    addBoxedRoom(p, 'l0', 'Cuisine', 0, 0, 4, 3);
+    const north = p.walls[0];
+    addOpening(p, north, 2, 'door', 'new', { flip: false });
+    const bas = placeItem(p, 'l0', 'after', 'cui-bas-60', { x: 0.8, y: 0.35 }, 'new');
+    const prise = placeItem(p, 'l0', 'after', 'elec-prise-plan', { x: 0.8, y: 0.08 }, 'new');
+    const inter = placeItem(p, 'l0', 'after', 'elec-inter', { x: 1.5, y: 0.08 }, 'new');
+    const spot = placeItem(p, 'l0', 'after', 'elec-spot', { x: 2.4, y: 1.5 }, 'new');
+    const plaf = placeItem(p, 'l0', 'after', 'elec-plafonnier', { x: 1.5, y: 1.8 }, 'new');
+    expect(prise.elevation).toBe(1.15);
+    expect(inter.elevation).toBe(1.10);
+    expect(spot.elevation).toBe(2.47);
+    expect(spot.x).toBeCloseTo(2.4, 1);
+    expect(plaf.y).toBeCloseTo(1.8, 1);
+    expect(checkItemCollision(p, 'l0', 'after', prise, [prise.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', inter, [inter.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', bas, [bas.id])).toBeNull();
+    expect(hitTest(p, 'l0', 'after', { x: prise.x, y: prise.y + 0.08 }, 0.05)?.id).toBe(prise.id);
+    const onlyElec = planMarkup(p, 'l0', 'after', { furniture: false, electrical: true });
+    expect(onlyElec).toContain(`data-id="${prise.id}"`);
+    expect(onlyElec).not.toContain(`data-id="${bas.id}"`);
+    const noElec = planMarkup(p, 'l0', 'after', { furniture: true, electrical: false });
+    expect(noElec).not.toContain(`data-id="${prise.id}"`);
+    expect(noElec).toContain(`data-id="${bas.id}"`);
+  });
+
+  it('superpose les meubles hauts, miroirs et parois sans collision et aimante les caissons', () => {
+    const p = emptyProject();
+    addBoxedRoom(p, 'l0', 'Cuisine', 0, 0, 4, 3);
+    const bas1 = placeItem(p, 'l0', 'after', 'cui-bas-60', { x: 0.6, y: 0.35 }, 'new');
+    const bas2 = placeItem(p, 'l0', 'after', 'cui-bas-tiroirs-80', { x: 1.25, y: 0.35 }, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', bas2, [bas2.id])).toBeNull();
+    expect(Math.abs(bas2.x - bas1.x)).toBeCloseTo(bas1.w / 2 + bas2.w / 2 + 0.002, 2);
+    const haut1 = placeItem(p, 'l0', 'after', 'cui-haut-60', { x: 0.6, y: 0.25 }, 'new');
+    const haut2 = placeItem(p, 'l0', 'after', 'cui-haut-80', { x: 1.25, y: 0.25 }, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', haut1, [haut1.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', haut2, [haut2.id])).toBeNull();
+    expect(Math.abs(haut2.x - haut1.x)).toBeCloseTo(haut1.w / 2 + haut2.w / 2 + 0.002, 2);
+
+    const p2 = emptyProject();
+    addBoxedRoom(p2, 'l0', 'SDB', 0, 0, 3, 2.5);
+    const vasque = placeItem(p2, 'l0', 'after', 'sdb-vasque-80', { x: 0.8, y: 0.3 }, 'new');
+    const miroir = placeItem(p2, 'l0', 'after', 'sdb-miroir-80', { x: 0.8, y: 0.1 }, 'new');
+    expect(checkItemCollision(p2, 'l0', 'after', vasque, [vasque.id])).toBeNull();
+    expect(checkItemCollision(p2, 'l0', 'after', miroir, [miroir.id])).toBeNull();
+
+    const bac = placeItem(p2, 'l0', 'after', 'sdb-bac-120x90', { x: 2.2, y: 0.5 }, 'new');
+    const paroi = placeItem(p2, 'l0', 'after', 'sdb-paroi-120', { x: 2.2, y: 0.1 }, 'new');
+    expect(checkItemCollision(p2, 'l0', 'after', bac, [bac.id])).toBeNull();
+    expect(checkItemCollision(p2, 'l0', 'after', paroi, [paroi.id])).toBeNull();
+  });
 });

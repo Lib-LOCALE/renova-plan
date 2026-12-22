@@ -42,9 +42,10 @@ function nearestWall(list: Wall[], q: Pt, reach: (w: Wall) => number) {
 
 export function placeItem(p: Project, level: string, phase: Phase, kind: string, q: Pt, status: Status, turn = 0, opts?: { free?: boolean }): Item {
   const e = catalogEntry(kind);
+  const isFree = FREE.has(kind) || !!e.free || e.mount === 'ceiling';
   let at = { x: grid(q.x), y: grid(q.y) };
   let rotation = turn;
-  if (!opts?.free && !FREE.has(kind)) {
+  if (!opts?.free && !isFree) {
     const near = nearestWall(walls(p, level, phase), q, (w) => w.thickness / 2 + e.d / 2 + 0.45);
     if (near) {
       const n = wallNormal(near.wall);
@@ -56,7 +57,7 @@ export function placeItem(p: Project, level: string, phase: Phase, kind: string,
     }
   }
   const item = addItem(p, level, kind, at.x, at.y, status, { rotation });
-  if (!opts?.free) {
+  if (!opts?.free && e.mount !== 'ceiling') {
     resolveWalls(p, level, phase, item, q, true);
     snapToItems(p, level, phase, item, [item.id]);
     resolveWalls(p, level, phase, item, q, false);

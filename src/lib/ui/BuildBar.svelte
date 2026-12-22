@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Armchair, Bath, BedDouble, BrickWall, ChevronLeft, ChevronRight, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Square, StickyNote, AppWindow } from '@lucide/svelte';
+  import { Armchair, Bath, BedDouble, BrickWall, ChevronLeft, ChevronRight, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Search, Square, StickyNote, AppWindow, Wrench } from '@lucide/svelte';
   import { CATALOG, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
   import { ROOM_PRESETS } from '../model/place';
   import type { OpeningKind, WallKind } from '../model/types';
@@ -10,8 +10,16 @@
   import { surfaceTexture } from '../three/textures';
   import { renderThumbs } from '../three/thumbs';
 
-  type Tile = { id: string; label: string; note?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
-  const items = (g: CatalogEntry['group']): Tile[] => CATALOG.filter((c) => c.group === g).map((c) => ({ id: c.kind, label: c.label, thumb: `item:${c.kind}`, place: { type: 'item', kind: c.kind } }));
+  type Tile = { id: string; label: string; note?: string; sub?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
+  const items = (g: CatalogEntry['group']): Tile[] =>
+    CATALOG.filter((c) => c.group === g).map((c) => ({
+      id: c.kind,
+      label: c.label,
+      note: c.note,
+      sub: c.sub,
+      thumb: `item:${c.kind}`,
+      place: { type: 'item', kind: c.kind },
+    }));
   const openings = (kinds: OpeningKind[]): Tile[] => kinds.map((k) => ({ id: k, label: OPENING_DEFAULTS[k].label, note: `${Math.round(OPENING_DEFAULTS[k].width * 100)} cm`, thumb: `opening:${k}`, place: { type: 'opening', kind: k } }));
   const material = (id: string) => {
     try {
@@ -40,7 +48,8 @@
     { id: 'bedroom', label: 'Chambre', icon: BedDouble, tiles: () => items('Chambre') },
     { id: 'bath', label: 'Bain', icon: Bath, tiles: () => items('Bain') },
     { id: 'office', label: 'Bureau', icon: Lamp, tiles: () => items('Bureau') },
-    { id: 'tech', label: 'Technique', icon: Plug, tiles: () => items('Technique') },
+    { id: 'elec', label: 'Électricité', icon: Plug, tiles: () => items('Électricité') },
+    { id: 'tech', label: 'Technique', icon: Wrench, tiles: () => items('Technique') },
     {
       id: 'paint', label: 'Sols et couleurs', icon: PaintRoller, tiles: () => [
         ...MATERIALS.map((m): Tile => ({ id: m.id, label: m.label, swatch: `url(${material(m.id)})`, place: { type: 'floor', material: m.id } })),
@@ -58,12 +67,29 @@
     },
   ];
   let tab = $state('build');
+  let sub = $state('all');
+  let query = $state('');
   let thumbs = $state<Record<string, string>>({});
   let tilesEl = $state<HTMLDivElement | null>(null);
   let canLeft = $state(false);
   let canRight = $state(false);
-  const tiles = $derived(TABS.find((x) => x.id === tab)!.tiles());
+  const allTiles = $derived(TABS.find((x) => x.id === tab)!.tiles());
+  const subs = $derived([...new Set(allTiles.map((x) => x.sub).filter(Boolean) as string[])]);
+  const tiles = $derived.by(() => {
+    const q = query.trim().toLowerCase();
+    return allTiles.filter((x) => {
+      if (sub !== 'all' && x.sub !== sub) return false;
+      if (!q) return true;
+      return t(x.label).toLowerCase().includes(q) || (x.note?.toLowerCase().includes(q) ?? false);
+    });
+  });
   const samePlace = (a: Placement | null, b?: Placement) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+
+  function selectTab(id: string) {
+    tab = id;
+    sub = 'all';
+    query = '';
+  }
 
   function updateScroll() {
     if (!tilesEl) return;
@@ -73,6 +99,8 @@
 
   $effect(() => {
     void tab;
+    void sub;
+    void query;
     const el = tilesEl;
     if (!el) return;
     el.scrollLeft = 0;
@@ -134,9 +162,21 @@
     <div class="tabs" role="tablist" onwheel={wheelX}>
       {#each TABS as x}
         {@const Icon = x.icon}
-        <button role="tab" aria-selected={tab === x.id} onclick={() => (tab = x.id)}><Icon size={16} />{t(x.label)}</button>
+        <button role="tab" aria-selected={tab === x.id} onclick={() => selectTab(x.id)}><Icon size={16} />{t(x.label)}</button>
       {/each}
     </div>
+    {#if subs.length > 0}
+      <div class="subbar" onwheel={wheelX}>
+        <button class="pill" aria-pressed={sub === 'all'} onclick={() => (sub = 'all')}>{t('Tout')}</button>
+        {#each subs as s}
+          <button class="pill" aria-pressed={sub === s} onclick={() => (sub = s)}>{t(s)}</button>
+        {/each}
+        <label class="find">
+          <Search size={13} />
+          <input type="search" bind:value={query} placeholder={t('Filtrer')} aria-label={t('Filtrer')} />
+        </label>
+      </div>
+    {/if}
     <div class="tiles-wrap">
       {#if canLeft || canRight}<button class="nav left" type="button" aria-label={t('Défiler à gauche')} disabled={!canLeft} onclick={() => scrollStrip(-1)}><ChevronLeft size={18} /></button>{/if}
       <div class="tiles" bind:this={tilesEl} onscroll={updateScroll} onwheel={wheelX}>
@@ -163,12 +203,18 @@
   .main button:hover { background: var(--panel-2); }
   .main button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .main .hammer.on { background: var(--st-demolish); border-color: var(--st-demolish); color: #fff; }
-  .cat { flex: 1; min-width: 0; display: grid; grid-template-rows: auto 1fr; }
+  .cat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .tabs { display: flex; gap: 2px; min-width: 0; padding: 6px 8px 2px; overflow-x: auto; scrollbar-width: none; }
   .tabs button { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--soft); font-size: 14px; white-space: nowrap; }
   .tabs button:hover { background: var(--panel-2); color: var(--ink); }
   .tabs button[aria-selected='true'] { background: var(--ink); color: var(--panel); font-weight: 650; }
-  .tiles-wrap { position: relative; flex: 1; display: flex; align-items: stretch; min-width: 0; min-height: 0; }
+  .subbar { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 8px 3px; overflow-x: auto; scrollbar-width: none; }
+  .pill { height: 24px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: var(--soft); font-size: 12px; font-weight: 550; white-space: nowrap; }
+  .pill:hover { background: var(--panel-2); color: var(--ink); }
+  .pill[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+  .find { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto; height: 24px; padding: 0 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--plan-sheet); color: var(--soft); }
+  .find input { width: 118px; min-height: 0; height: 22px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 12px; outline: none; }
+  .tiles-wrap { position: relative; flex: 1; display: flex; align-items: stretch; min-width: 0; min-height: 106px; }
   .tiles { flex: 1; display: flex; gap: 6px; min-width: 0; min-height: 0; padding: 5px 8px 6px; overflow-x: auto; overflow-y: hidden; }
   .nav { flex: 0 0 28px; display: grid; place-items: center; margin: 5px 0 8px; padding: 0; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); color: var(--ink); }
   .nav.left { margin-left: 6px; }
