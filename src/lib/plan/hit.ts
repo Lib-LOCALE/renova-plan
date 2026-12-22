@@ -1,8 +1,21 @@
-import { boxCorners, dist, lerp, pointInPolygon, polygonArea, projectOnWall, wallDir, wallLength, wallNormal, add, mul } from '../model/geometry';
-import type { Phase, Project, Pt, Ref } from '../model/types';
+import { catalogEntry, isElectrical } from '../model/catalog';
+import { boxCorners, dist, lerp, pointInPolygon, polygonArea, projectOnWall, rotatePoint, wallDir, wallLength, wallNormal, add, mul } from '../model/geometry';
+import type { Item, Phase, Project, Pt, Ref } from '../model/types';
 import { visibleIn } from '../model/types';
 
 export const levelWalls = (p: Project, level: string, phase: Phase) => p.walls.filter((w) => w.level === level && visibleIn(w.status, phase));
+
+/** Boîte cliquable élargie pour les appareillages électriques (décalée côté pièce pour les plaques murales). */
+export function itemHitBox(i: Item): Pick<Item, 'x' | 'y' | 'w' | 'd' | 'rotation'> {
+  if (!isElectrical(i.kind) || i.kind === 'panel') return i;
+  const w = Math.max(i.w, 0.28);
+  const d = Math.max(i.d, 0.28);
+  if (catalogEntry(i.kind).mount === 'wall') {
+    const c = rotatePoint({ x: i.x, y: i.y + 0.08 }, i, i.rotation);
+    return { x: c.x, y: c.y, w, d, rotation: i.rotation };
+  }
+  return { x: i.x, y: i.y, w, d, rotation: i.rotation };
+}
 
 export function openingCenter(p: Project, id: string): Pt | null {
   const o = p.openings.find((e) => e.id === id);
@@ -30,7 +43,9 @@ export function hitTest(p: Project, level: string, phase: Phase, q: Pt, tol: num
       return { kind: 'opening', id: o.id };
     }
   }
-  const items = p.items.filter((i) => i.level === level && visibleIn(i.status, phase) && pointInPolygon(q, boxCorners(i)));
+  const elecItems = p.items.filter((i) => i.level === level && visibleIn(i.status, phase) && isElectrical(i.kind) && pointInPolygon(q, boxCorners(itemHitBox(i))));
+  if (elecItems[0]) return { kind: 'item', id: elecItems[0].id };
+  const items = p.items.filter((i) => i.level === level && visibleIn(i.status, phase) && !isElectrical(i.kind) && pointInPolygon(q, boxCorners(i)));
   items.sort((a, b) => a.w * a.d - b.w * b.d);
   if (items[0]) return { kind: 'item', id: items[0].id };
   for (const s of p.stairs) {

@@ -1,5 +1,8 @@
+import { itemElevation } from '../model/catalog';
 import { rotatePoint } from '../model/geometry';
 import type { Item, Pt } from '../model/types';
+import { buildElecItem } from './furniture-elec';
+import { buildRoomItem } from './furniture-rooms';
 import { circlePts, type Mesher, roundedRect } from './mesher';
 
 const paint = (c: string) => `paint:${c}`;
@@ -8,22 +11,42 @@ const METAL = '#8e959b';
 const DARK = '#30353a';
 const WHITE = '#f3f3ef';
 
+export interface DrawCtx {
+  m: Mesher;
+  it: Item;
+  baseY: number;
+  w: number;
+  d: number;
+  h: number;
+  hw: number;
+  hd: number;
+  color: string;
+  base2: string;
+  local: (p: Pt) => Pt;
+  rb: (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, col?: string, r?: number) => void;
+  cyl: (x: number, z: number, r: number, y0: number, y1: number, col?: string) => void;
+  frontDisc: (cx: number, cy: number, z: number, r: number, col?: string, seg?: number) => void;
+  tone: (hex: string, k: number) => string;
+  v3: (x: number, y: number, z: number) => [number, number, number];
+}
+
 /** Dessine un meuble dans le repère centré de l'objet, directement dans le mesher. */
 export function buildItem(m: Mesher, it: Item, base: number) {
   const w = it.w;
   const d = it.d;
   const h = it.h;
+  const baseY = base + itemElevation(it);
   const color = paint(it.color ?? '#bbbbbb');
   const hw = w / 2;
   const hd = d / 2;
   const c = { x: it.x, y: it.y };
   const local = (p: Pt) => rotatePoint({ x: it.x + p.x, y: it.y + p.y }, c, it.rotation);
   const rb = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, col = color, r = 0.04) =>
-    m.prism(roundedRect(x0, x1, z0, z1, r).map(local), base + y0, base + y1, col, col, col);
-  const cyl = (x: number, z: number, r: number, y0: number, y1: number, col = color) => m.prism(circlePts(x, z, r).map(local), base + y0, base + y1, col, col, col);
+    m.prism(roundedRect(x0, x1, z0, z1, r).map(local), baseY + y0, baseY + y1, col, col, col);
+  const cyl = (x: number, z: number, r: number, y0: number, y1: number, col = color) => m.prism(circlePts(x, z, r).map(local), baseY + y0, baseY + y1, col, col, col);
   const v3 = (x: number, y: number, z: number): [number, number, number] => {
     const q = local({ x, y: z });
-    return [q.x, base + y, q.y];
+    return [q.x, baseY + y, q.y];
   };
   const frontDisc = (cx: number, cy: number, z: number, r: number, col = color, seg = 18) => {
     const center = v3(cx, cy, z);
@@ -42,6 +65,8 @@ export function buildItem(m: Mesher, it: Item, base: number) {
     return paint(`#${f(n >> 16)}${f((n >> 8) & 255)}${f(n & 255)}`);
   };
   const base2 = it.color ?? '#bbbbbb';
+  const ctx: DrawCtx = { m, it, baseY, w, d, h, hw, hd, color, base2, local, rb, cyl, frontDisc, tone, v3 };
+  if (buildElecItem(ctx) || buildRoomItem(ctx)) return;
   switch (it.kind) {
     case 'sofa':
       rb(-hw, hw, -hd, hd, 0.1, 0.36, color, 0.08);
@@ -159,7 +184,7 @@ export function buildItem(m: Mesher, it: Item, base: number) {
       if (it.kind === 'basin') rb(-hw, hw, -hd, hd, 0.25, h - 0.05, paint(WOOD), 0.01);
       else cyl(0, -hd + 0.05, 0.03, 0.2, h - 0.05, paint(METAL));
       rb(-hw, hw, -hd, hd, h - 0.05, h, color, 0.03);
-      m.prism(circlePts(0, 0.03, Math.min(hw, hd) * 0.68).map(local), base + h, base + h + 0.002, paint('#d9dcdc'), null);
+      m.prism(circlePts(0, 0.03, Math.min(hw, hd) * 0.68).map(local), baseY + h, baseY + h + 0.002, paint('#d9dcdc'), null);
       cyl(0, -hd + 0.05, 0.012, h, h + 0.17, paint(METAL));
       break;
     case 'toilet':
@@ -186,10 +211,10 @@ export function buildItem(m: Mesher, it: Item, base: number) {
       cyl(0, 0, 0.07, h * 0.72, h + 1, paint(DARK));
       break;
     case 'heat-pump':
-      rb(-hw, hw, -hd, hd, 2.05, 2.05 + h, color, 0.05);
+      rb(-hw, hw, -hd, hd, 0, h, color, 0.05);
       break;
     case 'panel':
-      rb(-hw, hw, -hd, hd, 1.05, 1.05 + h, color, 0.012);
+      rb(-hw, hw, -hd, hd, 0, h, color, 0.012);
       break;
     case 'radiator': {
       const n = Math.floor(w / 0.07);
@@ -228,17 +253,16 @@ export function buildItem(m: Mesher, it: Item, base: number) {
       break;
     }
     case 'crate-nightstand': {
-      const yOff = 0.44;
       const plank = tone(base2, 1.15);
-      rb(-hw, hw, -hd, hd, yOff, yOff + 0.02, color, 0.004);
-      rb(-hw, hw, -hd, hd, yOff + h - 0.02, yOff + h, color, 0.004);
+      rb(-hw, hw, -hd, hd, 0, 0.02, color, 0.004);
+      rb(-hw, hw, -hd, hd, h - 0.02, h, color, 0.004);
       for (const a of [-1, 1]) {
-        for (const b of [-1, 1]) rb(a * (hw - 0.015) - 0.01, a * (hw - 0.015) + 0.01, b * (hd - 0.015) - 0.01, b * (hd - 0.015) + 0.01, yOff + 0.02, yOff + h - 0.02, plank, 0.002);
+        for (const b of [-1, 1]) rb(a * (hw - 0.015) - 0.01, a * (hw - 0.015) + 0.01, b * (hd - 0.015) - 0.01, b * (hd - 0.015) + 0.01, 0.02, h - 0.02, plank, 0.002);
         const sx0 = a < 0 ? -hw : hw - 0.016;
         const sx1 = a < 0 ? -hw + 0.016 : hw;
-        for (const [sy0, sy1] of [[0.02, 0.09], [0.12, 0.2], [0.23, 0.3]]) rb(sx0, sx1, -hd, hd, yOff + sy0, yOff + sy1, plank, 0.002);
+        for (const [sy0, sy1] of [[0.02, 0.09], [0.12, 0.2], [0.23, 0.3]]) rb(sx0, sx1, -hd, hd, sy0, sy1, plank, 0.002);
       }
-      for (const [by0, by1] of [[0.04, 0.12], [0.19, 0.27]]) rb(-hw + 0.016, hw - 0.016, -hd, -hd + 0.018, yOff + by0, yOff + by1, color, 0.002);
+      for (const [by0, by1] of [[0.04, 0.12], [0.19, 0.27]]) rb(-hw + 0.016, hw - 0.016, -hd, -hd + 0.018, by0, by1, color, 0.002);
       break;
     }
     case 'washer-perso': {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Check, Copy, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
-  import { CATALOG, catalogEntry, chipFor, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
+  import { CATALOG, CATALOG_GROUPS, catalogEntry, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { fmtArea, fmtLen } from '../model/estimate';
   import { add, bounds, dist, mul, polygonArea, polygonPerimeter, wallDir, wallLength } from '../model/geometry';
   import { clampOffset, levelBounds, moveWallEnd } from '../model/ops';
@@ -167,15 +167,18 @@
         <div class="deck">{#each MATERIALS as m}<button aria-pressed={room.material === m.id} onclick={() => setR((r) => (r.material = m.id))}><i style={`background:${m.color}`}></i><b>{t(m.label)}</b><small>{m.code}</small></button>{/each}</div>
       </div>
     {:else if item}
-      <label class="field"><span>{t('Modèle')}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.color = c.color; i.cost = c.cost; }); }}>{#each CATALOG as c}<option value={c.kind}>{t(c.label)}</option>{/each}</select></label>
+      <label class="field"><span>{t('Modèle')}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.elevation = c.elevation; i.color = c.color; i.cost = c.cost; }); }}>{#each CATALOG_GROUPS as g}<optgroup label={t(g)}>{#each CATALOG.filter((c) => c.group === g) as c}<option value={c.kind}>{t(c.label)}{c.note ? ` · ${c.note}` : ''}</option>{/each}</optgroup>{/each}</select></label>
       <label class="field"><span>{t('Libellé')}</span><input type="text" value={item.label ?? ''} onchange={(e) => { const v = e.currentTarget.value; setI((i) => (i.label = v || undefined)); }} /></label>
       <div class="grid3">
         <Num label={t('Largeur')} value={item.w} onchange={(v) => setI((i) => (i.w = v))} />
         <Num label={t('Profondeur')} value={item.d} onchange={(v) => setI((i) => (i.d = v))} />
         <Num label={t('Hauteur')} value={item.h} onchange={(v) => setI((i) => (i.h = v))} />
       </div>
-      <div class="grid3">
+      <div class="grid2">
+        <Num label={t('Hauteur de pose')} value={itemElevation(item)} min={0} onchange={(v) => setI((i) => (i.elevation = v || undefined))} />
         <Num label={t('Rotation')} mode="raw" unit="°" min={-360} step={15} value={item.rotation} onchange={(v) => setI((i) => (i.rotation = v))} />
+      </div>
+      <div class="grid2">
         <Num label={t('Prix')} mode="raw" unit="€" value={item.cost ?? 0} onchange={(v) => setI((i) => (i.cost = v))} />
         <label class="field"><span>{t('Couleur')}</span><input class="clr" type="color" value={item.color ?? '#bbbbbb'} onchange={(e) => { const v = e.currentTarget.value; setI((i) => (i.color = v)); }} /></label>
       </div>
