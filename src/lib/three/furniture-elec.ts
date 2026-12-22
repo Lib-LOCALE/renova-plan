@@ -19,6 +19,7 @@ export function buildElecItem(ctx: DrawCtx): boolean {
     kind === 'elec-prise' ||
     kind === 'elec-prise-double' ||
     kind === 'elec-prise-triple' ||
+    kind === 'elec-prise-quadruple' ||
     kind === 'elec-prise-plan' ||
     kind === 'elec-prise-usb' ||
     kind === 'elec-prise-ip44' ||
@@ -26,8 +27,9 @@ export function buildElecItem(ctx: DrawCtx): boolean {
   ) {
     rb(-hw, hw, back, hd - 0.008, 0, h, frame, 0.006);
     rb(-hw + 0.006, hw - 0.006, hd - 0.01, hd, 0.006, h - 0.006, color, 0.005);
-    const count = kind === 'elec-prise-triple' ? 3 : kind === 'elec-prise-double' || kind === 'elec-prise-plan' ? 2 : 1;
-    const slots = count === 1 ? [0] : count === 2 ? [-w * 0.24, w * 0.24] : [-w * 0.31, 0, w * 0.31];
+    const count = kind === 'elec-prise-quadruple' ? 4 : kind === 'elec-prise-triple' ? 3 : kind === 'elec-prise-double' || kind === 'elec-prise-plan' ? 2 : 1;
+    const slots =
+      count === 1 ? [0] : count === 2 ? [-w * 0.24, w * 0.24] : count === 3 ? [-w * 0.31, 0, w * 0.31] : [-w * 0.36, -w * 0.12, w * 0.12, w * 0.36];
     if (kind === 'elec-prise-ip44') {
       rb(-hw + 0.01, hw - 0.01, hd - 0.004, hd + 0.012, 0.01, h - 0.01, cover, 0.008);
       rb(-hw + 0.018, hw - 0.018, hd + 0.01, hd + 0.016, h * 0.18, h * 0.26, paint('#4c7ba3'), 0.002);
@@ -52,6 +54,18 @@ export function buildElecItem(ctx: DrawCtx): boolean {
     return true;
   }
 
+  if (kind === 'elec-prise-plan-angle') {
+    rb(-hw, hw, -hd, hd, 0, h, color, 0.01);
+    for (const sy of [0.06, 0.12, 0.18]) frontDisc(0, sy, hd + 0.002, 0.018, dark, 12);
+    return true;
+  }
+
+  if (kind === 'elec-prise-escamotable') {
+    cyl(0, 0, hw, 0, h, color);
+    cyl(0, 0, hw * 0.72, h, h + 0.005, metal);
+    return true;
+  }
+
   if (kind === 'elec-sortie-cable') {
     rb(-hw, hw, back, hd - 0.006, 0, h, frame, 0.006);
     rb(-hw + 0.006, hw - 0.006, hd - 0.008, hd, 0.006, h - 0.006, color, 0.005);
@@ -60,12 +74,18 @@ export function buildElecItem(ctx: DrawCtx): boolean {
     return true;
   }
 
-  if (kind === 'elec-inter' || kind === 'elec-inter-double' || kind === 'elec-va-et-vient' || kind === 'elec-variateur' || kind === 'elec-volet') {
+  if (kind === 'elec-inter' || kind === 'elec-inter-double' || kind === 'elec-va-et-vient' || kind === 'elec-inter-temoin' || kind === 'elec-inter-detecteur' || kind === 'elec-variateur' || kind === 'elec-volet') {
     rb(-hw, hw, back, hd - 0.008, 0, h, frame, 0.006);
     rb(-hw + 0.006, hw - 0.006, hd - 0.01, hd, 0.006, h - 0.006, color, 0.005);
     if (kind === 'elec-inter-double') {
       rb(-0.025, -0.002, hd - 0.002, hd + 0.008, 0.02, h - 0.02, paint('#ffffff'), 0.002);
       rb(0.002, 0.025, hd - 0.002, hd + 0.008, 0.02, h - 0.02, paint('#ffffff'), 0.002);
+    } else if (kind === 'elec-inter-temoin') {
+      rb(-0.023, 0.023, hd - 0.002, hd + 0.008, 0.02, h - 0.02, paint('#ffffff'), 0.003);
+      frontDisc(0, h * 0.5, hd + 0.009, 0.007, paint('#3b82f6'), 10);
+    } else if (kind === 'elec-inter-detecteur') {
+      frontDisc(0, h * 0.5, hd + 0.008, 0.024, paint('#dfe4e8'), 14);
+      frontDisc(0, h * 0.5, hd + 0.012, 0.016, paint('#eef2f5'), 12);
     } else if (kind === 'elec-variateur') {
       frontDisc(0, h * 0.5, hd + 0.006, 0.022, paint('#d8dce0'));
       frontDisc(0, h * 0.5, hd + 0.012, 0.015, paint('#f2f3f4'));
@@ -100,6 +120,29 @@ export function buildElecItem(ctx: DrawCtx): boolean {
     rb(-hw, hw, back, hd, 0, h, color, 0.008);
     rb(-hw + 0.014, hw - 0.014, hd - 0.002, hd + 0.003, h * 0.28, h * 0.84, paint('#202b36'), 0.003);
     rb(-hw + 0.022, hw - 0.022, hd + 0.002, hd + 0.004, h * 0.45, h * 0.72, paint('#6ec0d8'), 0.002);
+    return true;
+  }
+
+  if (kind === 'elec-borne-irve') {
+    rb(-hw, hw, back, hd, 0, h, color, 0.02);
+    rb(-hw + 0.03, hw - 0.03, hd - 0.002, hd + 0.008, h * 0.72, h * 0.80, paint('#3b82f6'), 0.004);
+    frontDisc(0, h * 0.36, hd + 0.008, 0.038, dark, 16);
+    return true;
+  }
+
+  if (kind === 'elec-suspension') {
+    cyl(0, 0, 0.01, h * 0.45, h + 0.14, paint('#24272c'));
+    cyl(0, 0, hw, 0, h * 0.55, color);
+    cyl(0, 0, hw * 0.78, -0.004, 0.01, warm);
+    return true;
+  }
+
+  if (kind === 'elec-rail-spots') {
+    rb(-hw, hw, -0.025, 0.025, h - 0.035, h, color, 0.005);
+    for (const sx of [-0.34, 0, 0.34]) {
+      cyl(sx, 0, 0.038, 0.02, h - 0.035, color);
+      cyl(sx, 0, 0.028, 0.012, 0.025, warm);
+    }
     return true;
   }
 

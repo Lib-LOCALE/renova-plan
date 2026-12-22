@@ -129,6 +129,37 @@ export function buildRoomItem(ctx: DrawCtx): boolean {
       return true;
     }
 
+    if (kind === 'cui-plaque-domino-30' || kind.startsWith('cui-plaque-ind-') || kind === 'cui-plaque-aspirante-80' || kind === 'cui-plaque-vitro-60' || kind.startsWith('cui-plaque-gaz-') || kind === 'cui-plaque-mixte-60') {
+      const isGas = kind.startsWith('cui-plaque-gaz-');
+      rb(-hw, hw, -hd, hd, 0, h * 0.65, paint('#8e959b'), 0.006);
+      rb(-hw + 0.008, hw - 0.008, -hd + 0.008, hd - 0.008, h * 0.55, h, color, 0.008);
+      if (isGas) {
+        const grate = paint('#222529');
+        for (const sx of [-w * 0.27, w * 0.27]) for (const sz of [-d * 0.23, d * 0.23]) {
+          cyl(sx, sz, 0.035, h, h + 0.012, grate);
+          rb(sx - 0.075, sx + 0.075, sz - 0.008, sz + 0.008, h + 0.006, h + 0.018, grate, 0.002);
+          rb(sx - 0.008, sx + 0.008, sz - 0.075, sz + 0.075, h + 0.006, h + 0.018, grate, 0.002);
+        }
+        if (kind === 'cui-plaque-gaz-5f-75') cyl(0, 0, 0.052, h, h + 0.016, grate);
+      } else {
+        const ring = paint('#5a626b');
+        const zones: [number, number, number][] =
+          kind === 'cui-plaque-domino-30'
+            ? [[0, -d * 0.22, 0.07], [0, d * 0.22, 0.06]]
+            : kind === 'cui-plaque-ind-3f-60'
+              ? [[-w * 0.24, -d * 0.20, 0.08], [-w * 0.24, d * 0.20, 0.07], [w * 0.20, 0, 0.11]]
+              : kind === 'cui-plaque-aspirante-80'
+                ? [[-w * 0.30, -d * 0.22, 0.08], [-w * 0.30, d * 0.22, 0.08], [w * 0.30, -d * 0.22, 0.08], [w * 0.30, d * 0.22, 0.08]]
+                : [[-w * 0.24, -d * 0.22, 0.08], [-w * 0.24, d * 0.22, 0.08], [w * 0.24, -d * 0.22, 0.08], [w * 0.24, d * 0.22, 0.08]];
+        for (const [zx, zz, zr] of zones) cyl(zx, zz, zr, h, h + 0.003, ring);
+        if (kind === 'cui-plaque-aspirante-80') rb(-0.07, 0.07, -0.14, 0.14, h, h + 0.006, paint('#14171a'), 0.01);
+        if (kind === 'cui-plaque-mixte-60') {
+          for (const sz of [-d * 0.22, d * 0.22]) cyl(-w * 0.24, sz, 0.032, h, h + 0.014, paint('#222529'));
+        }
+      }
+      return true;
+    }
+
     if (kind === 'cui-plaque-60' || kind === 'cui-plaque-80' || kind === 'cui-cuisiniere-90') {
       rb(-hw + 0.005, hw - 0.005, -hd + 0.05, hd - 0.06, 0, 0.1, plinth, 0.002);
       rb(-hw, hw, -hd, hd, 0.1, h - 0.04, color, 0.004);
@@ -167,6 +198,33 @@ export function buildRoomItem(ctx: DrawCtx): boolean {
       return true;
     }
 
+    if (kind === 'cui-hotte-casquette-60' || kind === 'cui-hotte-tiroir-60' || kind === 'cui-hotte-groupe-52') {
+      rb(-hw, hw, -hd, hd, 0, h, color, 0.008);
+      rb(-hw + 0.04, hw - 0.04, -hd + 0.04, hd - 0.04, -0.004, 0.002, paint('#2a2e33'), 0.002);
+      return true;
+    }
+    if (kind === 'cui-hotte-inclinee-60' || kind === 'cui-hotte-inclinee-90') {
+      rb(-0.12, 0.12, -hd, -hd + 0.24, h * 0.35, h, tone(base2, 0.9), 0.006);
+      rb(-hw, hw, -hd + 0.08, hd, 0.02, h * 0.56, color, 0.01);
+      rb(-hw + 0.02, hw - 0.02, hd - 0.01, hd + 0.006, 0.05, h * 0.52, 'glass', 0.006);
+      return true;
+    }
+    if (kind === 'cui-hotte-ilot-90') {
+      rb(-hw, hw, -hd, hd, 0, 0.09, color, 0.008);
+      rb(-0.16, 0.16, -0.16, 0.16, 0.09, h, color, 0.006);
+      rb(-hw + 0.06, hw - 0.06, -hd + 0.06, hd - 0.06, -0.004, 0.002, paint('#2a2e33'), 0.002);
+      return true;
+    }
+    if (kind === 'cui-hotte-ilot-cyl-40') {
+      cyl(0, 0, hw * 0.95, 0, h, color);
+      cyl(0, 0, hw * 0.72, -0.004, 0.006, paint('#2a2e33'));
+      return true;
+    }
+    if (kind === 'cui-hotte-plafond-90') {
+      rb(-hw, hw, -hd, hd, 0, h, color, 0.008);
+      rb(-hw + 0.06, hw - 0.06, -hd + 0.06, hd - 0.06, -0.004, 0.004, paint('#dfe3e6'), 0.004);
+      return true;
+    }
     if (kind.startsWith('cui-hotte-')) {
       rb(-hw, hw, -hd, hd, 0, 0.06, color, 0.008);
       rb(-0.14, 0.14, -hd, -hd + 0.26, 0.06, h, color, 0.006);
@@ -187,7 +245,7 @@ export function buildRoomItem(ctx: DrawCtx): boolean {
   if (kind.startsWith('sdb-')) {
     if (kind.startsWith('sdb-bac-qdr-') || kind === 'sdb-cabine-qdr-90') {
       const pts = quarterCirclePts(-hw, -hd, Math.min(w, d));
-      m.prism(pts.map(local), baseY, baseY + 0.04, paint('#e8eaea'), paint('#e8eaea'), paint('#e8eaea'));
+      m.prism(pts.map(local), baseY, baseY + 0.04, color, color, color);
       cyl(-hw + 0.16, -hd + 0.16, 0.036, 0.04, 0.046, paint(METAL));
       if (kind === 'sdb-cabine-qdr-90') {
         m.prism(pts.slice(0, 2).map((q) => q).concat([{ x: hw, y: -hd + 0.02 }, { x: -hw, y: -hd + 0.02 }]).map(local), baseY + 0.04, baseY + h, paint('#eef2f4'), null);
@@ -221,7 +279,7 @@ export function buildRoomItem(ctx: DrawCtx): boolean {
     }
 
     if (kind.startsWith('sdb-italienne-')) {
-      rb(-hw, hw, -hd, hd, 0, 0.04, paint('#e8eaea'), 0.015);
+      rb(-hw, hw, -hd, hd, 0, 0.04, color, 0.015);
       cyl(-hw + 0.22, 0, 0.038, 0.04, 0.046, paint(METAL));
       rb(-hw, -hw + w * 0.72, hd - 0.016, hd, 0.04, h, 'glass', 0.002);
       rb(-hw, -hw + w * 0.72, hd - 0.022, hd + 0.004, h - 0.03, h, paint(DARK), 0.002);

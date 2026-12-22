@@ -15,7 +15,7 @@ export function catalogItemSymbol(kind: string, w: number, d: number): string | 
   if (kind.startsWith('elec-')) {
     const wy = y; // bord mural (-d/2) ; +y pointe vers la pièce
     const sy = wy + 0.14;
-    if (kind === 'elec-prise' || kind === 'elec-prise-double' || kind === 'elec-prise-triple' || kind === 'elec-prise-plan' || kind === 'elec-prise-usb' || kind === 'elec-prise-ip44' || kind === 'elec-prise-32a') {
+    if (kind === 'elec-prise' || kind === 'elec-prise-double' || kind === 'elec-prise-triple' || kind === 'elec-prise-quadruple' || kind === 'elec-prise-plan' || kind === 'elec-prise-usb' || kind === 'elec-prise-ip44' || kind === 'elec-prise-32a') {
       const r = 0.085;
       const base =
         `<path class="el" d="M0 ${n(wy)}V${n(sy - r)}"/>` +
@@ -23,16 +23,23 @@ export function catalogItemSymbol(kind: string, w: number, d: number): string | 
         `<path class="el" d="M0 ${n(sy - r)}V${n(sy - r - 0.055)}M${n(-0.045)} ${n(sy - r - 0.055)}H${n(0.045)}"/>`;
       if (kind === 'elec-prise-double') return base + label(0.16, sy - 0.02, '×2');
       if (kind === 'elec-prise-triple') return base + label(0.17, sy - 0.02, '×3');
+      if (kind === 'elec-prise-quadruple') return base + label(0.18, sy - 0.02, '×4');
       if (kind === 'elec-prise-plan') return base + label(0, sy + 0.08, '115');
       if (kind === 'elec-prise-usb') return base + label(0, sy + 0.08, 'USB');
       if (kind === 'elec-prise-ip44') return base + label(0, sy + 0.08, 'IP44');
       if (kind === 'elec-prise-32a') return `<path class="el" d="M0 ${n(wy)}V${n(sy - r)}"/>` + rect(-r, sy - r, r * 2, r * 2, 'el-f', 0.01) + label(0, sy + 0.01, '32A');
       return base;
     }
+    if (kind === 'elec-prise-plan-angle') {
+      return rect(-0.075, -0.075, 0.15, 0.15, 'el-f', 0.015) + label(0, 0, '×3');
+    }
+    if (kind === 'elec-prise-escamotable') {
+      return circle(0, 0, 0.075, 'el-f') + circle(0, 0, 0.04, 'el');
+    }
     if (kind === 'elec-sortie-cable') {
       return line(0, wy, 0, sy - 0.04, 'el') + circle(0, sy, 0.04, 'el-f') + `<path class="el" d="M-0.06 ${n(sy + 0.04)}Q0 ${n(sy + 0.11)} 0.06 ${n(sy + 0.04)}"/>`;
     }
-    if (kind === 'elec-inter' || kind === 'elec-inter-double' || kind === 'elec-va-et-vient' || kind === 'elec-variateur' || kind === 'elec-volet') {
+    if (kind === 'elec-inter' || kind === 'elec-inter-double' || kind === 'elec-va-et-vient' || kind === 'elec-inter-temoin' || kind === 'elec-inter-detecteur' || kind === 'elec-variateur' || kind === 'elec-volet') {
       const sw = line(0, wy, 0, sy - 0.05, 'el') + circle(0, sy, 0.055, 'el-f');
       if (kind === 'elec-inter') return sw + `<path class="el" d="M0.035 ${n(sy - 0.04)}L0.14 ${n(sy + 0.09)}L0.175 ${n(sy + 0.055)}"/>`;
       if (kind === 'elec-inter-double')
@@ -45,6 +52,10 @@ export function catalogItemSymbol(kind: string, w: number, d: number): string | 
           sw +
           `<path class="el" d="M0.035 ${n(sy - 0.04)}L0.14 ${n(sy + 0.09)}L0.175 ${n(sy + 0.055)}M-0.035 ${n(sy + 0.04)}L-0.12 ${n(sy + 0.14)}L-0.155 ${n(sy + 0.11)}"/>`
         );
+      if (kind === 'elec-inter-temoin')
+        return sw + `<path class="el" d="M0.035 ${n(sy - 0.04)}L0.14 ${n(sy + 0.09)}L0.175 ${n(sy + 0.055)}"/>` + circle(0, sy, 0.022, 'el');
+      if (kind === 'elec-inter-detecteur')
+        return sw + `<path class="el" d="M-0.08 ${n(sy + 0.09)}A0.11 0.11 0 0 0 0.08 ${n(sy + 0.09)}M-0.12 ${n(sy + 0.14)}A0.17 0.17 0 0 0 0.12 ${n(sy + 0.14)}"/>`;
       if (kind === 'elec-variateur')
         return sw + `<path class="el" d="M-0.09 ${n(sy + 0.09)}L0.1 ${n(sy - 0.09)}M0.04 ${n(sy - 0.09)}H0.1V${n(sy - 0.03)}"/>` + label(0, sy + 0.14, 'VAR');
       return sw + `<path class="el" d="M-0.045 ${n(sy + 0.09)}L0 ${n(sy + 0.02)}L0.045 ${n(sy + 0.09)}ZM-0.045 ${n(sy + 0.13)}L0 ${n(sy + 0.2)}L0.045 ${n(sy + 0.13)}Z"/>`;
@@ -52,6 +63,14 @@ export function catalogItemSymbol(kind: string, w: number, d: number): string | 
     if (kind === 'elec-rj45') return line(0, wy, 0, sy - 0.08, 'el') + rect(-0.085, sy - 0.08, 0.17, 0.16, 'el-f', 0.015) + label(0, sy, 'RJ');
     if (kind === 'elec-tv') return line(0, wy, 0, sy - 0.08, 'el') + rect(-0.085, sy - 0.08, 0.17, 0.16, 'el-f', 0.015) + label(0, sy, 'TV');
     if (kind === 'elec-thermostat') return line(0, wy, 0, sy - 0.08, 'el') + rect(-0.09, sy - 0.08, 0.18, 0.15, 'el-f', 0.02) + label(0, sy, 'T°');
+    if (kind === 'elec-borne-irve') return rect(-0.12, wy, 0.24, 0.20, 'el-f', 0.02) + label(0, wy + 0.10, 'VE');
+    if (kind === 'elec-suspension') {
+      const r = Math.min(w, d) * 0.48;
+      return circle(0, 0, r, 'el-f') + circle(0, 0, r * 0.52, 'el') + line(-r * 0.7, -r * 0.7, r * 0.7, r * 0.7, 'el') + line(-r * 0.7, r * 0.7, r * 0.7, -r * 0.7, 'el');
+    }
+    if (kind === 'elec-rail-spots') {
+      return line(x + 0.04, 0, -x - 0.04, 0, 'el') + [-0.34, 0, 0.34].map((sx) => circle(sx, 0, 0.055, 'el-f') + circle(sx, 0, 0.026, 'el')).join('');
+    }
     if (kind === 'elec-applique') {
       const r = 0.085;
       return line(0, wy, 0, sy - r, 'el') + circle(0, sy, r, 'el-f') + line(-r * 0.7, sy - r * 0.7, r * 0.7, sy + r * 0.7, 'el') + line(-r * 0.7, sy + r * 0.7, r * 0.7, sy - r * 0.7, 'el');
@@ -114,6 +133,29 @@ export function catalogItemSymbol(kind: string, w: number, d: number): string | 
     if (kind.startsWith('cui-col-') || kind === 'cui-demi-col-60') {
       return base() + line(x, y, -x, -y) + line(-x, y, x, -y) + (kind === 'cui-col-four-60' ? rect(x + 0.08, -y - 0.12, w - 0.16, 0.08) : '');
     }
+    if (kind === 'cui-plaque-domino-30') {
+      return rect(x, y, w, d, 'fu-up', 0.015) + circle(0, -d * 0.22, 0.07) + circle(0, d * 0.22, 0.06);
+    }
+    if (kind === 'cui-plaque-ind-3f-60') {
+      return rect(x, y, w, d, 'fu-up', 0.015) + circle(-w * 0.24, -d * 0.20, 0.085) + circle(-w * 0.24, d * 0.20, 0.075) + circle(w * 0.20, 0, 0.11);
+    }
+    if (kind === 'cui-plaque-ind-4f-60' || kind === 'cui-plaque-vitro-60' || kind === 'cui-plaque-mixte-60') {
+      const b = [-1, 1].flatMap((a) => [-1, 1].map((c) => circle(a * w * 0.24, c * d * 0.22, 0.08))).join('');
+      const cross = kind === 'cui-plaque-mixte-60' ? line(-w * 0.34, -d * 0.22, -w * 0.14, -d * 0.22) + line(-w * 0.34, d * 0.22, -w * 0.14, d * 0.22) : '';
+      return rect(x, y, w, d, 'fu-up', 0.015) + b + cross;
+    }
+    if (kind === 'cui-plaque-ind-flex-80') {
+      return rect(x, y, w, d, 'fu-up', 0.015) + rect(x + 0.06, y + 0.07, 0.20, d - 0.14, 'fd', 0.02) + rect(-x - 0.26, y + 0.07, 0.20, d - 0.14, 'fd', 0.02) + circle(0, 0, 0.095);
+    }
+    if (kind === 'cui-plaque-aspirante-80') {
+      const b = [-1, 1].flatMap((a) => [-1, 1].map((c) => circle(a * w * 0.30, c * d * 0.22, 0.08))).join('');
+      return rect(x, y, w, d, 'fu-up', 0.015) + b + rect(-0.07, -0.14, 0.14, 0.28, 'sa', 0.02);
+    }
+    if (kind === 'cui-plaque-gaz-4f-60' || kind === 'cui-plaque-gaz-5f-75') {
+      const cross = (cx: number, cy: number, r: number) => circle(cx, cy, r) + line(cx - r, cy, cx + r, cy) + line(cx, cy - r, cx, cy + r);
+      const pts = [-1, 1].flatMap((a) => [-1, 1].map((c) => cross(a * w * 0.27, c * d * 0.23, 0.075))).join('');
+      return rect(x, y, w, d, 'fu-up', 0.015) + pts + (kind === 'cui-plaque-gaz-5f-75' ? cross(0, 0, 0.095) : '');
+    }
     if (kind === 'cui-plaque-60' || kind === 'cui-plaque-80' || kind === 'cui-cuisiniere-90') {
       const burners = [-1, 1].flatMap((a) => [-1, 1].map((b) => circle((a * w) / 4.5, (b * d) / 4.6, Math.min(w, d) * 0.13))).join('');
       return base() + burners + (kind === 'cui-cuisiniere-90' ? circle(0, 0, 0.09) : '');
@@ -124,8 +166,14 @@ export function catalogItemSymbol(kind: string, w: number, d: number): string | 
     if (kind === 'cui-frigo-60' || kind === 'cui-frigo-us') {
       return base() + line(x, y, -x, -y) + line(-x, y, x, -y) + (kind === 'cui-frigo-us' ? line(0, -y - 0.08, 0, -y) : '');
     }
+    if (kind === 'cui-hotte-ilot-cyl-40') {
+      return circle(0, 0, w / 2, 'fu-up') + circle(0, 0, w * 0.22);
+    }
+    if (kind === 'cui-hotte-ilot-90' || kind === 'cui-hotte-plafond-90') {
+      return base('fu-up') + rect(x + 0.08, y + 0.08, w - 0.16, d - 0.16);
+    }
     if (kind.startsWith('cui-hotte-')) {
-      return base('fu-up') + rect(-0.14, y + 0.02, 0.28, 0.22, 'fd', 0.01);
+      return base('fu-up') + rect(-0.14, y + 0.02, 0.28, Math.min(0.22, d - 0.04), 'fd', 0.01);
     }
     if (kind.startsWith('cui-ilot-') || kind === 'cui-peninsule-180') {
       return base('fu', 0.02) + rect(x + 0.06, y + 0.06, w - 0.12, d - 0.30, 'fd', 0.01) + line(x, -y - 0.22, -x, -y - 0.22);

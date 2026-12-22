@@ -10,13 +10,14 @@
   import { surfaceTexture } from '../three/textures';
   import { renderThumbs } from '../three/thumbs';
 
-  type Tile = { id: string; label: string; note?: string; sub?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
+  type Tile = { id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
   const items = (g: CatalogEntry['group']): Tile[] =>
     CATALOG.filter((c) => c.group === g).map((c) => ({
       id: c.kind,
       label: c.label,
       note: c.note,
       sub: c.sub,
+      brand: c.brand,
       thumb: `item:${c.kind}`,
       place: { type: 'item', kind: c.kind },
     }));
@@ -80,7 +81,12 @@
     return allTiles.filter((x) => {
       if (sub !== 'all' && x.sub !== sub) return false;
       if (!q) return true;
-      return t(x.label).toLowerCase().includes(q) || (x.note?.toLowerCase().includes(q) ?? false);
+      return (
+        t(x.label).toLowerCase().includes(q) ||
+        (x.note?.toLowerCase().includes(q) ?? false) ||
+        (x.brand?.toLowerCase().includes(q) ?? false) ||
+        (x.sub ? t(x.sub).toLowerCase().includes(q) : false)
+      );
     });
   });
   const samePlace = (a: Placement | null, b?: Placement) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
@@ -182,7 +188,7 @@
       <div class="tiles" bind:this={tilesEl} onscroll={updateScroll} onwheel={wheelX}>
         {#each tiles as tile (tile.id)}
           {@const Icon = tile.icon}
-          <button class="tile" class:on={on(tile)} title={t(tile.label)} onpointerdown={(e) => press(tile, e)} onclick={() => click(tile)}>
+          <button class="tile" class:on={on(tile)} title={`${t(tile.label)}${tile.brand ? ` — ${tile.brand}` : ''}${tile.note ? ` (${tile.note})` : ''}`} onpointerdown={(e) => press(tile, e)} onclick={() => click(tile)}>
             <span class="pic" style={tile.swatch ? `background:${tile.swatch} center/cover` : ''}>
               {#if tile.thumb && thumbs[tile.thumb]}<img src={thumbs[tile.thumb]} alt="" draggable="false" />{:else if Icon}<Icon size={32} />{/if}
             </span>
