@@ -260,3 +260,12 @@ export function detectRoom(walls: Wall[], p: Pt): Pt[] | null {
     return { x: round(hit.x), y: round(hit.y) };
   });
 }
+
+/** Contour d'une baignoire asymétrique : large d'un côté, étroite de l'autre. */
+export function asymPts(w: number, d: number, left: boolean, inset = 0): Pt[] {
+  const s = left ? 1 : -1;
+  const x = w / 2 - inset;
+  const y = d / 2 - inset;
+  const narrow = -d / 2 + d * 0.72 - inset;
+  return [{ x: -x * s, y: -y }, { x: x * s, y: -y }, { x: x * s, y: narrow }, { x: 0, y: narrow + (y - narrow) * 0.55 }, { x: -x * 0.4 * s, y }, { x: -x * s, y }];
+}

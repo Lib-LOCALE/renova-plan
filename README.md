@@ -27,6 +27,7 @@ It is a native desktop app: no account, no subscription, no telemetry. Your proj
 
 **Build by dragging**
 - Drag a room, a wall, a door, a window or a piece of furniture from the catalogue into the plan or straight into the 3D view.
+- Search the whole catalogue at once (kitchen, bathroom, water heaters, heating) in real shop sizes, and keep your own items in My furniture.
 - Rooms snap to neighbouring walls and furniture backs onto the nearest wall.
 - Quick actions float next to the selected object: rotate, copy, change the floor, delete.
 

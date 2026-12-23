@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { Armchair, Bath, BedDouble, BrickWall, ChevronLeft, ChevronRight, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Search, Square, StickyNote, AppWindow, Wrench } from '@lucide/svelte';
+  import { untrack } from 'svelte';
+  import { Armchair, Bath, BedDouble, BrickWall, ChevronLeft, ChevronRight, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Search, Square, StickyNote, AppWindow, Wrench, X } from '@lucide/svelte';
   import { CATALOG, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
   import { ROOM_PRESETS } from '../model/place';
   import type { OpeningKind, WallKind } from '../model/types';
@@ -8,18 +8,30 @@
   import { editor, type Placement } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
   import { surfaceTexture } from '../three/textures';
-  import { renderThumbs } from '../three/thumbs';
+  import { requestThumbs, type ThumbSource } from '../three/thumbs';
 
-  type Tile = { id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
+  type Tile = { source?: ThumbSource; mine?: boolean; group?: string; id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
   const items = (g: CatalogEntry['group']): Tile[] =>
     CATALOG.filter((c) => c.group === g).map((c) => ({
       id: c.kind,
+      group: g,
       label: c.label,
       note: c.note,
       sub: c.sub,
       brand: c.brand,
       thumb: `item:${c.kind}`,
       place: { type: 'item', kind: c.kind },
+    }));
+  const mine = (): Tile[] =>
+    app.articles.map((a) => ({
+      id: a.id,
+      mine: true,
+      group: 'Mes meubles',
+      label: a.label,
+      note: `${Math.round(a.w * 100)}×${Math.round(a.d * 100)}`,
+      thumb: `mine:${[a.kind, a.w, a.d, a.h, a.color].join('_')}`,
+      source: a,
+      place: { type: 'item', kind: a.kind, article: a },
     }));
   const openings = (kinds: OpeningKind[]): Tile[] => kinds.map((k) => ({ id: k, label: OPENING_DEFAULTS[k].label, note: `${Math.round(OPENING_DEFAULTS[k].width * 100)} cm`, thumb: `opening:${k}`, place: { type: 'opening', kind: k } }));
   const material = (id: string) => {
@@ -43,7 +55,7 @@
     },
     { id: 'doors', label: 'Portes', icon: DoorOpen, tiles: () => openings(['door', 'double-door', 'sliding-door', 'passage', 'entry-door', 'garage-door']) },
     { id: 'windows', label: 'Fenêtres', icon: AppWindow, tiles: () => openings(['window', 'french-window', 'bay-window']) },
-    { id: 'mine', label: 'Mes meubles', icon: Package, tiles: () => items('Mes meubles') },
+    { id: 'mine', label: 'Mes meubles', icon: Package, tiles: () => [...mine(), ...items('Mes meubles')] },
     { id: 'living', label: 'Séjour', icon: Armchair, tiles: () => items('Séjour') },
     { id: 'kitchen', label: 'Cuisine', icon: CookingPot, tiles: () => items('Cuisine') },
     { id: 'bedroom', label: 'Chambre', icon: BedDouble, tiles: () => items('Chambre') },
@@ -76,19 +88,14 @@
   let canRight = $state(false);
   const allTiles = $derived(TABS.find((x) => x.id === tab)!.tiles());
   const subs = $derived([...new Set(allTiles.map((x) => x.sub).filter(Boolean) as string[])]);
-  const tiles = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    return allTiles.filter((x) => {
-      if (sub !== 'all' && x.sub !== sub) return false;
-      if (!q) return true;
-      return (
-        t(x.label).toLowerCase().includes(q) ||
-        (x.note?.toLowerCase().includes(q) ?? false) ||
-        (x.brand?.toLowerCase().includes(q) ?? false) ||
-        (x.sub ? t(x.sub).toLowerCase().includes(q) : false)
-      );
-    });
+  const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replaceAll('×', 'x').toLowerCase();
+  const words = $derived(plain(query).split(/\s+/).filter(Boolean));
+  /** La recherche porte sur tout le catalogue, sans accents ni ordre des mots : « ballon 200 », « ikea evier ». */
+  const index = $derived.by(() => {
+    if (!words.length) return [];
+    return TABS.flatMap((x) => x.tiles().filter((y) => y.place).map((tile) => ({ tile, text: plain([t(tile.label), tile.note, tile.brand, tile.sub && t(tile.sub), t(x.label)].join(' ')) })));
   });
+  const tiles = $derived(words.length ? index.filter((x) => words.every((w) => x.text.includes(w))).map((x) => x.tile) : allTiles.filter((x) => sub === 'all' || x.sub === sub));
   const samePlace = (a: Placement | null, b?: Placement) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
 
   function selectTab(id: string) {
@@ -133,12 +140,9 @@
     el.scrollLeft += delta;
   }
 
-  onMount(() => {
-    let stop = false;
-    void renderThumbs((k, v) => (thumbs[k] = v), () => stop);
-    return () => {
-      stop = true;
-    };
+  $effect(() => {
+    const wanted = tiles.flatMap((x): [string, ThumbSource?][] => (x.thumb ? [[x.thumb, x.source]] : []));
+    untrack(() => requestThumbs(wanted, (k, v) => (thumbs[k] = v), () => editor.busy));
   });
   function setTool(tool: Tool, wall?: WallKind) {
     editor.cancel();
@@ -165,22 +169,26 @@
     <button class="hammer" class:on={app.tool === 'erase'} onclick={() => setTool('erase')}><Hammer size={22} />{t('Supprimer')}</button>
   </div>
   <div class="cat">
+    <div class="head">
     <div class="tabs" role="tablist" onwheel={wheelX}>
       {#each TABS as x}
         {@const Icon = x.icon}
-        <button role="tab" aria-selected={tab === x.id} onclick={() => selectTab(x.id)}><Icon size={16} />{t(x.label)}</button>
+        <button role="tab" aria-selected={!words.length && tab === x.id} onclick={() => selectTab(x.id)}><Icon size={16} />{t(x.label)}</button>
       {/each}
     </div>
-    {#if subs.length > 0}
+      <label class="find">
+        <Search size={14} />
+        <input type="search" bind:value={query} placeholder={t('Chercher partout')} aria-label={t('Chercher partout')} />
+      </label>
+    </div>
+    {#if words.length}
+      <div class="subbar" role="status"><span class="count">{tiles.length ? `${tiles.length} ${t('articles')}` : t('Aucun article trouvé. Posez un « Article sur mesure » depuis Mes meubles.')}</span></div>
+    {:else if subs.length > 0}
       <div class="subbar" onwheel={wheelX}>
         <button class="pill" aria-pressed={sub === 'all'} onclick={() => (sub = 'all')}>{t('Tout')}</button>
         {#each subs as s}
           <button class="pill" aria-pressed={sub === s} onclick={() => (sub = s)}>{t(s)}</button>
         {/each}
-        <label class="find">
-          <Search size={13} />
-          <input type="search" bind:value={query} placeholder={t('Filtrer')} aria-label={t('Filtrer')} />
-        </label>
       </div>
     {/if}
     <div class="tiles-wrap">
@@ -188,6 +196,7 @@
       <div class="tiles" bind:this={tilesEl} onscroll={updateScroll} onwheel={wheelX}>
         {#each tiles as tile (tile.id)}
           {@const Icon = tile.icon}
+          <div class="cell">
           <button class="tile" class:on={on(tile)} title={`${t(tile.label)}${tile.brand ? ` — ${tile.brand}` : ''}${tile.note ? ` (${tile.note})` : ''}`} onpointerdown={(e) => press(tile, e)} onclick={() => click(tile)}>
             <span class="pic" style={tile.swatch ? `background:${tile.swatch} center/cover` : ''}>
               {#if tile.thumb && thumbs[tile.thumb]}<img src={thumbs[tile.thumb]} alt="" draggable="false" />{:else if Icon}<Icon size={32} />{/if}
@@ -195,6 +204,8 @@
             <b>{t(tile.label)}</b>
             {#if tile.note}<small>{t(tile.note)}</small>{/if}
           </button>
+          {#if tile.mine}<button class="drop" title={t('Retirer de Mes meubles')} aria-label={`${t('Retirer de Mes meubles')} : ${tile.label}`} onclick={() => app.removeArticle(tile.id)}><X size={12} /></button>{/if}
+          </div>
         {/each}
       </div>
       {#if canLeft || canRight}<button class="nav right" type="button" aria-label={t('Défiler à droite')} disabled={!canRight} onclick={() => scrollStrip(1)}><ChevronRight size={18} /></button>{/if}
@@ -210,23 +221,29 @@
   .main button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .main .hammer.on { background: var(--st-demolish); border-color: var(--st-demolish); color: #fff; }
   .cat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .tabs { display: flex; gap: 2px; min-width: 0; padding: 6px 8px 2px; overflow-x: auto; scrollbar-width: none; }
-  .tabs button { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--soft); font-size: 14px; white-space: nowrap; }
+  .head { display: flex; align-items: center; min-width: 0; padding-right: 8px; }
+  .cell { position: relative; flex: 0 0 108px; display: grid; min-width: 0; }
+  .drop { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: var(--soft); }
+  .drop:hover { color: var(--st-demolish); border-color: var(--st-demolish); }
+  .count { display: flex; align-items: center; height: 24px; color: var(--soft); font-size: 12.5px; }
+  .tabs { flex: 1; display: flex; gap: 2px; min-width: 0; padding: 6px 8px 2px; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--soft); font-size: 14px; white-space: nowrap; }
   .tabs button:hover { background: var(--panel-2); color: var(--ink); }
   .tabs button[aria-selected='true'] { background: var(--ink); color: var(--panel); font-weight: 650; }
   .subbar { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 8px 3px; overflow-x: auto; scrollbar-width: none; }
   .pill { height: 24px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: var(--soft); font-size: 12px; font-weight: 550; white-space: nowrap; }
   .pill:hover { background: var(--panel-2); color: var(--ink); }
   .pill[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--panel); }
-  .find { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto; height: 24px; padding: 0 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--plan-sheet); color: var(--soft); }
-  .find input { width: 118px; min-height: 0; height: 22px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 12px; outline: none; }
+  .find { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; height: 30px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--plan-sheet); color: var(--soft); }
+  .find input { width: 108px; min-height: 0; height: 26px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 13px; outline: none; }
+  .find:focus-within { border-color: var(--accent); }
   .tiles-wrap { position: relative; flex: 1; display: flex; align-items: stretch; min-width: 0; min-height: 106px; }
   .tiles { flex: 1; display: flex; gap: 6px; min-width: 0; min-height: 0; padding: 5px 8px 6px; overflow-x: auto; overflow-y: hidden; }
   .nav { flex: 0 0 28px; display: grid; place-items: center; margin: 5px 0 8px; padding: 0; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); color: var(--ink); }
   .nav.left { margin-left: 6px; }
   .nav.right { margin-right: 6px; }
   .nav:hover:not(:disabled) { background: var(--panel-2); border-color: var(--accent); }
-  .tile { position: relative; flex: 0 0 108px; display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 2px; min-width: 0; padding: 3px 4px 4px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--plan-sheet); cursor: grab; touch-action: none; }
+  .tile { position: relative; display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 2px; min-width: 0; padding: 3px 4px 4px; border: 1.5px solid var(--rule); border-radius: 8px; background: var(--plan-sheet); cursor: grab; touch-action: none; }
   .tile:hover { border-color: var(--accent); transform: translateY(-1px); }
   .tile.on { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
   .pic { display: grid; place-items: center; width: 100%; height: 66px; overflow: hidden; border-radius: 5px; color: var(--soft); }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Copy, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
+  import { BookmarkPlus, Check, Copy, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
   import { CATALOG, CATALOG_GROUPS, catalogEntry, catalogFinishes, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { fmtArea, fmtLen } from '../model/estimate';
   import { add, bounds, dist, mul, polygonArea, polygonPerimeter, wallDir, wallLength } from '../model/geometry';
@@ -173,12 +173,12 @@
       <label class="field"><span>{t('Modèle')}{#if meta.brand} <small>· {meta.brand}</small>{/if}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.elevation = c.elevation; i.color = c.color; i.cost = c.cost; }); }}>{#each CATALOG_GROUPS as g}<optgroup label={t(g)}>{#each CATALOG.filter((c) => c.group === g) as c}<option value={c.kind}>{t(c.label)}{c.note ? ` · ${c.note}` : ''}</option>{/each}</optgroup>{/each}</select></label>
       <label class="field"><span>{t('Libellé')}</span><input type="text" value={item.label ?? ''} onchange={(e) => { const v = e.currentTarget.value; setI((i) => (i.label = v || undefined)); }} /></label>
       <div class="grid3">
-        <Num label={t('Largeur')} value={item.w} onchange={(v) => setI((i) => (i.w = v))} />
-        <Num label={t('Profondeur')} value={item.d} onchange={(v) => setI((i) => (i.d = v))} />
-        <Num label={t('Hauteur')} value={item.h} onchange={(v) => setI((i) => (i.h = v))} />
+        <Num label={t('Largeur')} min={0.01} value={item.w} onchange={(v) => setI((i) => (i.w = v))} />
+        <Num label={t('Profondeur')} min={0.01} value={item.d} onchange={(v) => setI((i) => (i.d = v))} />
+        <Num label={t('Hauteur')} min={0.01} value={item.h} onchange={(v) => setI((i) => (i.h = v))} />
       </div>
       <div class="grid2">
-        <Num label={t('Hauteur de pose')} value={itemElevation(item)} min={0} onchange={(v) => setI((i) => (i.elevation = v || undefined))} />
+        <Num label={t('Hauteur de pose')} value={itemElevation(item)} min={0} onchange={(v) => setI((i) => (i.elevation = v))} />
         <Num label={t('Rotation')} mode="raw" unit="°" min={-360} step={15} value={item.rotation} onchange={(v) => setI((i) => (i.rotation = v))} />
       </div>
       <div class="grid2">
@@ -195,6 +195,7 @@
           </div>
         </div>
       {/if}
+      <button class="btn" onclick={() => app.keepArticle(item, item.label || t(meta.label))}><BookmarkPlus size={14} />{t('Garder dans Mes meubles')}</button>
     {:else if stair}
       <label class="field"><span>{t('Forme')}</span><select value={stair.shape} onchange={(e) => { const v = e.currentTarget.value as Stair['shape']; setS((s) => (s.shape = v)); }}><option value="straight">{t('Droit')}</option><option value="quarter">{t('Quart tournant')}</option><option value="half">{t('Demi-tournant')}</option></select></label>
       <div class="grid2">

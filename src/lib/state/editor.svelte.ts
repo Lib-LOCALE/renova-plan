@@ -2,14 +2,14 @@ import { untrack } from 'svelte';
 import { catalogEntry } from '../model/catalog';
 import { add, boxCorners, detectRoom, dist, mul, rotatePoint, sub, wallDir, wallNormal, wallPolygon, wallLength } from '../model/geometry';
 import { addBoxedRoom, addWall, moveRef, moveRoomEdge, moveRoomVertex, moveWallEnd, addRoom } from '../model/ops';
-import { checkItemCollision, resolveWalls, snapToItems } from '../model/physics';
+import { checkItemCollision, resolveWalls, restOnSupport, snapToItems } from '../model/physics';
 import { eraseRef, placeItem, placeOpening, placeRoom, placeStair, roomAt, roomOverlaps, rotateRefs, snapRoomRect, type RoomPreset } from '../model/place';
 import type { FloorMaterial, Item, OpeningKind, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
 import { uid, visibleIn } from '../model/types';
 import { fmtLen } from '../model/estimate';
 import { bounds } from '../model/geometry';
 import { dimPoints, hitTest, itemHitBox, levelWalls, snapPoint, type SnapResult } from '../plan/hit';
-import { app } from './app.svelte';
+import { app, type MyArticle } from './app.svelte';
 import { t } from './i18n.svelte';
 
 export interface ViewAdapter {
@@ -21,7 +21,7 @@ export interface ViewAdapter {
 }
 
 export type Placement =
-  | { type: 'item'; kind: string }
+  | { type: 'item'; kind: string; article?: MyArticle }
   | { type: 'opening'; kind: OpeningKind }
   | { type: 'room'; preset: RoomPreset }
   | { type: 'stair'; shape: StairShape }
@@ -58,11 +58,17 @@ class Editor {
   private press: { x: number; y: number; world: Pt } | null = null;
   private turn = 0;
   private pending: { ref: Ref | null; x: number; y: number } | null = null;
+  private lastPlacingMove = 0;
   private gesture: ((q: Pt, e: PointerLike) => void) | null = null;
   private gestureEnd: ((q: Pt, e: PointerLike) => void) | null = null;
   private dragPlacing = false;
   private freeKey = false;
   private lastPlace: Pt | null = null;
+
+  /** Vrai pendant un geste : les calculs de confort attendent. */
+  get busy(): boolean {
+    return !!this.gesture || (!!this.placing && performance.now() - this.lastPlacingMove < 250);
+  }
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -120,7 +126,10 @@ class Editor {
   private applyPlacement(project: Project, q: Pt, free = false): Ref | null {
     const p = this.placing!;
     const { level, phase, drawStatus: status } = app;
-    if (p.type === 'item') return { kind: 'item', id: placeItem(project, level, phase, p.kind, q, status, this.turn, { free }).id };
+    if (p.type === 'item') {
+      const { id: _, ...preset } = p.article ?? { id: '' };
+      return { kind: 'item', id: placeItem(project, level, phase, p.kind, q, status, this.turn, { free, preset }).id };
+    }
     if (p.type === 'opening') {
       const o = placeOpening(project, level, phase, p.kind, q, status);
       return o && { kind: 'opening', id: o.id };
@@ -299,7 +308,14 @@ class Editor {
 
   private edit(apply: (p: Project, q: Pt, e: PointerLike) => void, onEnd?: (e: PointerLike) => boolean) {
     const base = app.project;
-    this.gesture = (q, e) => app.preview(base, (p) => apply(p, q, e));
+    let start: { x: number; y: number } | null = null;
+    let moving = false;
+    this.gesture = (q, e) => {
+      // Un clic qui tremble de deux pixels ne doit ni déplacer l'objet ni remplir l'historique.
+      start ??= { x: e.clientX, y: e.clientY };
+      moving ||= Math.hypot(e.clientX - start.x, e.clientY - start.y) > 3;
+      if (moving) app.preview(base, (p) => apply(p, q, e));
+    };
     this.gestureEnd = (_q, e) => {
       if (onEnd?.(e)) {
         app.project = base;
@@ -351,6 +367,7 @@ class Editor {
           resolveWalls(p, it.level, app.phase, it, lastSafe!, true);
           snapToItems(p, it.level, app.phase, it, [it.id]);
           resolveWalls(p, it.level, app.phase, it, lastSafe!, false);
+          restOnSupport(p, app.phase, it);
           const col = checkItemCollision(p, it.level, app.phase, it, [it.id]);
           if (col) {
             this.blocked = { reason: col.reason, zone: col.zone };
@@ -468,6 +485,7 @@ class Editor {
 
   private move(e: PointerEvent) {
     if (this.pending && Math.hypot(e.clientX - this.pending.x, e.clientY - this.pending.y) > 5) this.pending = null;
+    if (this.placing) this.lastPlacingMove = performance.now();
     if (this.gesture && this.active) {
       const q = this.active.toWorld(e.clientX, e.clientY);
       if (q) this.gesture(q, e);
@@ -615,6 +633,7 @@ class Editor {
 
   eraseSelection() {
     const refs = app.selection;
+    if (!refs.length) return;
     app.commit((p) => refs.forEach((r) => eraseRef(p, r, app.phase)));
     app.selection = [];
   }

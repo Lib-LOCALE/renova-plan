@@ -18,6 +18,7 @@
   });
   const close = () => (app.dialog = null);
   const est = $derived(computeEstimate(app.project));
+  const shopping = $derived(est.lines.filter((l) => l.lot === 'Équipement'));
   const KEYS: [string, string][] = [
     ['Glisser un objet', 'Le déplacer'], ['Glisser le vide', 'Tourner ou déplacer la vue'], ['Clic droit + glisser', 'Déplacer la vue en 3D'], ['Molette', 'Zoomer'], ['R', 'Tourner l’objet'], ['Suppr', 'Supprimer'], ['Échap', 'Annuler l’action en cours'], ['Ctrl+Z · Ctrl+Y', 'Annuler, rétablir'], ['Ctrl+D', 'Copier'], ['Ctrl+S', 'Enregistrer'], ['1 · 2 · 3', '3D, plan, les deux'], ['Maj + glisser', 'Sélectionner plusieurs objets'],
   ];
@@ -78,6 +79,13 @@
       <table><thead><tr><th>{t('Niveau')}</th><th>{t('Pièce')}</th><th>{t('État')}</th><th class="n">m²</th></tr></thead>
         <tbody>{#each app.project.rooms as r}<tr><td>{app.project.levels.find((l) => l.id === r.level)?.name}</td><td>{r.name}</td><td>{r.status === 'new' ? t('À créer') : r.status === 'demolish' ? t('À démolir') : t('Existant')}</td><td class="n">{polygonArea(r.points).toFixed(2).replace('.', ',')}</td></tr>{/each}</tbody>
       </table>
+      {#if shopping.length}
+        <h2>{t('Équipements à acheter')}</h2>
+        <table><thead><tr><th>{t('Article')}</th><th class="n">{t('Quantité')}</th><th class="n">{t('Prix')}</th><th class="n">{t('Total')}</th></tr></thead>
+          <tbody>{#each shopping as l}<tr><td>{t(l.label)}</td><td class="n">{l.quantity}</td><td class="n">{fmtEur(l.price)}</td><td class="n">{fmtEur(l.total)}</td></tr>{/each}</tbody>
+          <tfoot><tr><td colspan="3">{t('Total')}</td><td class="n">{fmtEur(shopping.reduce((s, l) => s + l.total, 0))}</td></tr></tfoot>
+        </table>
+      {/if}
       {#if app.project.works.length}
         <h2>{t('Postes de travaux')}</h2>
         <table><thead><tr><th>{t('Lot')}</th><th>{t('Poste')}</th><th>{t('Artisan')}</th><th>RGE</th><th class="n">{t('Montant')}</th></tr></thead>

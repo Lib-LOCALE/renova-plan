@@ -19,6 +19,17 @@ interface Bucket {
 
 type V3 = [number, number, number];
 
+/** Géométrie figée d'un meuble, prête à être recopiée sans recalcul. */
+interface Chunk {
+  key: string;
+  pos: Float32Array;
+  nor: Float32Array;
+  uv: Float32Array;
+  idx: Uint32Array;
+  owner: string | undefined;
+}
+export type Baked = Chunk[];
+
 const crossN = (a: V3, b: V3, c: V3): V3 => {
   const ux = b[0] - a[0];
   const uy = b[1] - a[1];
@@ -37,6 +48,15 @@ const crossN = (a: V3, b: V3, c: V3): V3 => {
 export class Mesher {
   buckets = new Map<string, Bucket>();
   owner: string | undefined;
+  private baked: Baked[] = [];
+
+  bake(owner: string): Baked {
+    return [...this.buckets].map(([key, b]) => ({ key, pos: new Float32Array(b.pos), nor: new Float32Array(b.nor), uv: new Float32Array(b.uv), idx: new Uint32Array(b.idx), owner }));
+  }
+
+  add(baked: Baked) {
+    this.baked.push(baked);
+  }
 
   private bucket(key: string): Bucket {
     let b = this.buckets.get(key);
@@ -135,18 +155,53 @@ export class Mesher {
 
   build(material: (key: string) => THREE.Material): THREE.Group {
     const g = new THREE.Group();
-    for (const [key, b] of this.buckets) {
-      if (!b.idx.length) continue;
+    const groups = new Map<string, Chunk[]>();
+    for (const list of this.baked) {
+      for (const c of list) {
+        const group = groups.get(c.key);
+        if (group) group.push(c);
+        else groups.set(c.key, [c]);
+      }
+    }
+    for (const key of new Set([...this.buckets.keys(), ...groups.keys()])) {
+      const b = this.buckets.get(key) ?? { pos: [], nor: [], uv: [], idx: [], owners: [] };
+      const chunks = groups.get(key) ?? [];
+      const indices = chunks.reduce((s, c) => s + c.idx.length, b.idx.length);
+      if (!indices) continue;
+      const floats = chunks.reduce((s, c) => s + c.pos.length, b.pos.length);
+      const pos = new Float32Array(floats);
+      const nor = new Float32Array(floats);
+      const uv = new Float32Array((floats / 3) * 2);
+      const idx = new Uint32Array(indices);
+      const owners = b.owners.slice();
+      pos.set(b.pos);
+      nor.set(b.nor);
+      uv.set(b.uv);
+      idx.set(b.idx);
+      let at = b.pos.length;
+      let to = b.idx.length;
+      for (const c of chunks) {
+        pos.set(c.pos, at);
+        nor.set(c.nor, at);
+        uv.set(c.uv, (at / 3) * 2);
+        const first = at / 3;
+        for (let i = 0; i < c.idx.length; i++) idx[to + i] = c.idx[i] + first;
+        for (let i = 0; i < c.idx.length; i += 3) owners.push(c.owner);
+        at += c.pos.length;
+        to += c.idx.length;
+      }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-      geo.setIndex(b.idx);
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
       const mat = material(key);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = !mat.transparent;
       mesh.receiveShadow = !mat.transparent;
-      mesh.userData.owners = b.owners;
+      mesh.userData.owners = owners;
+      // La maquette fusionnée est presque toujours à l'écran : la tester coûterait plus que la dessiner.
+      mesh.frustumCulled = false;
       g.add(mesh);
     }
     return g;
