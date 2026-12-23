@@ -96,7 +96,7 @@ Requirements: [Node.js](https://nodejs.org/) 22+, [Rust](https://rustup.rs/) 1.8
 ```bash
 npm ci
 npx tauri dev              # run the desktop app with hot reload
-npx tauri build            # build the installers into src-tauri/target/release/bundle/
+npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'  # build the installers into src-tauri/target/release/bundle/
 ```
 
 Other useful scripts:
@@ -127,7 +127,7 @@ src-tauri/     desktop shell
 tests/         model tests
 ```
 
-The app makes no network request at runtime: everything, fonts included, is bundled.
+The desktop app makes a single kind of network request: at launch it asks GitHub for a newer signed release, installs it and restarts, unless you have already started working. Offline, it simply opens. Everything else, fonts included, is bundled.
 
 ## Contributing
 
