@@ -1,4 +1,5 @@
 export const EN: Record<string, string> = {
+  'Mise à jour': 'Update', 'l’application redémarre': 'the app is restarting', 'elle s’installera au prochain lancement': 'it will install at the next launch', 'Mise à jour impossible': 'Update failed',
   'Abandonner les modifications non enregistrées du projet actuel ?': 'Discard unsaved changes to the current project?',
   '2 pans': 'Gable', 'À affecter': 'Unassigned', 'À chiffrer': 'To price', 'À créer': 'New', 'À démolir': 'Demolish', 'À vérifier': 'To check', Accrochage: 'Snapping',
   'Afficher le mobilier': 'Show furniture', 'Afficher les cotes': 'Show dimensions', 'Afficher les noms': 'Show names', Aide: 'Help', Aides: 'Grants', Ajouter: 'Add', 'Ajouter un niveau': 'Add a level',
