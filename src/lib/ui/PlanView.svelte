@@ -4,7 +4,7 @@
   import { app } from '../state/app.svelte';
   import { editor, type ViewAdapter } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
-  import { PLAN_CSS, PLAN_DEFS, planBounds, planMarkup } from '../plan/markup';
+  import { PLAN_CSS, PLAN_DEFS, planBounds, planPieces } from '../plan/markup';
   import SelectionBar from './SelectionBar.svelte';
 
   let host: HTMLDivElement;
@@ -25,7 +25,7 @@
     pxPerMeter: () => cam.k,
   };
 
-  const markup = $derived(planMarkup(app.project, app.level, app.phase, { highlight: app.hoverRoom, labels: app.showLabels, furniture: app.showFurniture, electrical: app.showElectrical, dims: app.showDims, tr: t }));
+  const pieces = $derived(planPieces(app.project, app.level, app.phase, { highlight: app.hoverRoom, labels: app.showLabels, furniture: app.showFurniture, electrical: app.showElectrical, dims: app.showDims, tr: t }));
   const viewBox = $derived(`${cam.x} ${cam.y} ${size.w / cam.k} ${size.h / cam.k}`);
   const gridStep = $derived.by(() => {
     for (const s of [0.1, 0.25, 0.5, 1, 2, 5]) if (s * cam.k >= 16) return s;
@@ -120,7 +120,7 @@
       {@html PLAN_DEFS}
       <defs><pattern id="grid-a" width={gridStep} height={gridStep} patternUnits="userSpaceOnUse"><path d={`M${gridStep} 0H0V${gridStep}`} class="g1" /></pattern></defs>
       <rect x={cam.x} y={cam.y} width={size.w / cam.k} height={size.h / cam.k} fill="url(#grid-a)" />
-      {@html markup}
+      {#each pieces as piece}{@html piece}{/each}
       {#each shapes as s}<polygon class={`ov ${s.tone}`} points={s.pts.map((p) => `${p.x},${p.y}`).join(' ')} />{/each}
       {#each handles as h}{#if h.round}<circle class="hd" cx={h.p.x} cy={h.p.y} r={7 / cam.k} />{:else}<rect class="hd" x={h.p.x - 7 / cam.k} y={h.p.y - 7 / cam.k} width={14 / cam.k} height={14 / cam.k} />{/if}{/each}
       {#if editor.dot}<circle class="sn" class:strong={editor.dot.kind === 'end' || editor.dot.kind === 'wall'} cx={editor.dot.point.x} cy={editor.dot.point.y} r={6 / cam.k} />{/if}

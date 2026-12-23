@@ -26,7 +26,8 @@
   let cut = $state(0.55);
   let hour = $state(15);
   let tags = $state<{ id: string; text: string; x: number; y: number }[]>([]);
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let frame = 0;
+  let latest: (() => void) | null = null;
   const fullHeight = $derived(mode === 'exterior' || mode === 'walk');
 
   function levelOf(r: Ref): string | undefined {
@@ -88,7 +89,7 @@
     }
     const off = editor.register(adapter);
     return () => {
-      clearTimeout(timer);
+      cancelAnimationFrame(frame);
       off();
       app.shot = null;
       scene?.dispose();
@@ -100,8 +101,12 @@
     const o = { phase: app.phase, level: app.level, mode, cut: fullHeight ? 1 : cut, hour, furniture: app.showFurniture, electrical: app.showElectrical, tint: false };
     if (!scene) return;
     const s = scene;
-    clearTimeout(timer);
-    timer = setTimeout(() => s.update(p, o), 12);
+    // Une reconstruction par image au plus, toujours avec le dernier état.
+    latest = () => s.update(p, o);
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      latest?.();
+    });
   });
 
   $effect(() => {

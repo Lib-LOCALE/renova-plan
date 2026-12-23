@@ -1,5 +1,7 @@
+import { shapeOf } from '../model/catalog';
 import { catalogItemSymbol } from './symbols-catalog';
 import { ikeaItemSymbol } from './symbols-ikea';
+import { moreItemSymbol } from './symbols-more';
 
 /** Symboles de mobilier en vue de dessus, dessinés dans un repère centré, en mètres. */
 const n = (v: number) => +v.toFixed(3);
@@ -8,8 +10,9 @@ const rect = (x: number, y: number, w: number, h: number, c = 'fd', r = 0) =>
 const circle = (x: number, y: number, r: number, c = 'fd') => `<circle class="${c}" cx="${n(x)}" cy="${n(y)}" r="${n(r)}"/>`;
 const line = (a: number, b: number, c: number, d: number) => `<path class="fd" d="M${n(a)} ${n(b)}L${n(c)} ${n(d)}"/>`;
 
-export function itemSymbol(kind: string, w: number, d: number): string {
-  const dedicated = catalogItemSymbol(kind, w, d) ?? ikeaItemSymbol(kind, w, d);
+export function itemSymbol(id: string, w: number, d: number): string {
+  const kind = shapeOf(id);
+  const dedicated = moreItemSymbol(kind, w, d) ?? catalogItemSymbol(kind, w, d) ?? ikeaItemSymbol(kind, w, d);
   if (dedicated) return dedicated;
   const x = -w / 2;
   const y = -d / 2;
@@ -63,7 +66,6 @@ export function itemSymbol(kind: string, w: number, d: number): string {
       return base(0.08) + rect(x + 0.08, y + 0.08, w - 0.16, d - 0.16, 'fd', 0.18) + circle(x + 0.24, 0, 0.03);
     case 'desk':
       return base() + rect(x + w * 0.34, y + 0.06, w * 0.32, 0.08);
-    case 'water-heater':
     case 'stove':
       return circle(0, 0, Math.min(w, d) / 2, 'fu') + circle(0, 0, Math.min(w, d) * 0.26);
     case 'outdoor-unit':

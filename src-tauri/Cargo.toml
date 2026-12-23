@@ -1,6 +1,6 @@
 [package]
 name = "renova-plan"
-version = "26.12.7"
+version = "26.12.8"
 description = "Plans 2D, maquette 3D et chiffrage de rénovation, hors ligne"
 edition = "2021"
 rust-version = "1.85"

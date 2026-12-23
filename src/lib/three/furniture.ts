@@ -1,8 +1,9 @@
-import { itemElevation } from '../model/catalog';
+import { itemElevation, shapeOf } from '../model/catalog';
 import { rotatePoint } from '../model/geometry';
 import type { Item, Pt } from '../model/types';
 import { buildElecItem } from './furniture-elec';
 import { buildIkeaItem } from './furniture-ikea';
+import { buildMoreItem } from './furniture-more';
 import { buildRoomItem } from './furniture-rooms';
 import { circlePts, type Mesher, roundedRect } from './mesher';
 
@@ -32,7 +33,8 @@ export interface DrawCtx {
 }
 
 /** Dessine un meuble dans le repère centré de l'objet, directement dans le mesher. */
-export function buildItem(m: Mesher, it: Item, base: number) {
+export function buildItem(m: Mesher, source: Item, base: number) {
+  const it: Item = { ...source, elevation: itemElevation(source), kind: shapeOf(source.kind) };
   const w = it.w;
   const d = it.d;
   const h = it.h;
@@ -67,7 +69,7 @@ export function buildItem(m: Mesher, it: Item, base: number) {
   };
   const base2 = it.color ?? '#bbbbbb';
   const ctx: DrawCtx = { m, it, baseY, w, d, h, hw, hd, color, base2, local, rb, cyl, frontDisc, tone, v3 };
-  if (buildElecItem(ctx) || buildRoomItem(ctx) || buildIkeaItem(ctx)) return;
+  if (buildMoreItem(ctx) || buildElecItem(ctx) || buildRoomItem(ctx) || buildIkeaItem(ctx)) return;
   switch (it.kind) {
     case 'sofa':
       rb(-hw, hw, -hd, hd, 0.1, 0.36, color, 0.08);
@@ -155,7 +157,11 @@ export function buildItem(m: Mesher, it: Item, base: number) {
       if (it.kind === 'fridge') {
         rb(-hw + 0.01, hw - 0.01, hd - 0.005, hd + 0.003, h * 0.64, h * 0.645, tone(base2, 0.7), 0.001);
         rb(hw - 0.08, hw - 0.055, hd, hd + 0.03, h * 0.45, h * 0.6, paint(METAL), 0.006);
-      } else cyl(0, hd, 0.18, 0.28, 0.285, paint(DARK));
+      } else {
+        frontDisc(0, h * 0.47, hd + 0.004, w * 0.32, paint('#9fa5ac'));
+        frontDisc(0, h * 0.47, hd + 0.007, w * 0.24, paint('#20242a'));
+        rb(0.02, hw - 0.04, hd - 0.002, hd + 0.003, h - 0.11, h - 0.04, paint(DARK), 0.003);
+      }
       break;
     case 'bed-double':
     case 'bed-single': {
@@ -204,9 +210,6 @@ export function buildItem(m: Mesher, it: Item, base: number) {
       rb(-hw, hw, -hd, hd, 0, h, color, 0.1);
       rb(-hw + 0.07, hw - 0.07, -hd + 0.07, hd - 0.07, h - 0.002, h + 0.002, paint('#cfe0e4'), 0.16);
       break;
-    case 'water-heater':
-      cyl(0, 0, Math.min(hw, hd), 0.2, h, color);
-      break;
     case 'stove':
       cyl(0, 0, Math.min(hw, hd), 0.1, h * 0.72, color);
       cyl(0, 0, 0.07, h * 0.72, h + 1, paint(DARK));
@@ -214,12 +217,18 @@ export function buildItem(m: Mesher, it: Item, base: number) {
     case 'heat-pump':
       rb(-hw, hw, -hd, hd, 0, h, color, 0.05);
       break;
+    case 'outdoor-unit':
+      rb(-hw, hw, -hd, hd, 0.04, h, color, 0.02);
+      frontDisc(-hw * 0.2, h * 0.52, hd + 0.004, Math.min(h * 0.4, w * 0.34), paint(METAL), 24);
+      frontDisc(-hw * 0.2, h * 0.52, hd + 0.007, Math.min(h * 0.36, w * 0.3), paint(DARK), 24);
+      for (const a of [-1, 1]) rb(a * hw * 0.7 - 0.03, a * hw * 0.7 + 0.03, -hd, hd, 0, 0.04, paint(DARK), 0.004);
+      break;
     case 'panel':
       rb(-hw, hw, -hd, hd, 0, h, color, 0.012);
       break;
     case 'radiator': {
       const n = Math.floor(w / 0.07);
-      for (let i = 0; i < n; i++) rb(-hw + i * 0.07, -hw + i * 0.07 + 0.05, -hd, hd, 0.14, 0.14 + h, color, 0.012);
+      for (let i = 0; i < n; i++) rb(-hw + i * 0.07, -hw + i * 0.07 + 0.05, -hd, hd, 0, h, color, 0.012);
       break;
     }
     case 'bed-perso': {
