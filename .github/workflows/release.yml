@@ -1,6 +1,7 @@
 name: Release
 
-# Pousser un tag vX.Y.Z construit les installeurs et les joint à un brouillon de release.
+# Pousser un tag vX.Y.Z construit et signe les installeurs, puis publie la release :
+# les applications installées se mettent à jour à leur prochain lancement.
 on:
   push:
     tags: ["v*"]
@@ -36,8 +37,27 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: RenovaPlan ${{ github.ref_name }}
           releaseBody: See the README for what RenovaPlan does. Windows installer (.exe), Debian package (.deb) and AppImage below.
           releaseDraft: true
+
+  publish:
+    name: Publication
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      # La release ne devient publique que si Windows et Linux peuvent se mettre à jour.
+      - name: Vérifier latest.json
+        run: |
+          gh release download "$TAG" --pattern latest.json
+          jq -e --arg v "${TAG#v}" '.version == $v and ([.platforms["windows-x86_64", "linux-x86_64"] | (.signature | length > 0) and (.url | length > 0)] | all)' latest.json
+      - run: gh release edit "$TAG" --draft=false --latest
