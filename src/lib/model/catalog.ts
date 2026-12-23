@@ -3,10 +3,13 @@ import { CATALOG_ELEC } from './catalog-elec';
 import { CATALOG_KITCHEN } from './catalog-kitchen';
 import { CATALOG_BATH } from './catalog-bath';
 import { CATALOG_IKEA } from './catalog-ikea';
+import { CATALOG_MORE } from './catalog-more';
 import { PALETTES, type Finish, type PaletteId } from './finishes';
 
 export interface CatalogEntry {
   kind: string;
+  /** Dessin 2D/3D d'un autre article à réutiliser aux dimensions de celui-ci. */
+  shape?: string;
   label: string;
   group: 'Mes meubles' | 'Séjour' | 'Cuisine' | 'Chambre' | 'Bain' | 'Bureau' | 'Électricité' | 'Technique';
   sub?: string;
@@ -23,7 +26,10 @@ export interface CatalogEntry {
   color: string;
 }
 
+const more = (g: CatalogEntry['group']) => CATALOG_MORE.filter((c) => c.group === g);
+
 export const CATALOG: CatalogEntry[] = [
+  { kind: 'custom', label: 'Article sur mesure', group: 'Mes meubles', w: 0.6, d: 0.6, h: 0.9, cost: 0, color: '#d8d4ca' },
   { kind: 'bed-perso', label: 'Lit double (perso)', group: 'Mes meubles', w: 1.6, d: 2.0, h: 0.56, cost: 0, color: '#8ba6ad' },
   { kind: 'cododo', label: 'Cododo bébé', group: 'Mes meubles', w: 0.93, d: 0.69, h: 0.81, cost: 0, color: '#7d7a73' },
   { kind: 'crate-nightstand', label: 'Chevet caisse bois', group: 'Mes meubles', w: 0.42, d: 0.30, h: 0.32, elevation: 0.44, cost: 0, color: '#5c4028' },
@@ -65,6 +71,7 @@ export const CATALOG: CatalogEntry[] = [
   { kind: 'hob', label: 'Cuisson et four', group: 'Cuisine', sub: 'Électro', brand: 'Leroy Merlin / Brico Dépôt / Castorama', palette: 'appliance', w: 0.6, d: 0.62, h: 0.9, note: '60×62', cost: 720, color: '#2d3136' },
   { kind: 'sink-unit', label: 'Évier', group: 'Cuisine', sub: 'Bas', brand: 'Leroy Merlin / Castorama / Brico Dépôt', palette: 'kitchen-facade', w: 1.2, d: 0.62, h: 0.9, note: '120×62', cost: 420, color: '#e8e6e0' },
   ...CATALOG_KITCHEN,
+  ...more('Cuisine'),
   { kind: 'bed-double', label: 'Lit double', group: 'Chambre', sub: 'Lits', palette: 'ikea-malm', w: 1.6, d: 2.05, h: 0.6, cost: 780, color: '#dfe3e8' },
   { kind: 'bed-single', label: 'Lit simple', group: 'Chambre', sub: 'Lits', palette: 'ikea-malm', w: 0.9, d: 2, h: 0.55, cost: 340, color: '#dfe3e8' },
   { kind: 'wardrobe', label: 'Armoire', group: 'Chambre', sub: 'Dressings PAX', palette: 'ikea-pax', w: 1.8, d: 0.6, h: 2.2, cost: 620, color: '#c9bba4' },
@@ -78,18 +85,28 @@ export const CATALOG: CatalogEntry[] = [
   { kind: 'bathtub', label: 'Baignoire', group: 'Bain', sub: 'Baignoires', brand: 'Leroy Merlin / Castorama / Brico Dépôt', w: 1.7, d: 0.75, h: 0.58, note: '170×75', cost: 860, color: '#f4f4f1' },
   { kind: 'washer', label: 'Lave-linge', group: 'Bain', sub: 'Rangement & Miroirs', palette: 'appliance', w: 0.6, d: 0.6, h: 0.85, note: '60×60', cost: 480, color: '#e9ebec' },
   ...CATALOG_BATH,
+  ...more('Bain'),
   { kind: 'desk', label: 'Bureau', group: 'Bureau', sub: 'Bureaux', palette: 'ikea-mittzon', w: 1.4, d: 0.7, h: 0.74, cost: 280, color: '#c9a877' },
   { kind: 'office-chair', label: 'Siège de bureau', group: 'Bureau', sub: 'Sièges', palette: 'ikea-office-chair', w: 0.6, d: 0.6, h: 1.05, cost: 190, color: '#30363c' },
   ...CATALOG_IKEA.filter((c) => c.group === 'Bureau'),
   ...CATALOG_ELEC,
-  { kind: 'water-heater', label: 'Chauffe-eau', group: 'Technique', w: 0.58, d: 0.58, h: 1.6, cost: 900, color: '#e8e9ea' },
-  { kind: 'heat-pump', label: 'Unité murale', group: 'Technique', w: 0.9, d: 0.25, h: 0.3, elevation: 2.05, mount: 'wall', cost: 1200, color: '#f1f2f2' },
-  { kind: 'outdoor-unit', label: 'Groupe extérieur', group: 'Technique', w: 0.9, d: 0.35, h: 0.7, cost: 1600, color: '#c5c8ca' },
-  { kind: 'radiator', label: 'Radiateur', group: 'Technique', w: 0.9, d: 0.12, h: 0.6, cost: 260, color: '#eceded' },
-  { kind: 'stove', label: 'Poêle', group: 'Technique', w: 0.55, d: 0.5, h: 1.1, cost: 1850, color: '#2b2d30' },
+  { kind: 'water-heater', shape: 'x-ballon', label: 'Ballon socle 200 L', group: 'Technique', sub: 'Chauffe-eau', brand: 'Thermor / Atlantic', w: 0.575, d: 0.64, h: 1.27, note: '200 L', cost: 520, color: '#f3f4f4' },
+  { kind: 'heat-pump', label: 'Unité murale', group: 'Technique', sub: 'Clim & PAC', w: 0.9, d: 0.25, h: 0.3, elevation: 2.05, mount: 'wall', cost: 1200, color: '#f1f2f2' },
+  { kind: 'outdoor-unit', label: 'Groupe extérieur', group: 'Technique', sub: 'Clim & PAC', w: 0.9, d: 0.35, h: 0.7, cost: 1600, color: '#c5c8ca' },
+  { kind: 'radiator', label: 'Radiateur', group: 'Technique', sub: 'Chauffage', w: 0.9, d: 0.12, h: 0.6, elevation: 0.14, mount: 'wall', cost: 260, color: '#eceded' },
+  { kind: 'stove', label: 'Poêle', group: 'Technique', sub: 'Chauffage', w: 0.55, d: 0.5, h: 1.1, cost: 1850, color: '#2b2d30' },
+  ...more('Technique'),
 ];
 
-export const catalogEntry = (kind: string) => CATALOG.find((c) => c.kind === kind) ?? CATALOG[0];
+const BY_KIND = new Map(CATALOG.map((c) => [c.kind, c]));
+/** Un article inconnu (projet d'une version plus récente) devient un article sur mesure. */
+export const catalogEntry = (kind: string): CatalogEntry => BY_KIND.get(kind) ?? CATALOG[0];
+export const shapeOf = (kind: string): string => BY_KIND.get(kind)?.shape ?? kind;
+/** Articles posés sur un support : plaque, évier, micro-ondes. */
+export const restsOnTop = (kind: string): boolean => {
+  const e = catalogEntry(kind);
+  return !!e.free && !e.mount && (e.elevation ?? 0) > 0;
+};
 export const catalogFinishes = (kind: string): Finish[] => {
   const p = catalogEntry(kind).palette;
   return p ? PALETTES[p] : [];

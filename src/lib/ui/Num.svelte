@@ -19,7 +19,7 @@
 
   function commit(e: Event & { currentTarget: HTMLInputElement }) {
     const v = parseFloat(e.currentTarget.value.replace(',', '.'));
-    if (Number.isFinite(v) && v >= min) onchange(v / factor);
+    if (Number.isFinite(v) && v / factor >= min) onchange(v / factor);
     else e.currentTarget.value = String(shown);
   }
 </script>

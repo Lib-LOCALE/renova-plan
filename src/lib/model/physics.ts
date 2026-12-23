@@ -1,5 +1,5 @@
-import { catalogEntry, isElectrical, itemElevation } from './catalog';
-import { boxCorners, dist, mul, add, projectOnWall, round, wallDir, wallLength, wallNormal, wallOpenings, wallPolygon } from './geometry';
+import { catalogEntry, isElectrical, itemElevation, restsOnTop, shapeOf } from './catalog';
+import { boxCorners, dist, mul, add, pointInPolygon, projectOnWall, round, wallDir, wallLength, wallNormal, wallOpenings, wallPolygon } from './geometry';
 import type { Item, Opening, Phase, Project, Pt, Wall } from './types';
 import { visibleIn } from './types';
 
@@ -16,7 +16,8 @@ export const WALL_SNAP = 0.14;
 export const ITEM_SNAP = 0.07;
 export const ITEM_GAP = 0.01;
 export const FLOOR_FLAT = new Set(['rug', 'ikea-stoense-tapis']);
-export const OVERHEAD = new Set(['heat-pump', 'panel']);
+const OVERHEAD = new Set(['heat-pump', 'panel']);
+const overhead = (kind: string) => OVERHEAD.has(shapeOf(kind));
 const SWING_DOORS = new Set(['door', 'double-door', 'entry-door', 'french-window']);
 
 /** Vérifie si deux éléments se recouvrent verticalement (marge de 2 cm pour pose superposée). */
@@ -120,6 +121,22 @@ export function resolveWalls(p: Project, level: string, phase: Phase, box: Box2D
   box.y = round(box.y);
 }
 
+/** Les caissons de cuisine se touchent ; les autres meubles gardent un léger jeu. */
+export const itemGap = (a: string, b: string) => (catalogEntry(a).group === 'Cuisine' && catalogEntry(b).group === 'Cuisine' ? 0.002 : ITEM_GAP);
+
+/** Pose une plaque, un évier ou un micro-ondes à la hauteur exacte du meuble qui se trouve dessous. */
+export function restOnSupport(p: Project, phase: Phase, item: Item) {
+  if (!restsOnTop(item.kind)) return;
+  let top = 0;
+  for (const o of p.items) {
+    if (o.id === item.id || o.level !== item.level || !visibleIn(o.status, phase) || restsOnTop(o.kind) || isElectrical(o.kind)) continue;
+    const y = itemElevation(o) + o.h;
+    if (y < 0.4 || y > 1.3 || y <= top) continue;
+    if (pointInPolygon(item, boxCorners(o))) top = y;
+  }
+  if (top) item.elevation = round(top);
+}
+
 /** Repousse ou aimante un meuble au sol contre les autres meubles, puis recale contre les murs. */
 export function snapToItems(p: Project, level: string, phase: Phase, item: Item, ignoreIds: string[] = []) {
   if (FLOOR_FLAT.has(item.kind) || isElectrical(item.kind) || catalogEntry(item.kind).mount === 'ceiling') return;
@@ -130,13 +147,13 @@ export function snapToItems(p: Project, level: string, phase: Phase, item: Item,
       visibleIn(o.status, phase) &&
       !ignore.has(o.id) &&
       !FLOOR_FLAT.has(o.kind) &&
-      !OVERHEAD.has(o.kind) &&
+      !overhead(o.kind) &&
       !isElectrical(o.kind) &&
       catalogEntry(o.kind).mount !== 'ceiling' &&
       verticalOverlap(item, o),
   );
   for (const o of others) {
-    const gap = item.kind.startsWith('cui-') && o.kind.startsWith('cui-') ? 0.002 : ITEM_GAP;
+    const gap = itemGap(item.kind, o.kind);
     const hit = obbOverlap(item, o);
     if (hit) {
       const k = (hit.overlap + gap) / Math.max(hit.overlap, 1e-6);
@@ -175,7 +192,7 @@ export interface CollisionInfo {
 
 /** Vérifie si un meuble chevauche un mur, bloque une porte ou chevauche un autre meuble. */
 export function checkItemCollision(p: Project, level: string, phase: Phase, item: Item, ignoreIds: string[] = []): CollisionInfo | null {
-  if (FLOOR_FLAT.has(item.kind) || isElectrical(item.kind) || OVERHEAD.has(item.kind) || catalogEntry(item.kind).mount === 'ceiling') return null;
+  if (FLOOR_FLAT.has(item.kind) || isElectrical(item.kind) || overhead(item.kind) || catalogEntry(item.kind).mount === 'ceiling') return null;
   const walls = p.walls.filter((w) => w.level === level && visibleIn(w.status, phase));
   for (const w of walls) {
     const len = wallLength(w);
@@ -204,7 +221,7 @@ export function checkItemCollision(p: Project, level: string, phase: Phase, item
       !visibleIn(o.status, phase) ||
       ignore.has(o.id) ||
       FLOOR_FLAT.has(o.kind) ||
-      OVERHEAD.has(o.kind) ||
+      overhead(o.kind) ||
       isElectrical(o.kind) ||
       catalogEntry(o.kind).mount === 'ceiling' ||
       !verticalOverlap(item, o)

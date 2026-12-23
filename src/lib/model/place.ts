@@ -1,7 +1,7 @@
 import { catalogEntry, OPENING_DEFAULTS } from './catalog';
 import { add, bounds, mul, pointInPolygon, projectOnWall, round, wallLength, wallNormal } from './geometry';
 import { addBoxedRoom, addItem, addOpening, addStair, deleteRefs } from './ops';
-import { clampToWallSide, findFreeOpeningOffset, resolveWalls, snapToItems } from './physics';
+import { checkItemCollision, clampToWallSide, findFreeOpeningOffset, itemGap, resolveWalls, restOnSupport, snapToItems } from './physics';
 import type { FloorMaterial, Item, Opening, OpeningKind, Phase, Project, Pt, Ref, Room, Stair, StairShape, Status, Wall, WallKind } from './types';
 import { visibleIn } from './types';
 
@@ -40,8 +40,8 @@ function nearestWall(list: Wall[], q: Pt, reach: (w: Wall) => number) {
   return best;
 }
 
-export function placeItem(p: Project, level: string, phase: Phase, kind: string, q: Pt, status: Status, turn = 0, opts?: { free?: boolean }): Item {
-  const e = catalogEntry(kind);
+export function placeItem(p: Project, level: string, phase: Phase, kind: string, q: Pt, status: Status, turn = 0, opts?: { free?: boolean; preset?: Partial<Item> }): Item {
+  const e = { ...catalogEntry(kind), ...opts?.preset };
   const isFree = FREE.has(kind) || !!e.free || e.mount === 'ceiling';
   let at = { x: grid(q.x), y: grid(q.y) };
   let rotation = turn;
@@ -56,13 +56,27 @@ export function placeItem(p: Project, level: string, phase: Phase, kind: string,
       rotation = Math.round((deg * 180) / Math.PI) + turn;
     }
   }
-  const item = addItem(p, level, kind, at.x, at.y, status, { rotation });
+  const item = addItem(p, level, kind, at.x, at.y, status, { ...opts?.preset, rotation });
   if (!opts?.free && e.mount !== 'ceiling') {
     resolveWalls(p, level, phase, item, q, true);
     snapToItems(p, level, phase, item, [item.id]);
     resolveWalls(p, level, phase, item, q, false);
   }
+  restOnSupport(p, phase, item);
   return item;
+}
+
+/** Copie un meuble juste à côté de l'original quand la place est libre, comme on aligne des caissons. */
+export function duplicateBeside(p: Project, phase: Phase, source: Item, copy: Item) {
+  const r = (source.rotation * Math.PI) / 180;
+  const step = source.w + itemGap(source.kind, source.kind);
+  const fallback = { x: copy.x, y: copy.y };
+  for (const side of [1, -1]) {
+    copy.x = round(source.x + Math.cos(r) * step * side);
+    copy.y = round(source.y + Math.sin(r) * step * side);
+    if (!checkItemCollision(p, copy.level, phase, copy, [copy.id])) return;
+  }
+  Object.assign(copy, fallback);
 }
 
 export function placeOpening(p: Project, level: string, phase: Phase, kind: OpeningKind, q: Pt, status: Status): Opening | null {
