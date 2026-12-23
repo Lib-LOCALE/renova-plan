@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { catalogEntry, isElectrical, isGlazedKind } from '../model/catalog';
 import { add, bounds, centroid, mul, projectOnWall, solidSpans, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
-import type { Level, Opening, Phase, Project, Pt, Ref, Stair, Wall } from '../model/types';
+import type { Item, Level, Opening, Phase, Project, Pt, Ref, Stair, Wall } from '../model/types';
 import { visibleIn } from '../model/types';
 import { buildItem } from './furniture';
-import { Mesher, type Faces } from './mesher';
+import { Mesher, type Baked, type Faces } from './mesher';
 import { surfaceTexture } from './textures';
 
 export type ViewMode = 'model' | 'exploded' | 'level' | 'exterior' | 'top' | 'walk';
@@ -56,13 +56,19 @@ export class HouseScene {
   labels: SceneLabel[] = [];
   onFrame: (() => void) | null = null;
   private overlay = new THREE.Group();
+  /** Gardés d'un survol à l'autre : les recréer recompilerait leur shader à chaque fois. */
+  private overlayMats = new Map<string, THREE.Material>();
   private lastLevel = '';
+  /** Meubles déjà modélisés : seul celui qui bouge est recalculé. */
+  private baked = new Map<string, Baked>();
 
   constructor(private host: HTMLElement) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Les ombres ne changent qu'avec la maquette ou le soleil, pas quand on tourne autour.
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1;
     host.prepend(this.renderer.domElement);
@@ -97,9 +103,16 @@ export class HouseScene {
     window.removeEventListener('keyup', this.keyUp);
     this.renderer.domElement.removeEventListener('pointerdown', this.down);
     this.clearRoot();
+    this.clearOverlay();
+    this.overlayMats.forEach((m) => m.dispose());
     this.mats.forEach((m) => m.dispose());
+    this.shadowOnly?.dispose();
+    this.scene.environment?.dispose();
+    this.sun.shadow.dispose();
     this.controls.dispose();
     this.renderer.dispose();
+    // Sans cela, chaque passage plan / 3D garderait un contexte graphique ouvert (16 au maximum).
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 
@@ -164,30 +177,45 @@ export class HouseScene {
     return new THREE.Vector3(q.x, (l && this.opts ? this.levelBase(p, l, this.opts) : 0) + height, q.y);
   }
 
-  /** Dessine sélection, survol et poignées par-dessus la maquette. */
-  setOverlay(p: Project, shapes: { pts: Pt[]; closed: boolean; tone: string; height: number }[], handles: Pt[]) {
+  private clearOverlay() {
     this.overlay.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.overlay.clear();
+  }
+
+  private overlayMat(type: 'line' | 'fill', color: number, opacity = 1): THREE.Material {
+    const key = `${type}|${color}|${opacity}`;
+    let m = this.overlayMats.get(key);
+    if (!m) {
+      const base = { color, opacity, transparent: true, depthTest: false };
+      m = type === 'line' ? new THREE.LineBasicMaterial(base) : new THREE.MeshBasicMaterial({ ...base, side: THREE.DoubleSide });
+      this.overlayMats.set(key, m);
+    }
+    return m;
+  }
+
+  /** Dessine sélection, survol et poignées par-dessus la maquette. */
+  setOverlay(p: Project, shapes: { pts: Pt[]; closed: boolean; tone: string; height: number }[], handles: Pt[]) {
+    this.clearOverlay();
     const l = this.opts && p.levels.find((e) => e.id === this.opts!.level);
     const cutAt = l && this.opts ? (this.opts.mode === 'exterior' ? l.height : this.opts.cut * l.height) : 2.5;
     for (const s of shapes) {
       const color = s.tone === 'erase' ? 0xd9483e : s.tone === 'hover' ? 0x6ea2ff : 0x1d5fd8;
       const at = this.worldPoint(p, { x: 0, y: 0 }, Math.min(s.height, cutAt) + 0.02).y;
       const pts = s.pts.map((q) => new THREE.Vector3(q.x, at, q.y));
-      const line = new (s.closed ? THREE.LineLoop : THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true }));
+      const line = new (s.closed ? THREE.LineLoop : THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts), this.overlayMat('line', color));
       line.renderOrder = 30;
       this.overlay.add(line);
       if (s.closed && s.pts.length > 2) {
         const geo = new THREE.BufferGeometry().setFromPoints(pts);
         geo.setIndex(THREE.ShapeUtils.triangulateShape(s.pts.map((q) => new THREE.Vector2(q.x, q.y)), []).flat());
-        const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: s.tone === 'hover' ? 0.13 : 0.26, side: THREE.DoubleSide, depthTest: false }));
+        const fill = new THREE.Mesh(geo, this.overlayMat('fill', color, s.tone === 'hover' ? 0.13 : 0.26));
         fill.renderOrder = 29;
         this.overlay.add(fill);
       }
     }
     const dot = new THREE.SphereGeometry(0.09, 16, 12);
     for (const h of handles) {
-      const m = new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: 0x1d5fd8, depthTest: false, transparent: true }));
+      const m = new THREE.Mesh(dot, this.overlayMat('fill', 0x1d5fd8));
       m.position.copy(this.worldPoint(p, h, 0.04));
       m.renderOrder = 31;
       this.overlay.add(m);
@@ -269,7 +297,9 @@ export class HouseScene {
     const showAll = o.mode === 'model' || o.mode === 'exploded' || o.mode === 'exterior';
     const levels = showAll ? p.levels : p.levels.filter((l) => l.id === o.level);
     const all: Pt[] = [];
-    for (const level of levels) this.buildLevel(m, p, level, o, all);
+    const previous = this.baked;
+    this.baked = new Map();
+    for (const level of levels) this.buildLevel(m, p, level, o, all, previous);
     if (o.mode === 'exterior') this.buildRoofs(m, p, o);
     const group = m.build((k) => this.material(k));
     const b = all.length ? bounds(all) : { minX: 0, minY: 0, maxX: 8, maxY: 6, w: 8, h: 6 };
@@ -292,6 +322,7 @@ export class HouseScene {
     this.center.set(cx, top * 0.42, cz);
     this.radius = Math.hypot(b.w, b.h, top) * 0.5 + 0.5;
     this.placeSun(o, p);
+    this.renderer.shadowMap.needsUpdate = true;
     this.controls.enabled = o.mode !== 'walk';
     if (resetCamera || modeChanged) this.frame(o, p);
     this.invalidate();
@@ -355,7 +386,7 @@ export class HouseScene {
     this.invalidate();
   }
 
-  private buildLevel(m: Mesher, p: Project, l: Level, o: SceneOptions, all: Pt[]) {
+  private buildLevel(m: Mesher, p: Project, l: Level, o: SceneOptions, all: Pt[], previous: Map<string, Baked>) {
     const base = this.levelBase(p, l, o);
     const walls = p.walls.filter((w) => w.level === l.id && visibleIn(w.status, o.phase));
     const pts = walls.flatMap((w) => [w.a, w.b]);
@@ -380,10 +411,21 @@ export class HouseScene {
       const elec = isElectrical(it.kind);
       if (elec ? o.electrical === false : !o.furniture) continue;
       if (catalogEntry(it.kind).mount === 'ceiling' && limit < l.height - 0.1) continue;
-      m.owner = `item|${it.id}`;
-      buildItem(m, it, base);
+      m.add(this.bakeItem(it, base, previous));
     }
     m.owner = undefined;
+  }
+
+  private bakeItem(it: Item, base: number, previous: Map<string, Baked>): Baked {
+    const key = [it.id, it.kind, it.x, it.y, it.w, it.d, it.h, it.elevation, it.rotation, it.color, base].join('|');
+    let baked = previous.get(key);
+    if (!baked) {
+      const solo = new Mesher();
+      buildItem(solo, it, base);
+      baked = solo.bake(`item|${it.id}`);
+    }
+    this.baked.set(key, baked);
+    return baked;
   }
 
   private buildWall(m: Mesher, p: Project, w: Wall, walls: Wall[], l: Level, base: number, limit: number, c: Pt, o: SceneOptions) {

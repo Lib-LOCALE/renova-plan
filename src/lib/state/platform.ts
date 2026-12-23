@@ -78,13 +78,38 @@ export async function pickImage(): Promise<{ src: string; aspect: number } | nul
     r.onerror = () => reject(new Error("Impossible de lire l'image."));
     r.readAsDataURL(f);
   });
-  const aspect = await new Promise<number>((resolve, reject) => {
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
     const i = new Image();
-    i.onload = () => resolve(i.naturalWidth / i.naturalHeight);
+    i.onload = () => resolve(i);
     i.onerror = () => reject(new Error("Ce format d'image n'est pas pris en charge."));
     i.src = src;
   });
-  return { src, aspect };
+  const { naturalWidth: w, naturalHeight: h } = image;
+  return { src: shrink(image, src), aspect: w / h };
+}
+
+const MAX_SIDE = 2400;
+const MAX_CHARS = 1_500_000;
+
+/** Réduit une photo trop lourde : une image de 12 Mpx dépasserait la place de la sauvegarde automatique. */
+function shrink(image: HTMLImageElement, src: string): string {
+  const { naturalWidth: w, naturalHeight: h } = image;
+  if (src.length <= MAX_CHARS) return src;
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d');
+  if (!g) return src;
+  let out = src;
+  for (let side = MAX_SIDE; side >= 1200 && out.length > MAX_CHARS; side -= 400) {
+    const k = Math.min(1, side / Math.max(w, h));
+    canvas.width = Math.round(w * k);
+    canvas.height = Math.round(h * k);
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const smaller = canvas.toDataURL('image/jpeg', 0.82);
+    if (smaller.length < out.length) out = smaller;
+  }
+  return out;
 }
 
 export function dataUrlBytes(url: string): Uint8Array {

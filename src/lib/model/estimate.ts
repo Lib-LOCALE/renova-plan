@@ -80,10 +80,18 @@ export function computeEstimate(p: Project): Estimate {
   const windows = p.openings.filter((o) => o.status === 'new' && isGlazedKind(o.kind)).length;
   push('Menuiseries', 'Portes neuves', doors, 'u', p.prices.door);
   push('Menuiseries', 'Fenêtres neuves', windows, 'u', p.prices.window);
+  const bought = new Map<string, { label: string; price: number; count: number }>();
   for (const i of p.items) {
-    const price = i.cost ?? catalogEntry(i.kind).cost;
-    if (i.status === 'new' && price > 0) push('Équipement', i.label || catalogEntry(i.kind).label, 1, 'u', price);
+    const e = catalogEntry(i.kind);
+    const price = i.cost ?? e.cost;
+    if (i.status !== 'new' || price <= 0) continue;
+    const label = i.label || `${e.label}${e.note && !e.label.includes(e.note) ? ` (${e.note})` : ''}`;
+    const key = `${label}|${price}`;
+    const line = bought.get(key);
+    if (line) line.count++;
+    else bought.set(key, { label, price, count: 1 });
   }
+  for (const b of bought.values()) push('Équipement', b.label, b.count, 'u', b.price);
   const metered = lines.reduce((s, l) => s + l.total, 0);
   const byFunding: Record<Funding, number> = { 'eco-ptz': 0, bank: 0, cash: 0, aid: 0, none: 0 };
   const lots = new Map<string, number>();

@@ -162,6 +162,11 @@ export function dimMarkup(d: Dimension, unit: 'm' | 'cm'): string {
 
 /** Contenu vectoriel du plan : partagé par l'éditeur, les exports et le dossier imprimé. */
 export function planMarkup(p: Project, level: string, phase: Phase, opts: MarkupOptions): string {
+  return planPieces(p, level, phase, opts).join('');
+}
+
+/** Le même plan en morceaux (fonds, sol, chaque meuble, murs) : l'éditeur ne redessine que ce qui change. */
+export function planPieces(p: Project, level: string, phase: Phase, opts: MarkupOptions): string[] {
   const tr = opts.tr ?? ((s: string) => s);
   // Les couleurs de chantier ne servent qu'en phase Chantier : Avant et Après restent de vrais plans.
   const site = phase === 'site';
@@ -169,10 +174,13 @@ export function planMarkup(p: Project, level: string, phase: Phase, opts: Markup
   const walls = levelWalls(p, level, phase);
   const pts = walls.flatMap((w) => [w.a, w.b]);
   const center = pts.length ? { x: bounds(pts).minX + bounds(pts).w / 2, y: bounds(pts).minY + bounds(pts).h / 2 } : { x: 0, y: 0 };
+  const pieces: string[] = [];
   let s = '';
   for (const u of p.underlays) {
     if (u.level === level && u.visible) s += `<image href="${esc(u.src)}" x="${n(u.x)}" y="${n(u.y)}" width="${n(u.width)}" height="${n(u.width / u.aspect)}" opacity="${n(u.opacity)}" preserveAspectRatio="none"/>`;
   }
+  pieces.push(s);
+  s = '';
   const rooms = p.rooms.filter((r) => r.level === level && visibleIn(r.status, phase));
   for (const r of rooms) {
     const cls = `rm${mark(r.status)}${opts.highlight === r.id ? ' hot' : ''}`;
@@ -181,12 +189,14 @@ export function planMarkup(p: Project, level: string, phase: Phase, opts: Markup
   for (const st of p.stairs) {
     if (st.level === level && st.view !== '3d' && visibleIn(st.status, phase)) s += `<g data-id="${esc(st.id)}" transform="translate(${n(st.x)} ${n(st.y)}) rotate(${n(st.rotation)})">${stairSymbol(st.w, st.d, st.shape, st.steps, st.flip)}</g>`;
   }
+  pieces.push(s);
+  s = '';
   if (opts.furniture !== false) {
     const items = p.items
       .filter((i) => i.level === level && visibleIn(i.status, phase) && !isElectrical(i.kind))
       .sort((a, b) => itemElevation(a) - itemElevation(b));
     for (const i of items) {
-      s += `<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${itemSymbol(i.kind, i.w, i.d)}</g>`;
+      pieces.push(`<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${itemSymbol(i.kind, i.w, i.d)}</g>`);
     }
   }
   for (const w of walls) {
@@ -226,7 +236,8 @@ export function planMarkup(p: Project, level: string, phase: Phase, opts: Markup
   for (const note of p.notes) {
     if (note.level === level) s += `<text data-id="${esc(note.id)}" class="nt${note.flag ? ' f' : ''}" x="${n(note.x)}" y="${n(note.y)}">${esc(note.text)}</text>`;
   }
-  return s;
+  pieces.push(s);
+  return pieces;
 }
 
 /** Emprise dessinée d'un niveau, cotes comprises. */

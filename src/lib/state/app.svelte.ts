@@ -1,8 +1,10 @@
 import { estimateCsv } from '../model/estimate';
 import { parseProject } from '../model/migrate';
 import { deleteRefs, duplicateRefs, setStatus } from '../model/ops';
+import { duplicateBeside } from '../model/place';
 import { blankProject, sampleFlat } from '../model/templates';
-import type { Phase, Project, Ref, Status, WallKind } from '../model/types';
+import type { Item, Phase, Project, Ref, Status, WallKind } from '../model/types';
+import { uid } from '../model/types';
 import { standaloneSvg } from '../plan/markup';
 import { t } from './i18n.svelte';
 import { dataUrlBytes, exportFile, openProjectFile, saveProjectFile } from './platform';
@@ -14,7 +16,26 @@ export type Theme = 'light' | 'dark' | 'dracula';
 
 const AUTOSAVE = 'renovaplan.autosave.v2';
 const PREFS = 'renovaplan.prefs.v3';
+const MINE = 'renovaplan.articles.v1';
 const MAX_HISTORY = 120;
+
+/** Article personnel : un modèle du catalogue avec ses propres cotes, nom et prix. */
+export type MyArticle = Pick<Item, 'kind' | 'w' | 'd' | 'h' | 'elevation' | 'color' | 'cost'> & { id: string; label: string };
+
+/** Copie de travail : les photos de plan, lourdes et jamais modifiées, restent partagées. */
+function cloneProject(p: Project): Project {
+  const { underlays, ...rest } = p;
+  return { ...structuredClone(rest), underlays: underlays.map((u) => ({ ...u })) };
+}
+
+function loadArticles(): MyArticle[] {
+  try {
+    const list = JSON.parse(store(MINE) ?? '[]');
+    return Array.isArray(list) ? list.filter((a) => a?.id && a.kind && a.label && a.w > 0 && a.d > 0 && a.h > 0) : [];
+  } catch {
+    return [];
+  }
+}
 
 function store(key: string, value?: string): string | null {
   try {
@@ -69,7 +90,9 @@ class AppState {
   fitTick = $state(0);
   past = $state.raw<Project[]>([]);
   future = $state.raw<Project[]>([]);
+  articles = $state.raw<MyArticle[]>(loadArticles());
   shot: (() => string | null) | null = null;
+  private autosaveFailed = false;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -124,13 +147,36 @@ class AppState {
 
   private markChanged() {
     this.dirty = true;
-    store(AUTOSAVE, JSON.stringify(this.project));
+    const text = JSON.stringify(this.project);
+    const ok = store(AUTOSAVE, text) === text;
+    if (!ok && !this.autosaveFailed) this.notify(t('Sauvegarde automatique impossible : enregistrez le projet dans un fichier.'), 'err');
+    this.autosaveFailed = !ok;
+  }
+
+  /** Garde un meuble réglé (nom, cotes, prix, couleur) pour le reposer depuis « Mes meubles ». */
+  keepArticle(i: Item, label: string) {
+    const { kind, w, d, h, elevation, color, cost } = i;
+    const same = this.articles.find((a) => a.label === label);
+    const article: MyArticle = { id: same?.id ?? uid('a'), label, kind, w, d, h, elevation, color, cost };
+    const next = same ? this.articles.map((a) => (a === same ? article : a)) : [...this.articles, article];
+    this.saveArticles(next, `${label} · ${t('ajouté à Mes meubles')}`);
+  }
+
+  removeArticle(id: string) {
+    this.saveArticles(this.articles.filter((a) => a.id !== id));
+  }
+
+  private saveArticles(next: MyArticle[], done?: string) {
+    const text = JSON.stringify(next);
+    if (store(MINE, text) !== text) return this.notify(t('Enregistrement impossible'), 'err');
+    this.articles = next;
+    if (done) this.notify(done);
   }
 
   /** Modification unitaire : copie, applique, empile dans l'historique. */
   commit(fn: (p: Project) => void) {
     const before = this.project;
-    const next = structuredClone(before);
+    const next = cloneProject(before);
     fn(next);
     this.project = next;
     this.touched(before);
@@ -138,7 +184,7 @@ class AppState {
 
   /** Geste en cours : repart toujours de l'état initial pour éviter les dérives. */
   preview(base: Project, fn: (p: Project) => void) {
-    const next = structuredClone(base);
+    const next = cloneProject(base);
     fn(next);
     this.project = next;
   }
@@ -205,6 +251,10 @@ class AppState {
     const refs = this.selection;
     this.commit((p) => {
       out = duplicateRefs(p, refs);
+      if (refs.length !== 1 || refs[0].kind !== 'item') return;
+      const source = p.items.find((i) => i.id === refs[0].id);
+      const copy = p.items.find((i) => i.id === out[0].id);
+      if (source && copy) duplicateBeside(p, this.phase, source, copy);
     });
     this.selection = out;
   }
