@@ -10,11 +10,10 @@
   import { surfaceTexture } from '../three/textures';
   import { requestThumbs, type ThumbSource } from '../three/thumbs';
 
-  type Tile = { source?: ThumbSource; mine?: boolean; group?: string; id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
+  type Tile = { source?: ThumbSource; mine?: boolean; id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
   const items = (g: CatalogEntry['group']): Tile[] =>
     CATALOG.filter((c) => c.group === g).map((c) => ({
       id: c.kind,
-      group: g,
       label: c.label,
       note: c.note,
       sub: c.sub,
@@ -26,7 +25,6 @@
     app.articles.map((a) => ({
       id: a.id,
       mine: true,
-      group: 'Mes meubles',
       label: a.label,
       note: `${Math.round(a.w * 100)}×${Math.round(a.d * 100)}`,
       thumb: `mine:${[a.kind, a.w, a.d, a.h, a.color].join('_')}`,
