@@ -33,7 +33,7 @@ Un outil de bureau hors ligne, sans compte ni abonnement, centré sur la rénova
 - Maquette, étages séparés, niveau seul, extérieur, vue de dessus et visite.
 - Métré, postes de travaux, artisans, exigence RGE et répartition du financement.
 - Exports SVG, PNG, CSV et dossier imprimable.
-- Stack : Tauri 2, Svelte 5, TypeScript et Three.js. Aucun service réseau à l'exécution.
+- Stack : Tauri 2, Svelte 5, TypeScript et Three.js. Un seul accès réseau : la recherche d'une mise à jour signée sur GitHub au lancement.
 
 ## Brand Commitments
 
