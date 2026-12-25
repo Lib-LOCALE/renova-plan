@@ -17,7 +17,9 @@
   <img src="https://img.shields.io/badge/Svelte-5-ff3e00.svg" alt="Svelte 5">
 </p>
 
----
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/demo.webp" alt="RenovaPlan: dragging a bookcase into the plan, turning the 3D model, comparing before and after, reading the budget" width="100%"></a>
+</p>
 
 RenovaPlan turns a survey of your home into a dimensioned plan, a 3D model you can walk through and a priced list of works. Every wall, door and room carries a site status — **existing**, **to demolish** or **to build** — so you can show the house before, during and after the works.
 
