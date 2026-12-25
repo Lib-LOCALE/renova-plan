@@ -62,6 +62,10 @@ Download the Windows x64 installer, Debian package or Linux AppImage from the [l
 
 On Windows the app relies on the WebView2 runtime, which ships with Windows 11 and is installed automatically by the installer if missing.
 
+> **Windows SmartScreen:** While the [SignPath Foundation](CODE_SIGNING_POLICY.md) open-source code signing application is pending, Windows may display an *unknown publisher* warning on first launch. Click **More info → Run anyway** only if you downloaded the installer from this repository's official releases.
+>
+> **Français :** Interface disponible en français et en anglais, sans compte ni cloud. Pour signaler un bug ou suggérer un meuble ou un poste de travaux, ouvrez une [issue](https://github.com/Lib-LOCALE/renova-plan/issues).
+
 ## Getting started
 
 1. On first launch, RenovaPlan opens a blank plan. Later launches restore your local draft. Use **Menu → New project** for a fresh plan or an optional one-bedroom flat.
