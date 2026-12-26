@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { Box, Check, Columns2, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, Map as MapIcon, Menu, Plus, Redo2, Ruler, Save, Undo2, Wallet, X, LayoutGrid, Armchair, Palette, Zap } from '@lucide/svelte';
+  import { Box, Check, Columns2, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, Map as MapIcon, Menu, Plus, Redo2, RefreshCw, Ruler, Save, Undo2, Wallet, X, LayoutGrid, Armchair, Palette, Zap } from '@lucide/svelte';
   import logo from '../icons/icon-static.svg?url';
   import { computeEstimate, fmtArea, fmtEur } from './lib/model/estimate';
   import type { Phase } from './lib/model/types';
   import { app, type Panel, type Theme } from './lib/state/app.svelte';
   import { editor } from './lib/state/editor.svelte';
   import { i18n, t } from './lib/state/i18n.svelte';
+  import { isTauri } from './lib/state/platform';
+  import { APP_VERSION, updater } from './lib/state/update.svelte';
   import BudgetPanel from './lib/ui/BudgetPanel.svelte';
   import BuildBar from './lib/ui/BuildBar.svelte';
   import Dialogs from './lib/ui/Dialogs.svelte';
@@ -113,7 +115,7 @@
 
 <div class="shell" class:drawer={!!app.panel}>
   <header class="top">
-    <div class="brand"><img src={logo} alt="" width="26" height="26" /><input aria-label={t('Nom du projet')} value={app.project.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.commit((p) => (p.name = v)); }} /></div>
+    <div class="brand"><img src={logo} alt="" width="26" height="26" /><input aria-label={t('Nom du projet')} value={app.project.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.commit((p) => (p.name = v)); }} /><span class="ver" title={`RenovaPlan v${APP_VERSION}`}>v{APP_VERSION}</span></div>
     <div class="group">
       <button class="tb" disabled={!app.past.length} onclick={() => app.undo()} title="Ctrl+Z"><Undo2 size={19} /><span>{t('Annuler')}</span></button>
       <button class="tb" disabled={!app.future.length} onclick={() => app.redo()} title="Ctrl+Y"><Redo2 size={19} /><span>{t('Rétablir')}</span></button>
@@ -131,6 +133,11 @@
       <button class="tb" aria-pressed={app.panel === 'rooms'} onclick={() => togglePanel('rooms')}><LayoutGrid size={19} /><span>{t('Pièces')}</span></button>
       <button class="tb" aria-pressed={app.panel === 'budget'} onclick={() => togglePanel('budget')}><Wallet size={19} /><span>{t('Budget')}</span></button>
       <button class="tb save" onclick={() => app.save()}><Save size={19} /><span>{t('Enregistrer')}</span>{#if app.dirty}<em></em>{/if}</button>
+      {#if updater.status === 'ready' && updater.available}
+        <button class="tb update-ready" disabled={updater.installing} onclick={() => updater.installNow()} title={`${t('Installer la mise à jour')} v${updater.available}`}>
+          <Download size={17} /><span>{t('Mettre à jour')} v{updater.available}</span>
+        </button>
+      {/if}
       <div class="menu-wrap">
         <button class="tb" aria-expanded={menu} aria-label={t('Menu')} onclick={(e) => { e.stopPropagation(); menu = !menu; }}><Menu size={21} /></button>
         {#if menu}
@@ -146,6 +153,15 @@
             <div class="themes"><Palette size={17} />{#each THEMES as th}<button aria-pressed={app.theme === th.id} onclick={() => { app.theme = th.id; app.savePrefs(); }}>{t(th.label)}</button>{/each}</div>
             <button onclick={() => i18n.toggle()}><Languages size={17} />{i18n.lang === 'fr' ? 'English' : 'Français'}</button>
             <button onclick={() => closeAnd(() => (app.dialog = 'help'))}><CircleHelp size={17} />{t('Aide')}</button>
+            <hr />
+            {#if isTauri()}
+              {#if updater.status === 'ready' && updater.available}
+                <button disabled={updater.installing} onclick={() => closeAnd(() => updater.installNow())}><Download size={17} />{t('Installer')} v{updater.available}</button>
+              {:else}
+                <button disabled={updater.status === 'checking'} onclick={() => { menu = false; void updater.check({ silent: false, autoInstall: false }); }}><RefreshCw size={17} />{updater.status === 'checking' ? t('Vérification…') : t('Rechercher une mise à jour')}</button>
+              {/if}
+            {/if}
+            <div class="menu-ver">RenovaPlan v{APP_VERSION}</div>
           </div>
         {/if}
       </div>
@@ -201,6 +217,10 @@
   .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .brand input { width: 170px; min-height: 34px; background: transparent; border-color: transparent; color: inherit; font-size: 15px; font-weight: 650; }
   .brand input:hover, .brand input:focus { background: var(--shell-2); }
+  .ver { font-size: 12px; color: var(--shell-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .update-ready { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .update-ready:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+  .menu-ver { padding: 4px 8px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
   .group { display: flex; align-items: center; gap: 2px; }
   .right { margin-left: auto; }
   .tb { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 14.5px; }
@@ -245,6 +265,7 @@
   .side-body { flex: 1; min-height: 0; overflow: auto; }
   .toast { position: absolute; left: 50%; bottom: 196px; z-index: 70; display: flex; align-items: center; gap: 7px; max-width: 70vw; padding: 9px 14px; color: var(--panel); background: var(--ink); border-radius: 6px; box-shadow: var(--shadow); transform: translateX(-50%); }
   .toast.err { background: var(--st-demolish); color: #fff; }
-  @media (max-width: 1320px) { .sum { display: none; } .group .tb span { display: none; } .right .save span { display: inline; } }
+  @media (max-width: 1320px) { .sum { display: none; } .group .tb span { display: none; } .right .save span, .right .update-ready span { display: inline; } }
+  @media (max-width: 1160px) { .ver { display: none; } }
   @media (max-width: 1040px) { .brand input { width: 110px; } .switch button { padding: 0 7px; } }
 </style>

@@ -15,6 +15,9 @@ pub async fn download_update(
     if cfg!(debug_assertions) {
         return Ok(None);
     }
+    if let Some((ref existing, _)) = *pending.0.lock().map_err(|e| e.to_string())? {
+        return Ok(Some(existing.version.clone()));
+    }
     let updater = app
         .updater_builder()
         .timeout(Duration::from_secs(15))

@@ -6,6 +6,7 @@
   import { standaloneSvg } from '../plan/markup';
   import { app } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
+  import { APP_VERSION } from '../state/update.svelte';
 
   let box: HTMLDialogElement | undefined = $state();
   let shot = $state<string | null>(null);
@@ -50,6 +51,7 @@
         </div>
       {:else if app.dialog === 'help'}
         <dl class="keys">{#each KEYS as [k, v]}<div><dt><kbd>{t(k)}</kbd></dt><dd>{t(v)}</dd></div>{/each}</dl>
+        <p class="ver-line">RenovaPlan v{APP_VERSION}</p>
       {:else}
         <p>{t('Plans avant et après de chaque niveau, surfaces, postes de travaux et vue 3D, prêts à imprimer ou à enregistrer en PDF.')}</p>
         {#if !shot}<p class="muted">{t('Ouvrez la vue 3D pour ajouter une image de la maquette.')}</p>{/if}
@@ -110,6 +112,7 @@
   dd { margin: 0; text-align: right; color: var(--soft); }
   kbd { font: inherit; font-weight: 650; }
   .end { display: flex; justify-content: flex-end; }
+  .ver-line { margin: 0; font-size: 12px; color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
   .pg { page-break-after: always; break-after: page; }
   .pg h1 { font-size: 26pt; }
   .pg h2 { margin: 0 0 4mm; font-size: 13pt; }
