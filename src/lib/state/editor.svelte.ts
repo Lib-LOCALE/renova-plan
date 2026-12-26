@@ -1,10 +1,10 @@
 import { untrack } from 'svelte';
-import { catalogEntry } from '../model/catalog';
-import { add, boxCorners, detectRoom, dist, mul, rotatePoint, sub, wallDir, wallNormal, wallPolygon, wallLength } from '../model/geometry';
-import { addBoxedRoom, addWall, moveRef, moveRoomEdge, moveRoomVertex, moveWallEnd, addRoom } from '../model/ops';
+import { catalogEntry, outdoorSurfaceInfo } from '../model/catalog';
+import { add, boxCorners, detectRoom, dist, mul, pointInPolygon, rectPoints, rotatePoint, sub, wallDir, wallNormal, wallPolygon, wallLength } from '../model/geometry';
+import { addBoxedRoom, addWall, addZone, movePlotEdge, movePlotVertex, moveRef, moveRoomEdge, moveRoomVertex, moveWallEnd, moveZoneEdge, moveZoneVertex, addRoom, setPlot } from '../model/ops';
 import { checkItemCollision, resolveWalls, restOnSupport, snapToItems } from '../model/physics';
-import { eraseRef, placeItem, placeOpening, placeRoom, placeStair, roomAt, roomOverlaps, rotateRefs, snapRoomRect, type RoomPreset } from '../model/place';
-import type { FloorMaterial, Item, OpeningKind, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
+import { eraseRef, placeItem, placeOpening, placePlot, placeRoom, placeStair, placeZone, roomAt, roomOverlaps, rotateRefs, snapRoomRect, zoneAt, type PlotPreset, type RoomPreset, type ZonePreset } from '../model/place';
+import type { FloorMaterial, Item, OpeningKind, OutdoorSurface, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
 import { uid, visibleIn } from '../model/types';
 import { fmtLen } from '../model/estimate';
 import { bounds } from '../model/geometry';
@@ -24,8 +24,11 @@ export type Placement =
   | { type: 'item'; kind: string; article?: MyArticle }
   | { type: 'opening'; kind: OpeningKind }
   | { type: 'room'; preset: RoomPreset }
+  | { type: 'plot'; preset: PlotPreset }
+  | { type: 'zone'; preset: ZonePreset }
   | { type: 'stair'; shape: StairShape }
   | { type: 'floor'; material: FloorMaterial }
+  | { type: 'outdoor-surface'; surface: OutdoorSurface }
   | { type: 'color'; color: string };
 
 export interface OverlayShape {
@@ -134,8 +137,26 @@ class Editor {
       const o = placeOpening(project, level, phase, p.kind, q, status);
       return o && { kind: 'opening', id: o.id };
     }
-    if (p.type === 'room') return { kind: 'room', id: placeRoom(project, level, phase, p.preset, q, status, project.walls.some((w) => w.level === level) ? 'partition' : 'exterior').id };
+    if (p.type === 'room') return { kind: 'room', id: placeRoom(project, level, phase, p.preset, q, status, project.walls.some((w) => w.level === level) ? 'partition' : 'exterior', this.turn).id };
+    if (p.type === 'plot') {
+      placePlot(project, p.preset, q, this.turn);
+      return { kind: 'plot', id: 'plot' };
+    }
+    if (p.type === 'zone') return { kind: 'zone', id: placeZone(project, level, phase, p.preset, q, status, this.turn).id };
     if (p.type === 'stair') return { kind: 'stair', id: placeStair(project, level, p.shape, q, status, this.turn).id };
+    if (p.type === 'outdoor-surface') {
+      const z = zoneAt(project, phase, q);
+      if (z) {
+        z.surface = p.surface;
+        if (p.surface === 'water' && !z.depth) z.depth = 1.5;
+        return { kind: 'zone', id: z.id };
+      }
+      if (project.plot && p.surface !== 'water' && pointInPolygon(q, project.plot.points)) {
+        project.plot.surface = p.surface;
+        return { kind: 'plot', id: 'plot' };
+      }
+      return null;
+    }
     const room = roomAt(project, level, phase, q);
     if (!room) return null;
     if (p.type === 'floor') room.material = p.material;
@@ -180,6 +201,7 @@ class Editor {
     if (!ref) {
       if (p.type === 'opening') app.notify(t('Posez-la sur un mur.'), 'err');
       if (p.type === 'floor' || p.type === 'color') app.notify(t('Cliquez dans une pièce.'), 'err');
+      if (p.type === 'outdoor-surface') app.notify(t('Cliquez dans la parcelle ou sur une zone extérieure.'), 'err');
       return;
     }
     if (p.type === 'item' && this.blocked && !free) {
@@ -193,7 +215,7 @@ class Editor {
     this.blocked = null;
     this.tip = null;
     app.endPreview(this.base!);
-    if (p.type === 'opening' || p.type === 'floor' || p.type === 'color') {
+    if (p.type === 'opening' || p.type === 'floor' || p.type === 'color' || p.type === 'outdoor-surface') {
       this.base = app.project;
       return;
     }
@@ -280,6 +302,51 @@ class Editor {
       };
       return true;
     }
+    if (tool === 'plot') {
+      const base = app.project;
+      const a = this.snap(v, q, null, e).point;
+      let last = a;
+      this.gesture = (c, m) => {
+        last = this.snap(v, c, null, m, base).point;
+        const w = Math.abs(a.x - last.x);
+        const h = Math.abs(a.y - last.y);
+        this.tip = { at: last, text: `${fmtLen(w)} × ${fmtLen(h)} · ${(w * h).toFixed(0)} m²` };
+        if (w < 2 || h < 2) app.project = base;
+        else app.preview(base, (p) => void setPlot(p, rectPoints(Math.min(a.x, last.x), Math.min(a.y, last.y), w, h), base.plot?.surface ?? 'grass', base.plot?.name));
+      };
+      this.gestureEnd = () => {
+        this.tip = null;
+        if (app.project === base) return app.notify(t('Glissez pour tracer une parcelle d’au moins 2 m de côté.'), 'err');
+        app.endPreview(base);
+        app.selection = [{ kind: 'plot', id: 'plot' }];
+        app.tool = 'select';
+      };
+      return true;
+    }
+    if (tool === 'zone') {
+      const base = app.project;
+      const surface = app.zoneSurface;
+      const label = surface === 'water' ? t('Piscine') : t(outdoorSurfaceInfo(surface).label);
+      const a = this.snap(v, q, null, e).point;
+      let last = a;
+      this.gesture = (c, m) => {
+        last = this.snap(v, c, null, m, base).point;
+        const w = Math.abs(a.x - last.x);
+        const h = Math.abs(a.y - last.y);
+        this.tip = { at: last, text: `${fmtLen(w)} × ${fmtLen(h)} · ${(w * h).toFixed(1)} m²` };
+        if (w < 0.5 || h < 0.5) app.project = base;
+        else app.preview(base, (p) => void addZone(p, label, rectPoints(Math.min(a.x, last.x), Math.min(a.y, last.y), w, h), surface, app.drawStatus));
+      };
+      this.gestureEnd = () => {
+        this.tip = null;
+        if (app.project === base) return app.notify(t('Glissez pour tracer une zone d’au moins 50 cm de côté.'), 'err');
+        const zone = app.project.zones.at(-1)!;
+        app.endPreview(base);
+        app.selection = [{ kind: 'zone', id: zone.id }];
+        app.tool = 'select';
+      };
+      return true;
+    }
     if (tool === 'dim' || tool === 'measure' || tool === 'calibrate') {
       const a = this.snap(v, q, null, e).point;
       this.measure = { a, b: a };
@@ -342,8 +409,8 @@ class Editor {
       return true;
     }
     const chosen = hit && app.selection.some((r) => r.kind === hit.kind && r.id === hit.id);
-    // Le sol sert à déplacer la vue tant que la pièce n'est pas sélectionnée.
-    if (!hit || (hit.kind === 'room' && !chosen)) {
+    // Le sol (pièce, zone extérieure ou parcelle) sert à déplacer la vue tant qu'il n'est pas sélectionné.
+    if (!hit || ((hit.kind === 'room' || hit.kind === 'zone' || hit.kind === 'plot') && !chosen)) {
       this.pending = { ref: hit, x: e.clientX, y: e.clientY };
       return false;
     }
@@ -418,6 +485,25 @@ class Editor {
         const b = room.points[(i + 1) % room.points.length];
         if (near({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) return () => this.edit((d, c) => moveRoomEdge(d, room.id, i, this.gridDelta(sub(c, q))));
         if (near(a)) return () => this.edit((d, c, m) => moveRoomVertex(d, room.id, i, this.snap(v, c, null, m).point));
+      }
+    }
+    if (r.kind === 'plot' && p.plot) {
+      const pts = p.plot.points;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        if (near({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) return () => this.edit((d, c) => movePlotEdge(d, i, this.gridDelta(sub(c, q))));
+        if (near(a)) return () => this.edit((d, c, m) => movePlotVertex(d, i, this.snap(v, c, null, m).point));
+      }
+    }
+    if (r.kind === 'zone') {
+      const zone = p.zones.find((x) => x.id === r.id);
+      if (!zone) return null;
+      for (let i = 0; i < zone.points.length; i++) {
+        const a = zone.points[i];
+        const b = zone.points[(i + 1) % zone.points.length];
+        if (near({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) return () => this.edit((d, c) => moveZoneEdge(d, zone.id, i, this.gridDelta(sub(c, q))));
+        if (near(a)) return () => this.edit((d, c, m) => moveZoneVertex(d, zone.id, i, this.snap(v, c, null, m).point));
       }
     }
     if (r.kind === 'item' || r.kind === 'stair') {
@@ -667,6 +753,13 @@ class Editor {
       const room = p.rooms.find((e) => e.id === r.id);
       return room ? { pts: room.points, closed: true, tone, height: 0 } : null;
     }
+    if (r.kind === 'plot') {
+      return p.plot ? { pts: p.plot.points, closed: true, tone, height: 0.05 } : null;
+    }
+    if (r.kind === 'zone') {
+      const zone = p.zones.find((e) => e.id === r.id);
+      return zone ? { pts: zone.points, closed: true, tone, height: 0.05 } : null;
+    }
     if (r.kind === 'item' || r.kind === 'stair') {
       const e = (r.kind === 'item' ? p.items : p.stairs).find((x) => x.id === r.id);
       if (!e) return null;
@@ -722,6 +815,22 @@ class Editor {
     if (r.kind === 'room') {
       const room = p.rooms.find((e) => e.id === r.id);
       return room ? room.points.map((a, i) => { const b = room.points[(i + 1) % room.points.length]; return { p: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, round: true }; }) : [];
+    }
+    if (r.kind === 'plot' && p.plot) {
+      const pts = p.plot.points;
+      return pts.flatMap((a, i) => {
+        const b = pts[(i + 1) % pts.length];
+        return [{ p: a, round: false }, { p: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, round: true }];
+      });
+    }
+    if (r.kind === 'zone') {
+      const zone = p.zones.find((e) => e.id === r.id);
+      if (!zone) return [];
+      const pts = zone.points;
+      return pts.flatMap((a, i) => {
+        const b = pts[(i + 1) % pts.length];
+        return [{ p: a, round: false }, { p: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, round: true }];
+      });
     }
     if (r.kind === 'item' || r.kind === 'stair') {
       const e = (r.kind === 'item' ? p.items : p.stairs).find((x) => x.id === r.id);

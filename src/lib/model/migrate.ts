@@ -125,7 +125,13 @@ export function parseProject(text: string): Project {
     if (data.levels?.length === 0) throw new Error('Le projet doit contenir un niveau.');
     return {
       ...base, ...data,
-      prices: { ...DEFAULT_PRICES, ...data.prices, flooring: { ...DEFAULT_PRICES.flooring, ...data.prices?.flooring } },
+      zones: data.zones ?? [],
+      prices: {
+        ...DEFAULT_PRICES,
+        ...data.prices,
+        flooring: { ...DEFAULT_PRICES.flooring, ...data.prices?.flooring },
+        outdoor: { ...DEFAULT_PRICES.outdoor, ...data.prices?.outdoor },
+      },
     } as Project;
   }
   if (Array.isArray(data?.walls) && 'title_fr' in data) return fromLegacy(data);

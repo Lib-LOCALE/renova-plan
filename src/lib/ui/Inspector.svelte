@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { BookmarkPlus, Check, Copy, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
-  import { CATALOG, CATALOG_GROUPS, catalogEntry, catalogFinishes, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
+  import { BookmarkPlus, Check, Copy, Fence, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
+  import { CATALOG, CATALOG_GROUPS, catalogEntry, catalogFinishes, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { fmtArea, fmtLen } from '../model/estimate';
-  import { add, bounds, dist, mul, polygonArea, polygonPerimeter, wallDir, wallLength } from '../model/geometry';
-  import { clampOffset, levelBounds, moveWallEnd } from '../model/ops';
-  import type { Dimension, Item, Note, Opening, OpeningKind, Project, Room, Stair, Status, Wall, WallKind } from '../model/types';
+  import { add, bounds, centroid, dist, mul, polygonArea, polygonPerimeter, round, wallDir, wallLength } from '../model/geometry';
+  import { builtPoints, clampOffset, fencePlotPerimeter, insertPlotVertex, levelBounds, moveWallEnd, wrapPlotAroundHouse } from '../model/ops';
+  import type { Dimension, Item, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, Room, Stair, Status, Wall, WallKind } from '../model/types';
   import { uid } from '../model/types';
   import { app } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
@@ -21,11 +21,13 @@
   const wall = $derived(one?.kind === 'wall' ? app.project.walls.find((e) => e.id === one.id) : undefined);
   const opening = $derived(one?.kind === 'opening' ? app.project.openings.find((e) => e.id === one.id) : undefined);
   const room = $derived(one?.kind === 'room' ? app.project.rooms.find((e) => e.id === one.id) : undefined);
+  const plot = $derived(one?.kind === 'plot' ? app.project.plot : undefined);
+  const zone = $derived(one?.kind === 'zone' ? app.project.zones.find((e) => e.id === one.id) : undefined);
   const item = $derived(one?.kind === 'item' ? app.project.items.find((e) => e.id === one.id) : undefined);
   const stair = $derived(one?.kind === 'stair' ? app.project.stairs.find((e) => e.id === one.id) : undefined);
   const dim = $derived(one?.kind === 'dim' ? app.project.dims.find((e) => e.id === one.id) : undefined);
   const note = $derived(one?.kind === 'note' ? app.project.notes.find((e) => e.id === one.id) : undefined);
-  const currentStatus = $derived((wall ?? opening ?? room ?? item ?? stair)?.status);
+  const currentStatus = $derived((wall ?? opening ?? room ?? zone ?? item ?? stair)?.status);
   const underlay = $derived(app.project.underlays.find((u) => u.level === app.level));
   const level = $derived(app.levelInfo);
 
@@ -33,11 +35,30 @@
   const setW = (f: (e: Wall, p: Project) => void) => app.commit((p) => f(p.walls.find((e) => e.id === wall!.id)!, p));
   const setO = (f: (e: Opening, p: Project) => void) => app.commit((p) => f(p.openings.find((e) => e.id === opening!.id)!, p));
   const setR = (f: (e: Room) => void) => app.commit((p) => f(p.rooms.find((e) => e.id === room!.id)!));
+  const setPlotProp = (f: (e: Plot) => void) => app.commit((p) => { if (p.plot) f(p.plot); });
+  const setZ = (f: (e: OutdoorZone) => void) => app.commit((p) => f(p.zones.find((e) => e.id === zone!.id)!));
   const setI = (f: (e: Item) => void) => app.commit((p) => f(p.items.find((e) => e.id === item!.id)!));
   const setS = (f: (e: Stair) => void) => app.commit((p) => f(p.stairs.find((e) => e.id === stair!.id)!));
   const setD = (f: (e: Dimension) => void) => app.commit((p) => f(p.dims.find((e) => e.id === dim!.id)!));
   const setN = (f: (e: Note) => void) => app.commit((p) => f(p.notes.find((e) => e.id === note!.id)!));
   const setL = (f: (e: Lists extends never ? never : Project['levels'][number]) => void) => app.commit((p) => f(p.levels.find((e) => e.id === app.level)!));
+
+  const groundBuiltArea = $derived(
+    app.project.rooms
+      .filter((r) => r.level === app.project.levels[0]?.id && r.status !== 'demolish')
+      .reduce((s, r) => s + polygonArea(r.points), 0),
+  );
+  const plotBounds = $derived(plot && plot.points.length >= 3 ? bounds(plot.points) : null);
+
+  function scalePlot(targetW: number, targetH: number) {
+    if (!plotBounds || targetW < 2 || targetH < 2) return;
+    const kx = targetW / Math.max(plotBounds.w, 0.1);
+    const ky = targetH / Math.max(plotBounds.h, 0.1);
+    setPlotProp((pl) => {
+      const c = centroid(pl.points);
+      pl.points = pl.points.map((pt) => ({ x: round(c.x + (pt.x - c.x) * kx), y: round(c.y + (pt.y - c.y) * ky) }));
+    });
+  }
 
   function setWallLength(v: number) {
     if (v < 0.05) return;
@@ -62,7 +83,7 @@
   }
 
   function addRoof() {
-    const pts = levelBounds(app.project, app.level);
+    const pts = builtPoints(app.project, app.level);
     if (!pts.length) return app.notify(t('Dessinez d’abord des murs à ce niveau.'), 'err');
     const b = bounds(pts);
     app.commit((p) => void p.roofs.push({ id: uid('t'), level: app.level, x: b.minX, y: b.minY, w: b.w, d: b.h, kind: 'gable', ridge: b.w >= b.h ? 'x' : 'y', rise: 1.8, overhang: 0.3, color: '#a8583c' }));
@@ -102,6 +123,14 @@
       {:else}<p class="muted">{t('Importez une photo de croquis ou un plan, puis redessinez par-dessus.')}</p>{/if}
     </section>
     <section class="stack">
+      <div class="rowb"><h2>{t('Parcelle')}</h2>{#if app.project.plot}<button class="btn" onclick={() => app.select([{ kind: 'plot', id: 'plot' }])}>{t('Sélectionner')}</button>{:else}<button class="btn" onclick={() => { app.commit((p) => void wrapPlotAroundHouse(p)); app.select([{ kind: 'plot', id: 'plot' }]); }}><Plus size={14} />{t('Créer')}</button>{/if}</div>
+      {#if app.project.plot}
+        <p class="muted">{fmtArea(polygonArea(app.project.plot.points))} · {t('Emprise')} : {groundBuiltArea.toFixed(0)} m² ({Math.round((groundBuiltArea / Math.max(polygonArea(app.project.plot.points), 1)) * 100)} %)</p>
+      {:else}
+        <p class="muted">{t('Délimitez votre terrain pour aménager jardin, clôtures, allées et piscine.')}</p>
+      {/if}
+    </section>
+    <section class="stack">
       <div class="rowb"><h2>{t('Toiture')}</h2><button class="btn" onclick={addRoof}><Plus size={14} />{t('Ajouter')}</button></div>
       {#each roofs as r}
         {@const set = (f: (e: Project['roofs'][number]) => void) => app.commit((p) => f(p.roofs.find((x) => x.id === r.id)!))}
@@ -115,14 +144,14 @@
     </section>
   {:else}
     <div class="rowb head">
-      <h2>{#if wall}{t(WALL_DEFAULTS[wall.kind].label)}{:else if opening}{t(OPENING_DEFAULTS[opening.kind].label)}{:else if room}{room.name}{:else if item}{item.label || t(catalogEntry(item.kind).label)}{:else if stair}{t('Escalier')}{:else if dim}{t('Cote')}{:else if note}{t('Note')}{:else}{app.selection.length} {t('éléments')}{/if}</h2>
+      <h2>{#if wall}{t(WALL_DEFAULTS[wall.kind].label)}{:else if opening}{t(OPENING_DEFAULTS[opening.kind].label)}{:else if room}{room.name}{:else if plot}{t(plot.name ?? 'Parcelle')}{:else if zone}{t(zone.name)}{:else if item}{item.label || t(catalogEntry(item.kind).label)}{:else if stair}{t('Escalier')}{:else if dim}{t('Cote')}{:else if note}{t('Note')}{:else}{app.selection.length} {t('éléments')}{/if}</h2>
       <div>
-        <button class="icon" title={`${t('Dupliquer')} (Ctrl+D)`} aria-label={t('Dupliquer')} onclick={() => app.duplicateSelection()}><Copy size={15} /></button>
+        {#if !plot}<button class="icon" title={`${t('Dupliquer')} (Ctrl+D)`} aria-label={t('Dupliquer')} onclick={() => app.duplicateSelection()}><Copy size={15} /></button>{/if}
         <button class="icon" title={`${t('Supprimer')} (Suppr)`} aria-label={t('Supprimer')} onclick={() => app.deleteSelection()}><Trash2 size={15} /></button>
       </div>
     </div>
 
-    {#if !dim && !note}
+    {#if !dim && !note && !plot}
       <div class="seg full" role="group" aria-label={t('État chantier')}>
         {#each STATES as s}
           {@const Icon = s.icon}
@@ -132,7 +161,7 @@
     {/if}
 
     {#if wall}
-      <label class="field"><span>{t('Type')}</span><select value={wall.kind} onchange={(e) => { const v = e.currentTarget.value as WallKind; setW((w) => { w.kind = v; w.thickness = WALL_DEFAULTS[v].thickness; }); }}>{#each Object.entries(WALL_DEFAULTS) as [id, d]}<option value={id}>{t(d.label)}</option>{/each}</select></label>
+      <label class="field"><span>{t('Type')}</span><select value={wall.kind} onchange={(e) => { const v = e.currentTarget.value as WallKind; setW((w) => { w.kind = v; w.thickness = WALL_DEFAULTS[v].thickness; w.height = WALL_DEFAULTS[v].height; }); }}>{#each Object.entries(WALL_DEFAULTS) as [id, d]}<option value={id}>{t(d.label)}</option>{/each}</select></label>
       <div class="grid3">
         <Num label={t('Longueur')} value={wallLength(wall)} onchange={setWallLength} />
         <Num label={t('Épaisseur')} value={wall.thickness} onchange={(v) => setW((w) => (w.thickness = v))} />
@@ -165,6 +194,44 @@
       </div>
       <div class="field"><span>{t('Sol')}</span>
         <div class="deck">{#each MATERIALS as m}<button aria-pressed={room.material === m.id} onclick={() => setR((r) => (r.material = m.id))}><i style={`background:${m.color}`}></i><b>{t(m.label)}</b><small>{m.code}</small></button>{/each}</div>
+      </div>
+    {:else if plot}
+      {@const area = polygonArea(plot.points)}
+      <label class="field"><span>{t('Nom / référence')}</span><input type="text" placeholder={t('Parcelle')} value={plot.name ?? ''} onchange={(e) => { const v = e.currentTarget.value.trim(); setPlotProp((pl) => (pl.name = v || undefined)); }} /></label>
+      <dl class="facts">
+        <div><dt>{t('Surface')}</dt><dd>{fmtArea(area)}</dd></div>
+        <div><dt>{t('Périmètre')}</dt><dd>{fmtLen(polygonPerimeter(plot.points))}</dd></div>
+        <div><dt>{t('Emprise (CES)')}</dt><dd>{Math.round((groundBuiltArea / Math.max(area, 1)) * 100)} %</dd></div>
+      </dl>
+      {#if plotBounds}
+        <div class="grid2">
+          <Num label={t('Largeur')} min={2} value={plotBounds.w} onchange={(v) => scalePlot(v, plotBounds.h)} />
+          <Num label={t('Profondeur')} min={2} value={plotBounds.h} onchange={(v) => scalePlot(plotBounds.w, v)} />
+        </div>
+      {/if}
+      <div class="field"><span>{t('Revêtement du terrain')}</span>
+        <div class="deck">{#each OUTDOOR_SURFACES.filter((s) => s.id !== 'water') as s}<button aria-pressed={plot.surface === s.id} onclick={() => setPlotProp((pl) => (pl.surface = s.id))}><i style={`background:${s.color}`}></i><b>{t(s.label)}</b><small>{s.code}</small></button>{/each}</div>
+      </div>
+      <div class="stack">
+        <button class="btn" onclick={() => app.commit((p) => void wrapPlotAroundHouse(p))}>{t('Recadrer autour de la maison')}</button>
+        <button class="btn" onclick={() => app.commit((p) => void fencePlotPerimeter(p, 'fence', app.drawStatus))}><Fence size={14} />{t('Clôturer le tour')}</button>
+        <button class="btn" onclick={() => app.commit((p) => insertPlotVertex(p))}><Plus size={14} />{t('Ajouter un sommet')}</button>
+      </div>
+    {:else if zone}
+      {@const zArea = polygonArea(zone.points)}
+      <label class="field"><span>{t('Nom')}</span><input type="text" value={zone.name} onchange={(e) => { const v = e.currentTarget.value; setZ((z) => (z.name = v)); }} /></label>
+      <dl class="facts">
+        <div><dt>{t('Surface')}</dt><dd>{fmtArea(zArea)}</dd></div>
+        <div><dt>{t('Périmètre')}</dt><dd>{fmtLen(polygonPerimeter(zone.points))}</dd></div>
+        {#if zone.surface === 'water'}<div><dt>{t('Volume')}</dt><dd>{(zArea * (zone.depth ?? 1.5)).toFixed(0)} m³</dd></div>{/if}
+      </dl>
+      {#if zone.surface === 'water'}
+        <Num label={t('Profondeur')} min={0.6} max={3.5} value={zone.depth ?? 1.5} onchange={(v) => setZ((z) => (z.depth = v))} />
+      {:else}
+        <Num label={t('Surélévation')} min={0} max={0.8} value={zone.elevation ?? 0.02} onchange={(v) => setZ((z) => (z.elevation = v))} />
+      {/if}
+      <div class="field"><span>{t('Revêtement')}</span>
+        <div class="deck">{#each OUTDOOR_SURFACES as s}<button aria-pressed={zone.surface === s.id} onclick={() => setZ((z) => { z.surface = s.id; if (s.id === 'water' && !z.depth) z.depth = 1.5; })}><i style={`background:${s.color}`}></i><b>{t(s.label)}</b><small>{s.code}</small></button>{/each}</div>
       </div>
     {:else if item}
       {@const meta = catalogEntry(item.kind)}

@@ -32,6 +32,7 @@
 
   function levelOf(r: Ref): string | undefined {
     const p = app.project;
+    if (r.kind === 'plot' || r.kind === 'zone') return p.levels[0]?.id;
     if (r.kind === 'wall') return p.walls.find((e) => e.id === r.id)?.level;
     if (r.kind === 'room') return p.rooms.find((e) => e.id === r.id)?.level;
     if (r.kind === 'item') return p.items.find((e) => e.id === r.id)?.level;
@@ -122,7 +123,7 @@
   });
 
   function onDown(e: PointerEvent) {
-    if (mode === 'walk' || mode === 'exterior' || (e.target as HTMLElement).closest('[data-ui]')) return;
+    if (mode === 'walk' || (e.target as HTMLElement).closest('[data-ui]')) return;
     (document.activeElement as HTMLElement | null)?.blur?.();
     if (editor.down(adapter, e)) {
       e.stopPropagation();

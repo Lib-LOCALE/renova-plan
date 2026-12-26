@@ -240,6 +240,36 @@ export const PALETTES = {
     { name: 'Noir mat', color: '#262a2f' },
     { name: 'Anthracite', color: '#43484e' },
   ],
+  'garden-alu': [
+    { name: 'Gris anthracite RAL 7016', color: '#363d44' },
+    { name: 'Noir sablé', color: '#222529' },
+    { name: 'Blanc pur', color: '#f1f2ef' },
+    { name: 'Gris galet', color: '#9fa4a8' },
+    { name: 'Vert mousse', color: '#3d5442' },
+  ],
+  'garden-wood': [
+    { name: 'Pin autoclave', color: '#b89264' },
+    { name: 'Douglas naturel', color: '#c79563' },
+    { name: 'Bois exotique', color: '#8e5b38' },
+    { name: 'Composite gris', color: '#686d72' },
+    { name: 'Bois peint gris', color: '#586169' },
+  ],
+  'garden-fabric': [
+    { name: 'Écru', color: '#ebe5d8' },
+    { name: 'Taupe', color: '#9a8f82' },
+    { name: 'Anthracite', color: '#3f444a' },
+    { name: 'Bleu piscine', color: '#4a7c9b' },
+    { name: 'Terracotta', color: '#b86349' },
+    { name: 'Vert sauge', color: '#7d917e' },
+  ],
+  'car-paint': [
+    { name: 'Gris métallisé', color: '#7f8790' },
+    { name: 'Blanc nacré', color: '#eef0f2' },
+    { name: 'Noir', color: '#23262b' },
+    { name: 'Bleu nuit', color: '#2d4a6e' },
+    { name: 'Rouge carmin', color: '#9e3434' },
+    { name: 'Vert olive', color: '#5a6e59' },
+  ],
 } satisfies Record<string, Finish[]>;
 
 export type PaletteId = keyof typeof PALETTES;

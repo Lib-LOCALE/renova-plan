@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { chipFor } from '../model/catalog';
+  import { chipFor, outdoorSurfaceInfo } from '../model/catalog';
   import { computeEstimate, fmtArea } from '../model/estimate';
   import { polygonArea } from '../model/geometry';
   import { visibleIn } from '../model/types';
@@ -13,6 +13,7 @@
       return { level: l, rooms, area: rooms.reduce((s, r) => s + polygonArea(r.points), 0) };
     }),
   );
+  const zones = $derived((app.project.zones ?? []).filter((z) => visibleIn(z.status, app.phase)));
 </script>
 
 <div class="rooms">
@@ -45,6 +46,40 @@
       {/if}
     </section>
   {/each}
+  {#if app.project.plot || zones.length}
+    <section>
+      <div class="rowb"><h2>{t('Terrain & Extérieur')}</h2><span class="muted num">{fmtArea(est.plotArea || est.outdoorArea)}</span></div>
+      <div class="deck">
+        {#if app.project.plot}
+          {@const pl = app.project.plot}
+          <button
+            class="chip"
+            style={`--c:${outdoorSurfaceInfo(pl.surface).planColor}`}
+            aria-pressed={app.selection.some((s) => s.kind === 'plot')}
+            onclick={() => { app.level = app.project.levels[0]?.id ?? app.level; app.select([{ kind: 'plot', id: 'plot' }]); }}
+          >
+            <i></i>
+            <b>{t(pl.name ?? 'Parcelle')}</b>
+            <span class="num">{fmtArea(polygonArea(pl.points))}</span>
+            <small>{outdoorSurfaceInfo(pl.surface).code}</small>
+          </button>
+        {/if}
+        {#each zones as z}
+          <button
+            class="chip"
+            style={`--c:${outdoorSurfaceInfo(z.surface).planColor}`}
+            aria-pressed={app.selection.some((s) => s.kind === 'zone' && s.id === z.id)}
+            onclick={() => { app.level = app.project.levels[0]?.id ?? app.level; app.select([{ kind: 'zone', id: z.id }]); }}
+          >
+            <i>{#if z.status === 'new'}<em>{t('À créer')}</em>{:else if z.status === 'demolish'}<em>{t('À démolir')}</em>{/if}</i>
+            <b>{t(z.name)}</b>
+            <span class="num">{fmtArea(polygonArea(z.points))}</span>
+            <small>{outdoorSurfaceInfo(z.surface).code}</small>
+          </button>
+        {/each}
+      </div>
+    </section>
+  {/if}
 </div>
 
 <style>

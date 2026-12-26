@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { catalogEntry, isElectrical, isGlazedKind } from '../model/catalog';
-import { add, bounds, centroid, mul, projectOnWall, solidSpans, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
-import type { Item, Level, Opening, Phase, Project, Pt, Ref, Stair, Wall } from '../model/types';
+import { catalogEntry, isElectrical, isGateKind, isGlazedKind, isOutdoorWall } from '../model/catalog';
+import { add, bounds, centroid, dist, mul, pointInPolygon, projectOnWall, signedArea, solidSpans, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
+import type { Item, Level, Opening, OutdoorZone, Phase, Project, Pt, Ref, Stair, Wall } from '../model/types';
 import { visibleIn } from '../model/types';
 import { buildItem } from './furniture';
 import { Mesher, type Baked, type Faces } from './mesher';
@@ -255,6 +255,11 @@ export class HouseScene {
     if (key.startsWith('paint:')) m = std({ color: key.slice(6), roughness: 0.62 });
     else if (key.startsWith('chip:')) m = std({ color: key.slice(5), roughness: 0.9 });
     else if (key === 'glass') m = new THREE.MeshPhysicalMaterial({ color: 0xbfe3ee, transparent: true, opacity: 0.28, roughness: 0.04, metalness: 0, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
+    else if (key === 'water') m = new THREE.MeshPhysicalMaterial({ color: 0x38b6d4, transparent: true, opacity: 0.56, roughness: 0.08, metalness: 0.05, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false });
+    else if (key === 'coping') m = std({ color: 0xe6e0d2, roughness: 0.78 });
+    else if (key === 'gate') m = std({ color: 0x363d44, roughness: 0.42, metalness: 0.35 });
+    else if (key === 'fence-post') m = std({ color: 0x3a4046, roughness: 0.5, metalness: 0.3 });
+    else if (key === 'fence-panel') m = std({ color: 0x4c545c, roughness: 0.58, metalness: 0.18 });
     else if (key === 'cap') m = std({ color: 0x2b3238, roughness: 0.95 });
     else if (key === 'demolish') m = std({ color: 0xd9483e, transparent: true, opacity: 0.72, roughness: 0.7 });
     else if (key === 'new') m = std({ color: 0x4fb48b, roughness: 0.8 });
@@ -268,7 +273,7 @@ export class HouseScene {
     else if (key === 'flat') m = std({ color: 0x4a5056, roughness: 0.92 });
     else if (key.startsWith('roof:')) {
       m = std({ map: surfaceTexture('roof'), color: key.slice(5), roughness: 0.82, side: THREE.DoubleSide });
-    } else m = std({ map: surfaceTexture(key), roughness: key === 'oak' || key === 'tile' ? 0.5 : 0.9 });
+    } else m = std({ map: surfaceTexture(key), roughness: key === 'pool-tile' ? 0.25 : key === 'oak' || key === 'tile' ? 0.5 : key === 'wood-deck' || key === 'stone' ? 0.65 : 0.9 });
     this.mats.set(key, m);
     return m;
   }
@@ -299,6 +304,10 @@ export class HouseScene {
     const all: Pt[] = [];
     const previous = this.baked;
     this.baked = new Map();
+    const groundLevel = p.levels[0];
+    const hasGround = !!groundLevel && levels.some((l) => l.id === groundLevel.id);
+    const groundY = groundLevel ? this.levelBase(p, groundLevel, o) : 0;
+    const pools = hasGround ? this.buildOutdoors(m, p, o, groundY, all) : [];
     for (const level of levels) this.buildLevel(m, p, level, o, all, previous);
     if (o.mode === 'exterior') this.buildRoofs(m, p, o);
     const group = m.build((k) => this.material(k));
@@ -308,12 +317,38 @@ export class HouseScene {
     const reach = Math.max(b.w, b.h);
     // Maquette posée sur la planche ; le terrain n'apparaît que pour l'extérieur et la visite.
     const outdoors = o.mode === 'exterior' || o.mode === 'walk';
+    let groundGeo: THREE.BufferGeometry;
+    if (outdoors && ((hasGround && p.plot && p.plot.points.length >= 3) || pools.length > 0)) {
+      const span = Math.max(140, reach * 4 + 40);
+      const outer = new THREE.Shape();
+      outer.absarc(cx, -cz, span, 0, Math.PI * 2);
+      const plot = hasGround && p.plot && p.plot.points.length >= 3 ? p.plot.points : null;
+      const outside = pools.map((z) => z.points).filter((pts) => !plot || !pts.some((q) => pointInPolygon(q, plot)));
+      const cutouts: Pt[][] = plot ? [plot, ...outside] : outside;
+      for (const poly of cutouts) {
+        if (poly.length < 3) continue;
+        const pts2 = poly.map((q) => new THREE.Vector2(q.x, -q.y));
+        const area = pts2.reduce((s, v, i) => {
+          const w = pts2[(i + 1) % pts2.length];
+          return s + (v.x * w.y - w.x * v.y);
+        }, 0);
+        outer.holes.push(new THREE.Path(area > 0 ? pts2.reverse() : pts2));
+      }
+      groundGeo = new THREE.ShapeGeometry(outer, 64);
+      const gPos = groundGeo.attributes.position;
+      const gUv = groundGeo.attributes.uv;
+      for (let i = 0; i < gPos.count; i++) gUv.setXY(i, gPos.getX(i), gPos.getY(i));
+      groundGeo.rotateX(-Math.PI / 2);
+      groundGeo.translate(0, groundY - 0.04, 0);
+    } else {
+      groundGeo = new THREE.CircleGeometry(outdoors ? 140 : reach * 2 + 6, 64);
+      groundGeo.rotateX(-Math.PI / 2);
+      groundGeo.translate(cx, -0.04 - (o.mode === 'level' || o.mode === 'walk' ? 0.2 : 0), cz);
+    }
     const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(outdoors ? 140 : reach * 2 + 6, 64),
+      groundGeo,
       outdoors ? this.material('grass') : (this.shadowOnly ??= new THREE.ShadowMaterial({ opacity: 0.2 })),
     );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(cx, -0.04 - (o.mode === 'level' || o.mode === 'walk' ? 0.2 : 0), cz);
     ground.receiveShadow = true;
     group.add(ground);
     this.root = group;
@@ -364,7 +399,7 @@ export class HouseScene {
     };
     if (o.mode === 'top') set(0.001, 1, 0.001);
     else if (o.mode === 'level') set(0.1, 0.78, 0.68);
-    else if (o.mode === 'exterior') set(0.58, 0.24, 0.82);
+    else if (o.mode === 'exterior') set(0.58, p.plot ? 0.55 : 0.24, 0.82);
     else if (o.mode === 'exploded') set(0.42, 0.52, 0.85);
     else if (o.mode === 'model') set(0.42, 0.62, 0.78);
     else if (o.mode === 'walk') {
@@ -428,12 +463,107 @@ export class HouseScene {
     return baked;
   }
 
+  private polyInside(inner: Pt[], outer: Pt[]): boolean {
+    return inner.length >= 3 && outer.length >= 3 && inner.every((pt) => pointInPolygon(pt, outer));
+  }
+
+  private offsetPolygon(pts: Pt[], d: number): Pt[] {
+    if (pts.length < 3) return pts;
+    const sgn = signedArea(pts) >= 0 ? 1 : -1;
+    const lines = pts.map((a, i) => {
+      const b = pts[(i + 1) % pts.length];
+      const e = wallDir({ a, b });
+      const nm = { x: e.y * sgn, y: -e.x * sgn };
+      return { a: add(a, mul(nm, d)), b: add(b, mul(nm, d)) };
+    });
+    return lines.map((l, i) => {
+      const prev = lines[(i - 1 + lines.length) % lines.length];
+      const r = { x: prev.b.x - prev.a.x, y: prev.b.y - prev.a.y };
+      const s = { x: l.b.x - l.a.x, y: l.b.y - l.a.y };
+      const denom = r.x * s.y - r.y * s.x;
+      if (Math.abs(denom) < 1e-6) return l.a;
+      const t = ((l.a.x - prev.a.x) * s.y - (l.a.y - prev.a.y) * s.x) / denom;
+      return add(prev.a, mul(r, t));
+    });
+  }
+
+  private buildOutdoors(m: Mesher, p: Project, o: SceneOptions, groundY: number, all: Pt[]): OutdoorZone[] {
+    const visibleZones = (p.zones ?? []).filter((z) => visibleIn(z.status, o.phase) && !(o.phase === 'site' && z.status === 'demolish'));
+    const pools = visibleZones.filter((z) => z.surface === 'water' && z.points.length >= 3);
+    const otherZones = visibleZones.filter((z) => z.surface !== 'water' && z.points.length >= 3);
+
+    if (p.plot && p.plot.points.length >= 3) {
+      m.owner = 'plot|plot';
+      all.push(...p.plot.points);
+      const holes = pools.filter((z) => this.polyInside(z.points, p.plot!.points)).map((z) => z.points);
+      m.prism(p.plot.points, groundY - 0.22, groundY - 0.02, p.plot.surface, 'solid', 'solid', holes);
+      // Fine bordure de limite cadastrale
+      const pts = p.plot.points;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        const len = dist(a, b);
+        if (len > 0.05) m.box(a, groundY - 0.02, wallDir({ a, b }), 0, len, 0, 0.022, -0.025, 0.025, 'solid');
+      }
+    }
+
+    for (const z of otherZones) {
+      m.owner = `zone|${z.id}`;
+      all.push(...z.points);
+      const holes = pools.filter((pool) => this.polyInside(pool.points, z.points)).map((pool) => pool.points);
+      const key = o.phase === 'site' && z.status === 'demolish' ? 'demolish' : z.surface;
+      m.prism(z.points, groundY - 0.02, groundY + (z.elevation ?? 0.02), key, 'solid', null, holes);
+    }
+
+    for (const z of pools) {
+      m.owner = `zone|${z.id}`;
+      all.push(...z.points);
+      const depth = z.depth ?? 1.5;
+      const outer = this.offsetPolygon(z.points, 0.3);
+      m.prism(outer, groundY - 0.03, groundY + 0.045, 'coping', 'coping', null, [z.points]);
+      m.prism(z.points, groundY - depth - 0.1, groundY - depth, 'pool-tile', 'solid', 'solid');
+      // Parois intérieures du bassin orientées vers l'intérieur
+      const pts = signedArea(z.points) > 0 ? z.points : [...z.points].reverse();
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        const l = dist(a, b);
+        m.quad('pool-tile', [b.x, groundY - depth, b.y], [b.x, groundY + 0.02, b.y], [a.x, groundY + 0.02, a.y], [a.x, groundY - depth, a.y], [[0, 0], [0, depth], [l, depth], [l, 0]]);
+      }
+      // Marches immergées sur un côté court (si rectangle/quadrilatère)
+      if (pts.length === 4) {
+        const e = wallDir({ a: pts[0], b: pts[1] });
+        const nm = wallNormal({ a: pts[0], b: pts[1] });
+        const len01 = dist(pts[0], pts[1]);
+        const len12 = dist(pts[1], pts[2]);
+        const side = (pts[2].x - pts[0].x) * nm.x + (pts[2].y - pts[0].y) * nm.y >= 0 ? 1 : -1;
+        const stepW = Math.min(len12 - 0.1, Math.max(0.8, len12));
+        const origin = add(pts[0], mul(nm, side * 0.05));
+        for (let s = 0; s < 4; s++) {
+          const x0 = 0.02 + s * 0.28;
+          const x1 = Math.min(len01 - 0.2, x0 + 0.28);
+          const yTop = groundY - 0.22 - s * 0.25;
+          if (yTop <= groundY - depth + 0.05 || x1 <= x0) continue;
+          const z0 = side > 0 ? 0 : -stepW + 0.1;
+          const z1 = side > 0 ? stepW - 0.1 : 0;
+          m.box(origin, groundY - depth, e, x0, x1, 0, yTop - (groundY - depth), z0, z1, 'pool-tile');
+        }
+      }
+      // Surface d'eau translucide
+      m.prism(z.points, groundY - 0.09, groundY - 0.08, 'water', null, null);
+    }
+
+    m.owner = undefined;
+    return pools;
+  }
+
   private buildWall(m: Mesher, p: Project, w: Wall, walls: Wall[], l: Level, base: number, limit: number, c: Pt, o: SceneOptions) {
     const len = wallLength(w);
     if (len < 0.01) return;
+    const isExtWall = isOutdoorWall(w.kind);
     // Les murs de façade montent jusqu'au niveau supérieur : pas de jour au droit des dalles.
     const next = p.levels[p.levels.findIndex((x) => x.id === l.id) + 1];
-    const facade = !w.height && (w.kind === 'exterior' || w.kind === 'party') && o.mode === 'exterior';
+    const facade = !isExtWall && !w.height && (w.kind === 'exterior' || w.kind === 'party') && o.mode === 'exterior';
     const full = (w.height ?? l.height) + (facade && next ? next.slab : 0);
     const H = Math.min(full, limit);
     const d = wallDir(w);
@@ -443,7 +573,7 @@ export class HouseScene {
     const outward = (mid.x - c.x) * n.x + (mid.y - c.y) * n.y >= 0;
     const outer = w.kind === 'party' ? 'party' : 'facade';
     let inner = 'plaster';
-    let outside = w.kind === 'exterior' || w.kind === 'party' ? outer : 'plaster';
+    let outside = w.kind === 'exterior' || w.kind === 'party' || w.kind === 'low-wall' ? outer : 'plaster';
     if (o.phase === 'site' && w.status === 'new') inner = outside = 'new';
     if (o.phase === 'site' && w.status === 'demolish') inner = outside = 'demolish';
     const faces: Faces = { front: outward ? outside : inner, back: outward ? inner : outside, top: H < full - 1e-3 ? 'cap' : inner, ends: inner, bottom: undefined };
@@ -452,10 +582,41 @@ export class HouseScene {
     const spans = solidSpans(len, ops);
     const extA = endExtension(w.a, w, walls);
     const extB = endExtension(w.b, w, walls);
-    for (const [from, to] of spans) {
-      m.box(w.a, base, d, from < 1e-3 ? -extA : from, to > len - 1e-3 ? len + extB : to, 0, H, -t, t, faces);
+    if (w.kind === 'low-wall') {
+      const wallMat = o.phase === 'site' && w.status === 'demolish' ? 'demolish' : o.phase === 'site' && w.status === 'new' ? 'new' : 'facade';
+      const capH = Math.min(0.06, H);
+      for (const [from, to] of spans) {
+        const s0 = from < 1e-3 ? -extA : from;
+        const s1 = to > len - 1e-3 ? len + extB : to;
+        m.box(w.a, base, d, s0, s1, 0, Math.max(0.05, H - capH), -t, t, wallMat);
+        if (H > capH) m.box(w.a, base, d, s0, s1, H - capH, H, -t - 0.025, t + 0.025, 'coping');
+      }
+    } else if (w.kind === 'fence') {
+      const panelMat = o.phase === 'site' && w.status === 'demolish' ? 'demolish' : 'fence-panel';
+      for (const [from, to] of spans) {
+        const spanLen = to - from;
+        const count = Math.max(1, Math.round(spanLen / 2));
+        for (let k = 0; k <= count; k++) {
+          const px = from + (spanLen * k) / count;
+          m.box(w.a, base, d, px - 0.035, px + 0.035, 0, H, -0.035, 0.035, 'fence-post');
+        }
+        if (H > 0.12) m.box(w.a, base, d, from, to, 0.06, H - 0.04, -0.015, 0.015, panelMat);
+      }
+    } else if (w.kind === 'hedge') {
+      const hedgeMat = o.phase === 'site' && w.status === 'demolish' ? 'demolish' : 'hedge';
+      for (const [from, to] of spans) {
+        const s0 = from < 1e-3 ? -extA : from;
+        const s1 = to > len - 1e-3 ? len + extB : to;
+        const bodyTop = Math.max(0.05, H - 0.12);
+        m.box(w.a, base, d, s0, s1, 0.03, bodyTop, -t, t, hedgeMat);
+        if (H > 0.16) m.box(w.a, base, d, s0, s1, bodyTop, H, Math.min(-0.04, -t + 0.05), Math.max(0.04, t - 0.05), hedgeMat);
+      }
+    } else {
+      for (const [from, to] of spans) {
+        m.box(w.a, base, d, from < 1e-3 ? -extA : from, to > len - 1e-3 ? len + extB : to, 0, H, -t, t, faces);
+      }
     }
-    for (const op of ops) this.buildOpening(m, w, op, base, H, faces, d, n, t, o);
+    for (const op of ops) this.buildOpening(m, w, op, base, H, limit, faces, d, n, t, o);
     if (o.mode === 'walk') {
       let last = 0;
       for (const [from, to] of spans) {
@@ -466,9 +627,37 @@ export class HouseScene {
     }
   }
 
-  private buildOpening(m: Mesher, w: Wall, o: Opening, base: number, H: number, f: Faces, d: Pt, n: Pt, t: number, s: SceneOptions) {
+  private buildOpening(m: Mesher, w: Wall, o: Opening, base: number, H: number, limit: number, f: Faces, d: Pt, n: Pt, t: number, s: SceneOptions) {
     const x0 = o.offset - o.width / 2;
     const x1 = o.offset + o.width / 2;
+    if (isGateKind(o.kind)) {
+      const gateH = Math.min(o.height, s.mode === 'exterior' || s.mode === 'walk' ? 99 : limit);
+      m.owner = `opening|${o.id}`;
+      // Piliers maçonnés + chapeaux
+      for (const px of [x0 - 0.14, x1 + 0.14]) {
+        m.box(w.a, base, d, px - 0.14, px + 0.14, 0, gateH + 0.08, -0.14, 0.14, 'facade');
+        m.box(w.a, base, d, px - 0.16, px + 0.16, gateH + 0.08, gateH + 0.14, -0.16, 0.16, 'coping');
+      }
+      const side = o.flip ? -1 : 1;
+      if (o.kind === 'sliding-gate') {
+        m.box(w.a, base, d, x0, x1, 0, 0.03, -0.02, 0.02, 'fence-post');
+        const shift = o.width * 0.25;
+        m.box(w.a, base, d, x0 + shift, x1 + shift, 0.06, gateH, -0.025, 0.025, 'gate');
+      } else if (o.kind === 'gate') {
+        const lw = o.width / 2 - 0.01;
+        for (const [hingeX, dirSign] of [[x0, 1], [x1, -1]] as [number, number][]) {
+          const hinge = add(w.a, mul(d, hingeX));
+          const rot = rotatePoint(dirSign > 0 ? d : mul(d, -1), { x: 0, y: 0 }, dirSign * side * 22);
+          m.box(hinge, base, rot, 0, lw, 0.06, gateH, -0.025, 0.025, 'gate');
+        }
+      } else {
+        const left = !o.hinge;
+        const hinge = add(w.a, mul(d, left ? x0 : x1));
+        const rot = rotatePoint(left ? d : mul(d, -1), { x: 0, y: 0 }, (left ? 1 : -1) * side * 30);
+        m.box(hinge, base, rot, 0, o.width - 0.02, 0.06, gateH, -0.025, 0.025, 'gate');
+      }
+      return;
+    }
     const top = Math.min(o.sill + o.height, H);
     m.owner = `wall|${w.id}`;
     m.box(w.a, base, d, x0, x1, 0, Math.min(o.sill, H), -t, t, { ...f, ends: undefined, top: 'frame' });

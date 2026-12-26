@@ -1,9 +1,9 @@
 import { catalogEntry, OPENING_DEFAULTS } from './catalog';
-import { add, bounds, mul, pointInPolygon, projectOnWall, round, wallLength, wallNormal } from './geometry';
-import { addBoxedRoom, addItem, addOpening, addStair, deleteRefs } from './ops';
+import { add, bounds, mul, pointInPolygon, polygonArea, projectOnWall, rectPoints, round, wallLength, wallNormal } from './geometry';
+import { addBoxedRoom, addItem, addOpening, addStair, addZone, deleteRefs, setPlot } from './ops';
 import { checkItemCollision, clampToWallSide, findFreeOpeningOffset, itemGap, resolveWalls, restOnSupport, snapToItems } from './physics';
-import type { FloorMaterial, Item, Opening, OpeningKind, Phase, Project, Pt, Ref, Room, Stair, StairShape, Status, Wall, WallKind } from './types';
-import { visibleIn } from './types';
+import type { FloorMaterial, Item, Opening, OpeningKind, OutdoorSurface, OutdoorZone, Phase, Plot, Project, Pt, Ref, RoofKind, Room, Stair, StairShape, Status, Wall, WallKind } from './types';
+import { uid, visibleIn } from './types';
 
 export interface RoomPreset {
   id: string;
@@ -12,6 +12,28 @@ export interface RoomPreset {
   h: number;
   material: FloorMaterial;
   color: string;
+  wallKind?: WallKind;
+  wallHeight?: number;
+  openings?: { side: 'south' | 'north' | 'east' | 'west'; kind: OpeningKind; offsetRatio?: number }[];
+  roof?: { kind: RoofKind; rise: number; overhang: number; color: string };
+}
+
+export interface PlotPreset {
+  id: string;
+  name: string;
+  w: number;
+  h: number;
+  surface: OutdoorSurface;
+}
+
+export interface ZonePreset {
+  id: string;
+  name: string;
+  w: number;
+  h: number;
+  surface: OutdoorSurface;
+  depth?: number;
+  elevation?: number;
 }
 
 export const ROOM_PRESETS: RoomPreset[] = [
@@ -23,6 +45,77 @@ export const ROOM_PRESETS: RoomPreset[] = [
   { id: 'office', name: 'Bureau', w: 3, h: 2.6, material: 'oak', color: '#f2a65a' },
   { id: 'hall', name: 'Entrée', w: 2, h: 1.8, material: 'tile', color: '#cdb596' },
   { id: 'garage', name: 'Garage', w: 3, h: 6, material: 'concrete', color: '#b4bcc4' },
+];
+
+export const ANNEX_PRESETS: RoomPreset[] = [
+  {
+    id: 'garage-1',
+    name: 'Garage simple',
+    w: 3,
+    h: 6,
+    material: 'concrete',
+    color: '#b4bcc4',
+    wallKind: 'exterior',
+    openings: [{ side: 'south', kind: 'garage-door' }],
+    roof: { kind: 'flat', rise: 0.2, overhang: 0.15, color: '#4a5056' },
+  },
+  {
+    id: 'garage-2',
+    name: 'Garage double',
+    w: 6,
+    h: 6,
+    material: 'concrete',
+    color: '#b4bcc4',
+    wallKind: 'exterior',
+    openings: [
+      { side: 'south', kind: 'garage-door', offsetRatio: 0.28 },
+      { side: 'south', kind: 'garage-door', offsetRatio: 0.72 },
+    ],
+    roof: { kind: 'flat', rise: 0.2, overhang: 0.15, color: '#4a5056' },
+  },
+  {
+    id: 'shed-small',
+    name: 'Abri de jardin',
+    w: 3,
+    h: 2.5,
+    material: 'oak',
+    color: '#cdb596',
+    wallKind: 'exterior',
+    wallHeight: 2.2,
+    openings: [{ side: 'south', kind: 'door' }],
+    roof: { kind: 'gable', rise: 0.7, overhang: 0.2, color: '#7d5a3b' },
+  },
+  {
+    id: 'shed-large',
+    name: 'Grand abri bois',
+    w: 4,
+    h: 3,
+    material: 'oak',
+    color: '#cdb596',
+    wallKind: 'exterior',
+    wallHeight: 2.25,
+    openings: [{ side: 'south', kind: 'double-door' }],
+    roof: { kind: 'gable', rise: 0.85, overhang: 0.25, color: '#7d5a3b' },
+  },
+];
+
+export const PLOT_PRESETS: PlotPreset[] = [
+  { id: 'plot-300', name: 'Parcelle 300 m²', w: 15, h: 20, surface: 'grass' },
+  { id: 'plot-500', name: 'Parcelle 500 m²', w: 20, h: 25, surface: 'grass' },
+  { id: 'plot-800', name: 'Parcelle 800 m²', w: 25, h: 32, surface: 'grass' },
+  { id: 'plot-1000', name: 'Parcelle 1000 m²', w: 25, h: 40, surface: 'grass' },
+];
+
+export const ZONE_PRESETS: ZonePreset[] = [
+  { id: 'pool-8x4', name: 'Piscine 8×4', w: 8, h: 4, surface: 'water', depth: 1.5 },
+  { id: 'pool-mini', name: 'Mini-piscine', w: 4, h: 2.5, surface: 'water', depth: 1.4 },
+  { id: 'pool-lap', name: 'Couloir de nage', w: 10, h: 3, surface: 'water', depth: 1.5 },
+  { id: 'deck-wood', name: 'Terrasse bois', w: 6, h: 3.5, surface: 'wood-deck', elevation: 0.04 },
+  { id: 'deck-stone', name: 'Terrasse pierre', w: 5, h: 3.5, surface: 'stone', elevation: 0.03 },
+  { id: 'driveway', name: 'Allée voiture', w: 3.5, h: 8, surface: 'asphalt', elevation: 0.015 },
+  { id: 'courtyard', name: 'Cour gravier', w: 6, h: 5, surface: 'gravel', elevation: 0.01 },
+  { id: 'path-paving', name: 'Allée pavée', w: 1.8, h: 6, surface: 'paving', elevation: 0.015 },
+  { id: 'garden-bed', name: 'Potager / Massif', w: 4, h: 2, surface: 'soil', elevation: 0.02 },
 ];
 
 // Ces meubles se posent librement ; les autres viennent s'adosser au mur le plus proche.
@@ -132,11 +225,84 @@ export function roomOverlaps(p: Project, level: string, phase: Phase, x: number,
   });
 }
 
-export function placeRoom(p: Project, level: string, phase: Phase, preset: RoomPreset, q: Pt, status: Status, kind: WallKind = 'partition'): Room {
-  const s = snapRoomRect(p, level, phase, q.x - preset.w / 2, q.y - preset.h / 2, preset.w, preset.h);
-  const room = addBoxedRoom(p, level, preset.name, s.x, s.y, preset.w, preset.h, preset.material, status, kind);
+const SIDE_ORDER = ['south', 'west', 'north', 'east'] as const;
+
+export function placeRoom(p: Project, level: string, phase: Phase, preset: RoomPreset, q: Pt, status: Status, kind: WallKind = 'partition', turn = 0): Room {
+  const rot = ((Math.round(turn / 90) % 4) + 4) % 4;
+  const w = rot % 2 === 1 ? preset.h : preset.w;
+  const h = rot % 2 === 1 ? preset.w : preset.h;
+  const wallKind = preset.wallKind ?? kind;
+  const s = snapRoomRect(p, level, phase, q.x - w / 2, q.y - h / 2, w, h);
+  const beforeWalls = new Set(p.walls.map((x) => x.id));
+  const room = addBoxedRoom(p, level, preset.name, s.x, s.y, w, h, preset.material, status, wallKind);
   room.color = preset.color;
+  if (preset.wallHeight) {
+    for (const wall of p.walls) {
+      if (!beforeWalls.has(wall.id)) wall.height = preset.wallHeight;
+    }
+  }
+  if (preset.openings?.length) {
+    const levelWallList = p.walls.filter((x) => x.level === level && visibleIn(x.status, phase));
+    for (const op of preset.openings) {
+      const side = SIDE_ORDER[(SIDE_ORDER.indexOf(op.side) + rot) % 4];
+      const mid: Pt =
+        side === 'north'
+          ? { x: s.x + w / 2, y: s.y }
+          : side === 'south'
+            ? { x: s.x + w / 2, y: s.y + h }
+            : side === 'west'
+              ? { x: s.x, y: s.y + h / 2 }
+              : { x: s.x + w, y: s.y + h / 2 };
+      const hit = nearestWall(levelWallList, mid, (x) => x.thickness / 2 + 0.35);
+      if (!hit) continue;
+      const len = wallLength(hit.wall);
+      const offset = len * (op.offsetRatio ?? 0.5);
+      addOpening(p, hit.wall, offset, op.kind, status);
+    }
+  }
+  if (preset.roof) {
+    p.roofs.push({
+      id: uid('t'),
+      level,
+      x: s.x,
+      y: s.y,
+      w,
+      d: h,
+      kind: preset.roof.kind,
+      ridge: w >= h ? 'x' : 'y',
+      rise: preset.roof.rise,
+      overhang: preset.roof.overhang,
+      color: preset.roof.color,
+      ...(preset.wallHeight ? { base: preset.wallHeight } : {}),
+    });
+  }
   return room;
+}
+
+export function placePlot(p: Project, preset: PlotPreset, q: Pt, turn = 0): Plot {
+  const rot = ((Math.round(turn / 90) % 4) + 4) % 4;
+  const w = rot % 2 === 1 ? preset.h : preset.w;
+  const h = rot % 2 === 1 ? preset.w : preset.h;
+  const x = grid(q.x - w / 2, 0.5);
+  const y = grid(q.y - h / 2, 0.5);
+  return setPlot(p, rectPoints(x, y, w, h), preset.surface, p.plot?.name);
+}
+
+export function placeZone(p: Project, level: string, phase: Phase, preset: ZonePreset, q: Pt, status: Status, turn = 0): OutdoorZone {
+  const rot = ((Math.round(turn / 90) % 4) + 4) % 4;
+  const w = rot % 2 === 1 ? preset.h : preset.w;
+  const h = rot % 2 === 1 ? preset.w : preset.h;
+  const s = snapRoomRect(p, level, phase, q.x - w / 2, q.y - h / 2, w, h);
+  return addZone(p, preset.name, rectPoints(s.x, s.y, w, h), preset.surface, status, {
+    ...(preset.depth !== undefined ? { depth: preset.depth } : {}),
+    ...(preset.elevation !== undefined ? { elevation: preset.elevation } : {}),
+  });
+}
+
+export function zoneAt(p: Project, phase: Phase, q: Pt): OutdoorZone | undefined {
+  return p.zones
+    .filter((z) => visibleIn(z.status, phase) && pointInPolygon(q, z.points))
+    .sort((a, b) => polygonArea(a.points) - polygonArea(b.points))[0];
 }
 
 export function placeStair(p: Project, level: string, shape: StairShape, q: Pt, status: Status, turn = 0): Stair {
@@ -151,11 +317,15 @@ export function roomAt(p: Project, level: string, phase: Phase, q: Pt): Room | u
 type WithStatus = { id: string; status: Status };
 
 function statusList(p: Project, ref: Ref): WithStatus[] | null {
-  return ref.kind === 'wall' ? p.walls : ref.kind === 'opening' ? p.openings : ref.kind === 'room' ? p.rooms : ref.kind === 'item' ? p.items : ref.kind === 'stair' ? p.stairs : null;
+  return ref.kind === 'wall' ? p.walls : ref.kind === 'opening' ? p.openings : ref.kind === 'room' ? p.rooms : ref.kind === 'zone' ? p.zones : ref.kind === 'item' ? p.items : ref.kind === 'stair' ? p.stairs : null;
 }
 
 /** Retire ce qui est nouveau ; ce qui existait passe à démolir pour garder la trace du chantier. */
 export function eraseRef(p: Project, ref: Ref, phase: Phase) {
+  if (ref.kind === 'plot') {
+    p.plot = undefined;
+    return;
+  }
   const target = statusList(p, ref)?.find((e) => e.id === ref.id);
   if (!target || target.status === 'new' || phase === 'before') deleteRefs(p, [ref]);
   else target.status = target.status === 'demolish' ? 'existing' : 'demolish';

@@ -48,8 +48,22 @@ describe('catalogue', () => {
   });
 
   it('traduit tous les libellés du nouveau catalogue', () => {
-    const missing = CATALOG.filter((c) => c.shape || c.kind === 'custom').flatMap((c) => [c.label, c.sub ?? c.label]).filter((x) => !(x in EN));
+    const missing = CATALOG.filter((c) => c.shape || c.kind === 'custom' || c.group === 'Jardin').flatMap((c) => [c.label, c.sub ?? c.label]).filter((x) => !(x in EN));
     expect([...new Set(missing)]).toEqual([]);
+  });
+
+  it.each(CATALOG.filter((c) => c.group === 'Jardin').map((c) => c.kind))('dessine l’article jardin %s en 2D et 3D à ses cotes', (kind) => {
+    const e = catalogEntry(kind);
+    const svg = itemSymbol(kind, e.w, e.d);
+    expect(svg.length).toBeGreaterThan(20);
+    expect(svg).not.toMatch(/NaN|undefined/);
+    const { min, max } = bounds(kind);
+    expect(max[0] - min[0]).toBeGreaterThan(e.w * 0.9);
+    expect(max[0] - min[0]).toBeLessThan(e.w + 0.08);
+    expect(max[2] - min[2]).toBeGreaterThan(e.d * 0.8);
+    expect(max[2] - min[2]).toBeLessThan(e.d + 0.12);
+    expect(min[1]).toBeGreaterThan(-0.25);
+    expect(max[1]).toBeGreaterThan(e.h * 0.9);
   });
 
   it('remplace un article inconnu par un article sur mesure', () => {

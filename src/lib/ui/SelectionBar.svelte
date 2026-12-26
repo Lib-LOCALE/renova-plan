@@ -1,23 +1,35 @@
 <script lang="ts">
-  import { Copy, FlipHorizontal2, RotateCw, SlidersHorizontal, Trash2 } from '@lucide/svelte';
-  import { catalogEntry, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
+  import { Copy, Fence, FlipHorizontal2, RotateCw, SlidersHorizontal, Trash2 } from '@lucide/svelte';
+  import { catalogEntry, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, outdoorSurfaceInfo, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { fmtArea } from '../model/estimate';
   import { polygonArea } from '../model/geometry';
+  import { fencePlotPerimeter } from '../model/ops';
   import { app } from '../state/app.svelte';
   import { editor, type ViewAdapter } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
 
   let { view }: { view: ViewAdapter } = $props();
-  let picker = $state<null | 'floor' | 'color'>(null);
+  let picker = $state<null | 'floor' | 'color' | 'surface'>(null);
   let barWidth = $state(460);
   const ref = $derived(app.selection.length === 1 ? app.selection[0] : null);
   const room = $derived(ref?.kind === 'room' ? app.project.rooms.find((r) => r.id === ref.id) : undefined);
+  const plot = $derived(ref?.kind === 'plot' ? app.project.plot : undefined);
+  const zone = $derived(ref?.kind === 'zone' ? app.project.zones.find((z) => z.id === ref.id) : undefined);
   const item = $derived(ref?.kind === 'item' ? app.project.items.find((r) => r.id === ref.id) : undefined);
   const opening = $derived(ref?.kind === 'opening' ? app.project.openings.find((r) => r.id === ref.id) : undefined);
   const wall = $derived(ref?.kind === 'wall' ? app.project.walls.find((r) => r.id === ref.id) : undefined);
   const turnable = $derived(ref?.kind === 'item' || ref?.kind === 'stair');
   const title = $derived(
-    room ? `${t(room.name)} · ${fmtArea(polygonArea(room.points))}` : item ? item.label || t(catalogEntry(item.kind).label) : opening ? t(OPENING_DEFAULTS[opening.kind].label) : wall ? t(WALL_DEFAULTS[wall.kind].label) : ref?.kind === 'stair' ? t('Escalier') : ref?.kind === 'dim' ? t('Cote') : ref?.kind === 'note' ? t('Note') : `${app.selection.length} ${t('éléments')}`,
+    room ? `${t(room.name)} · ${fmtArea(polygonArea(room.points))}`
+    : plot ? `${t(plot.name ?? 'Parcelle')} · ${fmtArea(polygonArea(plot.points))}`
+    : zone ? `${t(zone.name)} · ${fmtArea(polygonArea(zone.points))}`
+    : item ? item.label || t(catalogEntry(item.kind).label)
+    : opening ? t(OPENING_DEFAULTS[opening.kind].label)
+    : wall ? t(WALL_DEFAULTS[wall.kind].label)
+    : ref?.kind === 'stair' ? t('Escalier')
+    : ref?.kind === 'dim' ? t('Cote')
+    : ref?.kind === 'note' ? t('Note')
+    : `${app.selection.length} ${t('éléments')}`,
   );
   const pos = $derived.by(() => {
     void editor.tick;
@@ -43,6 +55,10 @@
       <div class="pick">{#each MATERIALS as m}<button class:on={room.material === m.id} title={t(m.label)} aria-label={t(m.label)} style={`background:${m.color}`} onclick={() => app.commit((p) => (p.rooms.find((r) => r.id === room.id)!.material = m.id))}></button>{/each}</div>
     {:else if picker === 'color' && room}
       <div class="pick">{#each ROOM_CHIPS as c}<button class:on={room.color === c.color} title={c.name} aria-label={c.name} style={`background:${c.color}`} onclick={() => app.commit((p) => (p.rooms.find((r) => r.id === room.id)!.color = c.color))}></button>{/each}</div>
+    {:else if picker === 'surface' && plot}
+      <div class="pick">{#each OUTDOOR_SURFACES.filter((s) => s.id !== 'water') as s}<button class:on={plot.surface === s.id} title={t(s.label)} aria-label={t(s.label)} style={`background:${s.color}`} onclick={() => app.commit((p) => { if (p.plot) p.plot.surface = s.id; })}></button>{/each}</div>
+    {:else if picker === 'surface' && zone}
+      <div class="pick">{#each OUTDOOR_SURFACES as s}<button class:on={zone.surface === s.id} title={t(s.label)} aria-label={t(s.label)} style={`background:${s.color}`} onclick={() => app.commit((p) => { const z = p.zones.find((x) => x.id === zone.id); if (z) { z.surface = s.id; if (s.id === 'water' && !z.depth) z.depth = 1.5; } })}></button>{/each}</div>
     {/if}
     <div class="row">
       <b>{title}</b>
@@ -52,7 +68,14 @@
         <button aria-pressed={picker === 'floor'} onclick={() => (picker = picker === 'floor' ? null : 'floor')}><i style={`background:${MATERIALS.find((m) => m.id === room.material)?.color}`}></i>{t('Sol')}</button>
         <button aria-pressed={picker === 'color'} onclick={() => (picker = picker === 'color' ? null : 'color')}><i style={`background:${room.color}`}></i>{t('Couleur')}</button>
       {/if}
-      {#if ref?.kind !== 'dim' && ref?.kind !== 'note'}<button onclick={() => app.duplicateSelection()}><Copy size={17} />{t('Copier')}</button>{/if}
+      {#if plot}
+        <button aria-pressed={picker === 'surface'} onclick={() => (picker = picker === 'surface' ? null : 'surface')}><i style={`background:${outdoorSurfaceInfo(plot.surface).color}`}></i>{t('Sol')}</button>
+        <button onclick={() => app.commit((p) => void fencePlotPerimeter(p, 'fence', app.drawStatus))}><Fence size={17} />{t('Clôturer')}</button>
+      {/if}
+      {#if zone}
+        <button aria-pressed={picker === 'surface'} onclick={() => (picker = picker === 'surface' ? null : 'surface')}><i style={`background:${outdoorSurfaceInfo(zone.surface).color}`}></i>{t('Sol')}</button>
+      {/if}
+      {#if ref?.kind !== 'dim' && ref?.kind !== 'note' && ref?.kind !== 'plot'}<button onclick={() => app.duplicateSelection()}><Copy size={17} />{t('Copier')}</button>{/if}
       <button onclick={details}><SlidersHorizontal size={17} />{t('Détails')}</button>
       <button class="danger" onclick={() => editor.eraseSelection()}><Trash2 size={17} />{t('Supprimer')}</button>
     </div>

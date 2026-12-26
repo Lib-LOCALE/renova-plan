@@ -1,6 +1,7 @@
-import { catalogEntry, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from './catalog';
+import { catalogEntry, isOutdoorWall, OPENING_DEFAULTS, ROOM_CHIPS, WALL_DEFAULTS } from './catalog';
 import {
   add,
+  bounds,
   boxCorners,
   dist,
   mul,
@@ -13,7 +14,7 @@ import {
   wallLength,
   wallNormal,
 } from './geometry';
-import type { FloorMaterial, Item, Opening, OpeningKind, Phase, Project, Pt, Ref, Room, Stair, Status, Wall, WallKind } from './types';
+import type { FloorMaterial, Item, Opening, OpeningKind, OutdoorSurface, OutdoorZone, Phase, Plot, Project, Pt, Ref, Room, Stair, Status, Wall, WallKind } from './types';
 import { uid } from './types';
 import { findFreeOpeningOffset } from './physics';
 
@@ -29,12 +30,14 @@ export function addWall(
   status: Status = 'existing',
   extra: Partial<Wall> = {},
 ): Wall {
+  const def = WALL_DEFAULTS[kind];
   const wall: Wall = {
     id: uid('w'),
     level,
     a: roundPt(a),
     b: roundPt(b),
-    thickness: WALL_DEFAULTS[kind].thickness,
+    thickness: def.thickness,
+    ...(def.height !== undefined ? { height: def.height } : {}),
     kind,
     status,
     ...extra,
@@ -207,21 +210,41 @@ function applyWallMoves(p: Project, level: string, requests: Map<string, { da?: 
   followRooms(p, level, moves, before);
 }
 
+/** Toitures posées avec une annexe : elles épousent exactement le contour de la pièce. */
+function roofsOf(p: Project, r: Room) {
+  const b = bounds(r.points);
+  const same = (m: number, n: number) => Math.abs(m - n) < 0.02;
+  return p.roofs.filter((t) => t.level === r.level && same(t.x, b.minX) && same(t.y, b.minY) && same(t.w, b.w) && same(t.d, b.h));
+}
+
+/** Applique un déplacement puis recale les toitures d'annexes sur leur pièce. */
+function keepRoofs(p: Project, move: () => void) {
+  const pairs = p.rooms.flatMap((r) => roofsOf(p, r).map((t) => [t.id, r.id]));
+  move();
+  for (const [roofId, roomId] of pairs) {
+    const t = p.roofs.find((x) => x.id === roofId);
+    const r = p.rooms.find((x) => x.id === roomId);
+    if (!t || !r) continue;
+    const b = bounds(r.points);
+    Object.assign(t, { x: b.minX, y: b.minY, w: b.w, d: b.h });
+  }
+}
+
 export function moveWall(p: Project, id: string, delta: Pt) {
   const w = p.walls.find((x) => x.id === id);
-  if (w) applyWallMoves(p, w.level, new Map([[id, { da: delta, db: delta }]]));
+  if (w) keepRoofs(p, () => applyWallMoves(p, w.level, new Map([[id, { da: delta, db: delta }]])));
 }
 
 export function moveWallEnd(p: Project, id: string, end: 'a' | 'b', to: Pt) {
   const w = p.walls.find((x) => x.id === id);
   if (!w) return;
   const delta = sub(to, w[end]);
-  applyWallMoves(p, w.level, new Map([[id, end === 'a' ? { da: delta } : { db: delta }]]));
+  keepRoofs(p, () => applyWallMoves(p, w.level, new Map([[id, end === 'a' ? { da: delta } : { db: delta }]])));
 }
 
 export function moveRoomVertex(p: Project, id: string, index: number, to: Pt) {
   const r = p.rooms.find((x) => x.id === id);
-  if (r) r.points[index] = roundPt(to);
+  if (r) keepRoofs(p, () => void (r.points[index] = roundPt(to)));
 }
 
 /** Déplace un côté de pièce et le mur qui le borde. */
@@ -243,8 +266,10 @@ export function moveRoomEdge(p: Project, id: string, index: number, delta: Pt) {
   if (wall) moveWall(p, wall.id, shift);
   const fresh = p.rooms.find((x) => x.id === id)!;
   if (!wall) {
-    fresh.points[index] = roundPt(add(a, shift));
-    fresh.points[j] = roundPt(add(b, shift));
+    keepRoofs(p, () => {
+      fresh.points[index] = roundPt(add(a, shift));
+      fresh.points[j] = roundPt(add(b, shift));
+    });
   }
 }
 
@@ -265,7 +290,137 @@ export function moveRoom(p: Project, id: string, delta: Pt) {
       item.y = round(item.y + delta.y);
     }
   }
-  r.points = r.points.map((v) => roundPt(add(v, delta)));
+  keepRoofs(p, () => void (r.points = r.points.map((v) => roundPt(add(v, delta)))));
+}
+
+export function setPlot(p: Project, points: Pt[], surface: OutdoorSurface = 'grass', name?: string): Plot {
+  const plot: Plot = {
+    points: points.map(roundPt),
+    surface,
+    ...(name ? { name } : {}),
+  };
+  p.plot = plot;
+  return plot;
+}
+
+/** Points du bâti d'un niveau, sans clôtures ni jardin. */
+export function builtPoints(p: Project, level: string): Pt[] {
+  return [
+    ...p.walls.filter((w) => w.level === level && !isOutdoorWall(w.kind)).flatMap((w) => [w.a, w.b]),
+    ...p.rooms.filter((r) => r.level === level).flatMap((r) => r.points),
+  ];
+}
+
+/** Crée ou recadre la parcelle autour du bâti du rez-de-chaussée. */
+export function wrapPlotAroundHouse(p: Project, margins = { north: 8, south: 6, east: 4, west: 4 }): Plot {
+  const ground = p.levels[0]?.id ?? 'l0';
+  const pts = builtPoints(p, ground);
+  const surface = p.plot?.surface ?? 'grass';
+  const name = p.plot?.name;
+  if (!pts.length) return setPlot(p, rectPoints(-6, -9.5, 20, 25), surface, name);
+  const b = bounds(pts);
+  const snapHalf = (v: number) => Math.round(v * 2) / 2;
+  const x0 = snapHalf(b.minX - margins.west);
+  const y0 = snapHalf(b.minY - margins.north);
+  const x1 = snapHalf(b.maxX + margins.east);
+  const y1 = snapHalf(b.maxY + margins.south);
+  return setPlot(p, rectPoints(x0, y0, Math.max(4, x1 - x0), Math.max(4, y1 - y0)), surface, name);
+}
+
+export function fencePlotPerimeter(p: Project, kind: WallKind = 'fence', status: Status = 'new'): Wall[] {
+  if (!p.plot || p.plot.points.length < 3) return [];
+  const level = p.levels[0]?.id ?? 'l0';
+  const pts = p.plot.points;
+  const added: Wall[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    if (!isCovered(p, level, a, b)) added.push(addWall(p, level, a, b, kind, status));
+  }
+  return added;
+}
+
+export function movePlot(p: Project, delta: Pt) {
+  if (!p.plot) return;
+  p.plot.points = p.plot.points.map((v) => roundPt(add(v, delta)));
+}
+
+export function movePlotVertex(p: Project, index: number, to: Pt) {
+  if (!p.plot || !p.plot.points[index]) return;
+  p.plot.points[index] = roundPt(to);
+}
+
+export function movePlotEdge(p: Project, index: number, delta: Pt) {
+  if (!p.plot || p.plot.points.length < 3) return;
+  const j = (index + 1) % p.plot.points.length;
+  const a = p.plot.points[index];
+  const b = p.plot.points[j];
+  const e = wallDir({ a, b });
+  const n = { x: -e.y, y: e.x };
+  const shift = mul(n, delta.x * n.x + delta.y * n.y);
+  p.plot.points[index] = roundPt(add(a, shift));
+  p.plot.points[j] = roundPt(add(b, shift));
+}
+
+export function insertPlotVertex(p: Project) {
+  if (!p.plot || p.plot.points.length < 3) return;
+  const pts = p.plot.points;
+  let best = 0;
+  let bestLen = -1;
+  for (let i = 0; i < pts.length; i++) {
+    const l = dist(pts[i], pts[(i + 1) % pts.length]);
+    if (l > bestLen) {
+      bestLen = l;
+      best = i;
+    }
+  }
+  const a = pts[best];
+  const b = pts[(best + 1) % pts.length];
+  pts.splice(best + 1, 0, roundPt({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }));
+}
+
+export function addZone(
+  p: Project,
+  name: string,
+  points: Pt[],
+  surface: OutdoorSurface,
+  status: Status = 'new',
+  extra: Partial<OutdoorZone> = {},
+): OutdoorZone {
+  const zone: OutdoorZone = {
+    id: uid('z'),
+    name,
+    points: points.map(roundPt),
+    surface,
+    status,
+    ...(surface === 'water' ? { depth: 1.5 } : { elevation: 0.02 }),
+    ...extra,
+  };
+  p.zones.push(zone);
+  return zone;
+}
+
+export function moveZone(p: Project, id: string, delta: Pt) {
+  const z = p.zones.find((x) => x.id === id);
+  if (z) z.points = z.points.map((v) => roundPt(add(v, delta)));
+}
+
+export function moveZoneVertex(p: Project, id: string, index: number, to: Pt) {
+  const z = p.zones.find((x) => x.id === id);
+  if (z && z.points[index]) z.points[index] = roundPt(to);
+}
+
+export function moveZoneEdge(p: Project, id: string, index: number, delta: Pt) {
+  const z = p.zones.find((x) => x.id === id);
+  if (!z || z.points.length < 3) return;
+  const j = (index + 1) % z.points.length;
+  const a = z.points[index];
+  const b = z.points[j];
+  const e = wallDir({ a, b });
+  const n = { x: -e.y, y: e.x };
+  const shift = mul(n, delta.x * n.x + delta.y * n.y);
+  z.points[index] = roundPt(add(a, shift));
+  z.points[j] = roundPt(add(b, shift));
 }
 
 export function moveRef(p: Project, ref: Ref, delta: Pt, phase: Phase = 'after') {
@@ -275,6 +430,8 @@ export function moveRef(p: Project, ref: Ref, delta: Pt, phase: Phase = 'after')
   };
   if (ref.kind === 'wall') moveWall(p, ref.id, delta);
   else if (ref.kind === 'room') moveRoom(p, ref.id, delta);
+  else if (ref.kind === 'plot') movePlot(p, delta);
+  else if (ref.kind === 'zone') moveZone(p, ref.id, delta);
   else if (ref.kind === 'item') box(p.items.find((e) => e.id === ref.id)!);
   else if (ref.kind === 'stair') box(p.stairs.find((e) => e.id === ref.id)!);
   else if (ref.kind === 'note') box(p.notes.find((e) => e.id === ref.id)!);
@@ -297,13 +454,18 @@ export function deleteRefs(p: Project, refs: Ref[]) {
   const walls = ids('wall');
   const openings = ids('opening');
   const rooms = ids('room');
+  const zones = ids('zone');
   const items = ids('item');
   const stairs = ids('stair');
   const dims = ids('dim');
   const notes = ids('note');
+  if (refs.some((r) => r.kind === 'plot')) p.plot = undefined;
+  const roofs = new Set(p.rooms.filter((r) => rooms.has(r.id)).flatMap((r) => roofsOf(p, r).map((t) => t.id)));
+  p.roofs = p.roofs.filter((e) => !roofs.has(e.id));
   p.walls = p.walls.filter((e) => !walls.has(e.id));
   p.openings = p.openings.filter((e) => !openings.has(e.id) && !walls.has(e.wall));
   p.rooms = p.rooms.filter((e) => !rooms.has(e.id));
+  p.zones = p.zones.filter((e) => !zones.has(e.id));
   p.items = p.items.filter((e) => !items.has(e.id));
   p.stairs = p.stairs.filter((e) => !stairs.has(e.id));
   p.dims = p.dims.filter((e) => !dims.has(e.id));
@@ -324,6 +486,11 @@ export function duplicateRefs(p: Project, refs: Ref[], offset: Pt = { x: 0.3, y:
       const c = { ...structuredClone(e), id: uid('r'), points: e.points.map(shift), name: `${e.name} 2` };
       p.rooms.push(c);
       out.push({ kind: 'room', id: c.id });
+    } else if (r.kind === 'zone') {
+      const e = p.zones.find((x) => x.id === r.id)!;
+      const c = { ...structuredClone(e), id: uid('z'), points: e.points.map(shift), name: `${e.name} 2` };
+      p.zones.push(c);
+      out.push({ kind: 'zone', id: c.id });
     } else if (r.kind === 'item') {
       const e = p.items.find((x) => x.id === r.id)!;
       const c = { ...e, id: uid('i'), x: e.x + offset.x, y: e.y + offset.y };
@@ -348,7 +515,7 @@ export function duplicateRefs(p: Project, refs: Ref[], offset: Pt = { x: 0.3, y:
 export function setStatus(p: Project, refs: Ref[], status: Status) {
   for (const r of refs) {
     const list: { id: string; status?: Status }[] | null =
-      r.kind === 'wall' ? p.walls : r.kind === 'opening' ? p.openings : r.kind === 'room' ? p.rooms : r.kind === 'item' ? p.items : r.kind === 'stair' ? p.stairs : null;
+      r.kind === 'wall' ? p.walls : r.kind === 'opening' ? p.openings : r.kind === 'room' ? p.rooms : r.kind === 'zone' ? p.zones : r.kind === 'item' ? p.items : r.kind === 'stair' ? p.stairs : null;
     const e = list?.find((x) => x.id === r.id);
     if (e) e.status = status;
   }
@@ -359,5 +526,9 @@ export function levelBounds(p: Project, level?: string) {
   for (const w of p.walls) if (!level || w.level === level) pts.push(w.a, w.b);
   for (const r of p.rooms) if (!level || r.level === level) pts.push(...r.points);
   for (const i of p.items) if (!level || i.level === level) pts.push(...boxCorners(i));
+  if (!level || level === p.levels[0]?.id) {
+    if (p.plot) pts.push(...p.plot.points);
+    for (const z of p.zones ?? []) pts.push(...z.points);
+  }
   return pts;
 }

@@ -191,3 +191,32 @@ test('exports réels (SVG, PNG 3D, CSV) et dossier pour artisans', async ({ page
 
   expect(errors).toEqual([]);
 });
+
+test('maison avec jardin : parcelle, piscine, clôtures et vue 3D Extérieur', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+
+  await page.locator('header [aria-label="Menu"]').click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: /Maison avec jardin/ }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page.locator('svg.pl polygon.plot')).toBeVisible();
+  await expect(page.locator('svg.pl polygon.zn.water')).toBeVisible();
+  await expect(page.locator('svg.pl polygon.wl.low-wall').first()).toBeVisible();
+
+  await page.locator('header button', { hasText: 'Pièces' }).click();
+  await expect(page.locator('aside', { hasText: 'Terrain & Extérieur' })).toBeVisible();
+  await page.locator('aside .chip', { hasText: 'Piscine 8×4' }).click();
+  await expect(page.locator('aside .chip', { hasText: 'Piscine 8×4' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.locator('[aria-label="Affichage"]').getByRole('button', { name: '3D' }).click();
+  await expect(page.locator('.v3 canvas')).toBeVisible();
+  await expect(page.locator('.v3 .fail')).toHaveCount(0);
+  await page.locator('[aria-label="Vue 3D"]').getByRole('button', { name: 'Extérieur' }).click();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+  expect(errors).toEqual([]);
+});

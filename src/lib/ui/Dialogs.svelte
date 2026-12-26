@@ -23,9 +23,10 @@
   const KEYS: [string, string][] = [
     ['Glisser un objet', 'Le déplacer'], ['Glisser le vide', 'Tourner ou déplacer la vue'], ['Clic droit + glisser', 'Déplacer la vue en 3D'], ['Molette', 'Zoomer'], ['R', 'Tourner l’objet'], ['Suppr', 'Supprimer'], ['Échap', 'Annuler l’action en cours'], ['Ctrl+Z · Ctrl+Y', 'Annuler, rétablir'], ['Ctrl+D', 'Copier'], ['Ctrl+S', 'Enregistrer'], ['1 · 2 · 3', '3D, plan, les deux'], ['Maj + glisser', 'Sélectionner plusieurs objets'],
   ];
-  const STARTS: { id: 'blank' | 'flat'; title: string; text: string }[] = [
+  const STARTS: { id: 'blank' | 'flat' | 'house'; title: string; text: string }[] = [
     { id: 'blank', title: 'Plan vierge', text: 'Partez d’une grille, d’un relevé ou d’une photo de croquis.' },
     { id: 'flat', title: 'Appartement T2', text: 'Un niveau simple pour tester un réaménagement.' },
+    { id: 'house', title: 'Maison avec jardin', text: 'Parcelle, garage, terrasse, piscine, clôtures et arbres.' },
   ];
   const PHASES: Phase[] = ['before', 'after'];
   function print() {
@@ -81,6 +82,15 @@
       <table><thead><tr><th>{t('Niveau')}</th><th>{t('Pièce')}</th><th>{t('État')}</th><th class="n">m²</th></tr></thead>
         <tbody>{#each app.project.rooms as r}<tr><td>{app.project.levels.find((l) => l.id === r.level)?.name}</td><td>{r.name}</td><td>{r.status === 'new' ? t('À créer') : r.status === 'demolish' ? t('À démolir') : t('Existant')}</td><td class="n">{polygonArea(r.points).toFixed(2).replace('.', ',')}</td></tr>{/each}</tbody>
       </table>
+      {#if app.project.plot || app.project.zones?.length}
+        <h2>{t('Terrain & Extérieur')}</h2>
+        <table><thead><tr><th>{t('Élément')}</th><th>{t('État')}</th><th class="n">m²</th></tr></thead>
+          <tbody>
+            {#if app.project.plot}<tr><td>{app.project.plot.name ?? t('Parcelle')}</td><td>{t('Existant')}</td><td class="n">{polygonArea(app.project.plot.points).toFixed(2).replace('.', ',')}</td></tr>{/if}
+            {#each app.project.zones ?? [] as z}<tr><td>{z.name}</td><td>{z.status === 'new' ? t('À créer') : z.status === 'demolish' ? t('À démolir') : t('Existant')}</td><td class="n">{polygonArea(z.points).toFixed(2).replace('.', ',')}</td></tr>{/each}
+          </tbody>
+        </table>
+      {/if}
       {#if shopping.length}
         <h2>{t('Équipements à acheter')}</h2>
         <table><thead><tr><th>{t('Article')}</th><th class="n">{t('Quantité')}</th><th class="n">{t('Prix')}</th><th class="n">{t('Total')}</th></tr></thead>

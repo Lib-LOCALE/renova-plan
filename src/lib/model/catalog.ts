@@ -1,9 +1,10 @@
-import type { FloorMaterial, Opening, OpeningKind, WallKind } from './types';
+import type { FloorMaterial, Opening, OpeningKind, OutdoorSurface, WallKind } from './types';
 import { CATALOG_ELEC } from './catalog-elec';
 import { CATALOG_KITCHEN } from './catalog-kitchen';
 import { CATALOG_BATH } from './catalog-bath';
 import { CATALOG_IKEA } from './catalog-ikea';
 import { CATALOG_MORE } from './catalog-more';
+import { CATALOG_GARDEN } from './catalog-garden';
 import { PALETTES, type Finish, type PaletteId } from './finishes';
 
 export interface CatalogEntry {
@@ -11,7 +12,7 @@ export interface CatalogEntry {
   /** Dessin 2D/3D d'un autre article à réutiliser aux dimensions de celui-ci. */
   shape?: string;
   label: string;
-  group: 'Mes meubles' | 'Séjour' | 'Cuisine' | 'Chambre' | 'Bain' | 'Bureau' | 'Électricité' | 'Technique';
+  group: 'Mes meubles' | 'Séjour' | 'Cuisine' | 'Chambre' | 'Bain' | 'Bureau' | 'Électricité' | 'Technique' | 'Jardin';
   sub?: string;
   brand?: string;
   palette?: PaletteId;
@@ -21,6 +22,8 @@ export interface CatalogEntry {
   elevation?: number;
   mount?: 'floor' | 'wall' | 'ceiling';
   free?: boolean;
+  /** Structure couvrante (pergola, carport, parasol) : autorise le passage d'objets dessous. */
+  canopy?: boolean;
   note?: string;
   cost: number;
   color: string;
@@ -96,6 +99,7 @@ export const CATALOG: CatalogEntry[] = [
   { kind: 'radiator', label: 'Radiateur', group: 'Technique', sub: 'Chauffage', w: 0.9, d: 0.12, h: 0.6, elevation: 0.14, mount: 'wall', cost: 260, color: '#eceded' },
   { kind: 'stove', label: 'Poêle', group: 'Technique', sub: 'Chauffage', w: 0.55, d: 0.5, h: 1.1, cost: 1850, color: '#2b2d30' },
   ...more('Technique'),
+  ...CATALOG_GARDEN,
 ];
 
 const BY_KIND = new Map(CATALOG.map((c) => [c.kind, c]));
@@ -113,7 +117,7 @@ export const catalogFinishes = (kind: string): Finish[] => {
 };
 export const isElectrical = (kind: string) => kind.startsWith('elec-') || kind === 'panel';
 export const itemElevation = (it: { kind: string; elevation?: number }) => it.elevation ?? catalogEntry(it.kind).elevation ?? 0;
-export const CATALOG_GROUPS = ['Mes meubles', 'Séjour', 'Cuisine', 'Chambre', 'Bain', 'Bureau', 'Électricité', 'Technique'] as const;
+export const CATALOG_GROUPS = ['Mes meubles', 'Séjour', 'Cuisine', 'Chambre', 'Bain', 'Bureau', 'Électricité', 'Technique', 'Jardin'] as const;
 
 export const OPENING_DEFAULTS: Record<OpeningKind, Pick<Opening, 'width' | 'height' | 'sill'> & { label: string }> = {
   door: { label: 'Porte', width: 0.83, height: 2.04, sill: 0 },
@@ -125,17 +129,38 @@ export const OPENING_DEFAULTS: Record<OpeningKind, Pick<Opening, 'width' | 'heig
   window: { label: 'Fenêtre', width: 1.2, height: 1.25, sill: 0.9 },
   'french-window': { label: 'Porte-fenêtre', width: 1.4, height: 2.15, sill: 0 },
   'bay-window': { label: 'Baie vitrée', width: 2.15, height: 2.15, sill: 0 },
+  gate: { label: 'Portail battant', width: 3.5, height: 1.5, sill: 0 },
+  'sliding-gate': { label: 'Portail coulissant', width: 3.5, height: 1.5, sill: 0 },
+  wicket: { label: 'Portillon', width: 1.0, height: 1.5, sill: 0 },
 };
 
-export const isDoorKind = (k: OpeningKind) => !['window', 'french-window', 'bay-window'].includes(k);
 export const isGlazedKind = (k: OpeningKind) => ['window', 'french-window', 'bay-window'].includes(k);
+export const isGateKind = (k: OpeningKind) => k === 'gate' || k === 'sliding-gate' || k === 'wicket';
+export const isDoorKind = (k: OpeningKind) => !isGlazedKind(k) && !isGateKind(k);
 
-export const WALL_DEFAULTS: Record<WallKind, { label: string; thickness: number }> = {
+export const WALL_DEFAULTS: Record<WallKind, { label: string; thickness: number; height?: number }> = {
   exterior: { label: 'Mur extérieur', thickness: 0.25 },
   bearing: { label: 'Mur porteur', thickness: 0.2 },
   partition: { label: 'Cloison', thickness: 0.1 },
   party: { label: 'Mur mitoyen', thickness: 0.25 },
+  'low-wall': { label: 'Murette', thickness: 0.2, height: 0.9 },
+  fence: { label: 'Clôture', thickness: 0.08, height: 1.5 },
+  hedge: { label: 'Haie', thickness: 0.5, height: 1.6 },
 };
+
+export const isOutdoorWall = (k: WallKind) => k === 'low-wall' || k === 'fence' || k === 'hedge';
+
+export const OUTDOOR_SURFACES: { id: OutdoorSurface; label: string; code: string; color: string; planColor: string }[] = [
+  { id: 'grass', label: 'Pelouse', code: 'EXT 01', color: '#8fa977', planColor: '#cfe0ba' },
+  { id: 'wood-deck', label: 'Terrasse bois', code: 'EXT 02', color: '#b08458', planColor: '#dfc3a3' },
+  { id: 'stone', label: 'Terrasse pierre', code: 'EXT 03', color: '#d4cbb9', planColor: '#e5dfd2' },
+  { id: 'gravel', label: 'Gravier', code: 'EXT 04', color: '#c9c4b8', planColor: '#dedbd2' },
+  { id: 'asphalt', label: 'Allée enrobé', code: 'EXT 05', color: '#5b6168', planColor: '#c3c7cc' },
+  { id: 'paving', label: 'Pavés', code: 'EXT 06', color: '#96928b', planColor: '#d1cec8' },
+  { id: 'soil', label: 'Potager / Massif', code: 'EXT 07', color: '#7a5d43', planColor: '#c7b29c' },
+  { id: 'water', label: 'Piscine', code: 'EXT 08', color: '#38b6d4', planColor: '#8ad4e8' },
+];
+export const outdoorSurfaceInfo = (s: OutdoorSurface) => OUTDOOR_SURFACES.find((x) => x.id === s) ?? OUTDOOR_SURFACES[0];
 
 export const MATERIALS: { id: FloorMaterial; label: string; code: string; color: string }[] = [
   { id: 'oak', label: 'Parquet chêne', code: 'SOL 01', color: '#c99f6e' },

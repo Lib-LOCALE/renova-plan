@@ -154,6 +154,112 @@ const PAINTERS: Record<string, { size: number; paint: Paint }> = {
       }
     },
   },
+  'wood-deck': {
+    size: 1.8,
+    paint(g, s, r) {
+      const rows = 10;
+      const h = s / rows;
+      for (let y = 0; y < rows; y++) {
+        g.fillStyle = shade([172, 128, 84], 0.88 + r() * 0.22);
+        g.fillRect(0, y * h, s, h);
+        g.fillStyle = 'rgba(55,34,18,.55)';
+        g.fillRect(0, y * h, s, 3);
+        g.strokeStyle = 'rgba(70,45,22,.16)';
+        for (let i = 0; i < 6; i++) {
+          const yy = y * h + 6 + r() * (h - 10);
+          g.beginPath();
+          g.moveTo(0, yy);
+          g.lineTo(s, yy + (r() - 0.5) * 4);
+          g.stroke();
+        }
+        const joint = r() * s;
+        g.fillStyle = 'rgba(55,34,18,.4)';
+        g.fillRect(joint, y * h, 2, h);
+      }
+    },
+  },
+  stone: { size: 1.8, paint: (g, s, r) => tiles(g, s, r, 3, [212, 203, 185], '#a9a192') },
+  gravel: {
+    size: 1.2,
+    paint(g, s, r) {
+      g.fillStyle = '#c4beb2';
+      g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 4200; i++) {
+        const k = 0.72 + r() * 0.45;
+        g.fillStyle = shade([190, 185, 174], k);
+        const rx = 2 + r() * 5;
+        const ry = 2 + r() * 4;
+        g.fillRect(r() * s, r() * s, rx, ry);
+      }
+    },
+  },
+  asphalt: {
+    size: 2.0,
+    paint(g, s, r) {
+      g.fillStyle = '#585e65';
+      g.fillRect(0, 0, s, s);
+      speckle(g, s, r, 9000, 0.14, 2.5);
+    },
+  },
+  paving: {
+    size: 1.2,
+    paint(g, s, r) {
+      g.fillStyle = '#6f6c66';
+      g.fillRect(0, 0, s, s);
+      const rows = 6;
+      const cols = 4;
+      const h = s / rows;
+      const w = s / cols;
+      for (let y = 0; y < rows; y++) {
+        const off = y % 2 ? w / 2 : 0;
+        for (let x = -1; x <= cols; x++) {
+          g.fillStyle = shade([156, 152, 144], 0.88 + r() * 0.22);
+          g.fillRect(x * w + off + 3, y * h + 3, w - 6, h - 6);
+        }
+      }
+      speckle(g, s, r, 1200, 0.06);
+    },
+  },
+  soil: {
+    size: 1.5,
+    paint(g, s, r) {
+      g.fillStyle = '#6d523a';
+      g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 4500; i++) {
+        g.fillStyle = shade([96, 70, 48], 0.65 + r() * 0.6);
+        g.fillRect(r() * s, r() * s, 2 + r() * 5, 2 + r() * 4);
+      }
+    },
+  },
+  hedge: {
+    size: 1.0,
+    paint(g, s, r) {
+      g.fillStyle = '#3f6b36';
+      g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 3600; i++) {
+        const v = r();
+        g.fillStyle = v < 0.35 ? '#2f5428' : v < 0.72 ? '#4d7d40' : '#659650';
+        g.beginPath();
+        g.arc(r() * s, r() * s, 3 + r() * 7, 0, Math.PI * 2);
+        g.fill();
+      }
+    },
+  },
+  'pool-tile': {
+    size: 0.9,
+    paint(g, s, r) {
+      g.fillStyle = '#d8eef5';
+      g.fillRect(0, 0, s, s);
+      const n = 8;
+      const c = s / n;
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          g.fillStyle = shade([58, 174, 210], 0.85 + r() * 0.25);
+          g.fillRect(x * c + 2, y * c + 2, c - 4, c - 4);
+        }
+      }
+    },
+  },
 };
 
 function tiles(g: CanvasRenderingContext2D, s: number, r: () => number, n: number, base: [number, number, number], joint: string) {

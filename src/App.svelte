@@ -31,15 +31,20 @@
   let calibration = $state('');
   const est = $derived(computeEstimate(app.project));
   const levelsDesc = $derived([...app.project.levels].reverse());
-  const empty = $derived(!app.project.walls.some((w) => w.level === app.level));
+  const empty = $derived(!app.project.walls.some((w) => w.level === app.level) && !app.project.plot && !(app.project.zones?.length));
   const hint = $derived.by(() => {
     const p = editor.placing;
     if (p?.type === 'opening') return 'Cliquez sur un mur pour la poser · Échap pour terminer';
     if (p?.type === 'room') return 'Cliquez pour poser la pièce · elle s’accroche aux murs voisins';
+    if (p?.type === 'plot') return 'Cliquez pour poser la parcelle · R pour tourner · Échap pour annuler';
+    if (p?.type === 'zone') return 'Cliquez pour poser la zone · R pour tourner · Échap pour annuler';
     if (p?.type === 'floor' || p?.type === 'color') return 'Cliquez sur les pièces à changer · Échap pour terminer';
+    if (p?.type === 'outdoor-surface') return 'Cliquez dans la parcelle ou sur une zone extérieure · Échap pour terminer';
     if (p) return 'Cliquez pour poser · R pour tourner · Échap pour annuler';
     if (app.tool === 'wall') return editor.drafting ? 'Relâchez ou cliquez pour finir · tapez une longueur si besoin' : 'Appuyez et glissez pour tracer le mur';
     if (app.tool === 'room') return 'Appuyez et glissez pour tracer la pièce';
+    if (app.tool === 'plot') return 'Appuyez et glissez pour tracer la parcelle';
+    if (app.tool === 'zone') return 'Appuyez et glissez pour tracer la zone extérieure';
     if (app.tool === 'erase') return 'Cliquez sur ce que vous voulez retirer · Échap pour arrêter';
     if (app.tool === 'measure' || app.tool === 'dim' || app.tool === 'calibrate') return 'Appuyez et glissez entre deux points';
     if (app.tool === 'detect') return 'Cliquez dans un espace fermé par des murs';
@@ -117,8 +122,8 @@
   <header class="top">
     <div class="brand"><img src={logo} alt="" width="26" height="26" /><input aria-label={t('Nom du projet')} value={app.project.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.commit((p) => (p.name = v)); }} /><span class="ver" title={`RenovaPlan v${APP_VERSION}`}>v{APP_VERSION}</span></div>
     <div class="group">
-      <button class="tb" disabled={!app.past.length} onclick={() => app.undo()} title="Ctrl+Z"><Undo2 size={19} /><span>{t('Annuler')}</span></button>
-      <button class="tb" disabled={!app.future.length} onclick={() => app.redo()} title="Ctrl+Y"><Redo2 size={19} /><span>{t('Rétablir')}</span></button>
+      <button class="tb" disabled={!app.past.length} onclick={() => app.undo()} title="Ctrl+Z" aria-label={t('Annuler')}><Undo2 size={19} /><span>{t('Annuler')}</span></button>
+      <button class="tb" disabled={!app.future.length} onclick={() => app.redo()} title="Ctrl+Y" aria-label={t('Rétablir')}><Redo2 size={19} /><span>{t('Rétablir')}</span></button>
     </div>
     <div class="switch" role="group" aria-label={t('Affichage')}>
       <button aria-pressed={app.layout === '3d'} onclick={() => setLayout('3d')}><Box size={17} />3D</button>
@@ -215,9 +220,9 @@
   .shell.drawer { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: 'top top' 'work side' 'build side'; }
   .top { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--shell); color: var(--shell-ink); min-width: 0; }
   .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .brand input { width: 170px; min-height: 34px; background: transparent; border-color: transparent; color: inherit; font-size: 15px; font-weight: 650; }
+  .brand input { flex: 0 1 170px; width: 170px; min-width: 0; min-height: 34px; background: transparent; border-color: transparent; color: inherit; font-size: 15px; font-weight: 650; }
   .brand input:hover, .brand input:focus { background: var(--shell-2); }
-  .ver { font-size: 12px; color: var(--shell-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ver { flex: none; font-size: 12px; color: var(--shell-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .update-ready { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .update-ready:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
   .menu-ver { padding: 4px 8px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
@@ -265,6 +270,7 @@
   .side-body { flex: 1; min-height: 0; overflow: auto; }
   .toast { position: absolute; left: 50%; bottom: 196px; z-index: 70; display: flex; align-items: center; gap: 7px; max-width: 70vw; padding: 9px 14px; color: var(--panel); background: var(--ink); border-radius: 6px; box-shadow: var(--shadow); transform: translateX(-50%); }
   .toast.err { background: var(--st-demolish); color: #fff; }
+  @media (max-width: 1540px) { .group:not(.right) .tb span { display: none; } }
   @media (max-width: 1320px) { .sum { display: none; } .group .tb span { display: none; } .right .save span, .right .update-ready span { display: inline; } }
   @media (max-width: 1160px) { .ver { display: none; } }
   @media (max-width: 1040px) { .brand input { width: 110px; } .switch button { padding: 0 7px; } }

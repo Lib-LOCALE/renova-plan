@@ -9,9 +9,10 @@
     mode?: 'length' | 'raw';
     unit?: string;
     min?: number;
+    max?: number;
     step?: number;
   }
-  let { label, value, onchange, mode = 'length', unit, min = 0, step }: Props = $props();
+  let { label, value, onchange, mode = 'length', unit, min = 0, max, step }: Props = $props();
   const cm = $derived(mode === 'length' && app.project.dimUnit === 'cm');
   const factor = $derived(cm ? 100 : 1);
   const shown = $derived(mode === 'length' ? +(value * factor).toFixed(cm ? 1 : 3) : +value.toFixed(2));
@@ -19,7 +20,7 @@
 
   function commit(e: Event & { currentTarget: HTMLInputElement }) {
     const v = parseFloat(e.currentTarget.value.replace(',', '.'));
-    if (Number.isFinite(v) && v / factor >= min) onchange(v / factor);
+    if (Number.isFinite(v) && v / factor >= min && (max === undefined || v / factor <= max)) onchange(v / factor);
     else e.currentTarget.value = String(shown);
   }
 </script>

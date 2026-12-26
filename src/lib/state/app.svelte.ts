@@ -2,14 +2,14 @@ import { estimateCsv } from '../model/estimate';
 import { parseProject } from '../model/migrate';
 import { deleteRefs, duplicateRefs, setStatus } from '../model/ops';
 import { duplicateBeside } from '../model/place';
-import { blankProject, sampleFlat } from '../model/templates';
-import type { Item, Phase, Project, Ref, Status, WallKind } from '../model/types';
+import { blankProject, sampleFlat, sampleHouseWithGarden } from '../model/templates';
+import type { Item, OutdoorSurface, Phase, Project, Ref, Status, WallKind } from '../model/types';
 import { uid } from '../model/types';
 import { standaloneSvg } from '../plan/markup';
 import { t } from './i18n.svelte';
 import { dataUrlBytes, exportFile, openProjectFile, saveProjectFile } from './platform';
 
-export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'dim' | 'note' | 'measure' | 'calibrate';
+export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'dim' | 'note' | 'measure' | 'calibrate' | 'plot' | 'zone';
 export type ViewLayout = 'plan' | 'split' | '3d';
 export type Panel = 'props' | 'rooms' | 'budget';
 export type Theme = 'light' | 'dark' | 'dracula';
@@ -73,6 +73,7 @@ class AppState {
   panel = $state<Panel | null>(null);
   tool = $state<Tool>('select');
   wallKind = $state<WallKind>('partition');
+  zoneSurface = $state<OutdoorSurface>('wood-deck');
   drawStatus = $state<Status>('new');
   selection = $state.raw<Ref[]>([]);
   hoverRoom = $state<string | null>(null);
@@ -216,7 +217,8 @@ class AppState {
   private dropMissing() {
     const p = this.project;
     const has = (r: Ref) => {
-      const list: { id: string }[] = { wall: p.walls, opening: p.openings, room: p.rooms, item: p.items, stair: p.stairs, dim: p.dims, note: p.notes }[r.kind];
+      if (r.kind === 'plot') return !!p.plot;
+      const list: { id: string }[] = { wall: p.walls, opening: p.openings, room: p.rooms, zone: p.zones ?? [], item: p.items, stair: p.stairs, dim: p.dims, note: p.notes }[r.kind];
       return list.some((e) => e.id === r.id);
     };
     this.selection = this.selection.filter(has);
@@ -274,9 +276,10 @@ class AppState {
     return !this.dirty || window.confirm(t('Abandonner les modifications non enregistrées du projet actuel ?'));
   }
 
-  async newFrom(kind: 'blank' | 'flat') {
+  async newFrom(kind: 'blank' | 'flat' | 'house') {
     if (!(await this.canReplaceProject())) return;
-    this.adopt(localized(kind === 'blank' ? blankProject() : sampleFlat()));
+    const sample = kind === 'blank' ? blankProject() : kind === 'flat' ? sampleFlat() : sampleHouseWithGarden();
+    this.adopt(localized(sample));
     this.dialog = null;
     this.tool = 'select';
   }
