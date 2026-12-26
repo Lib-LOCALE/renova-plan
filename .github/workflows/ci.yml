@@ -30,6 +30,9 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: Installer Chromium (Playwright)
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
 
   desktop:
     name: Application Tauri

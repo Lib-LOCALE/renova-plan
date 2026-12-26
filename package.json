@@ -1,7 +1,7 @@
 {
   "name": "renova-plan",
   "private": true,
-  "version": "26.12.9",
+  "version": "26.12.10",
   "type": "module",
   "description": "Plans 2D, maquette 3D et chiffrage de rénovation, hors ligne",
   "license": "MIT",
@@ -11,6 +11,7 @@
     "build:single": "vite build --mode single",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tauri-apps/cli": "^2.12.5",
     "@types/three": "^0.187.0",
