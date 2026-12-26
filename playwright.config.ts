@@ -7,6 +7,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:1420',
+    locale: 'fr-FR',
     viewport: { width: 1440, height: 900 },
     acceptDownloads: true,
     launchOptions: {
