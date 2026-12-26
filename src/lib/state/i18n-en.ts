@@ -1,5 +1,6 @@
 export const EN: Record<string, string> = {
   'Mise à jour': 'Update', 'l’application redémarre': 'the app is restarting', 'elle s’installera au prochain lancement': 'it will install at the next launch', 'Mise à jour impossible': 'Update failed',
+  'Rechercher une mise à jour': 'Check for updates', 'Vérification…': 'Checking…', 'Vérification impossible': 'Update check failed', 'à jour': 'up to date', 'prête à installer': 'ready to install', 'Mettre à jour': 'Update', 'Installer la mise à jour': 'Install update', Installer: 'Install', 'Des modifications ne sont pas enregistrées. Redémarrer pour installer la mise à jour ?': 'You have unsaved changes. Restart to install the update?', 'Les mises à jour automatiques fonctionnent dans l’application bureau.': 'Automatic updates work in the desktop app.',
   'Abandonner les modifications non enregistrées du projet actuel ?': 'Discard unsaved changes to the current project?',
   '2 pans': 'Gable', 'À affecter': 'Unassigned', 'À chiffrer': 'To price', 'À créer': 'New', 'À démolir': 'Demolish', 'À vérifier': 'To check', Accrochage: 'Snapping',
   'Afficher le mobilier': 'Show furniture', 'Afficher les cotes': 'Show dimensions', 'Afficher les noms': 'Show names', Aide: 'Help', Aides: 'Grants', Ajouter: 'Add', 'Ajouter un niveau': 'Add a level',

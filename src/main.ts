@@ -5,10 +5,10 @@ import './app.css';
 
 import { app } from './lib/state/app.svelte';
 import { editor } from './lib/state/editor.svelte';
-import { updateAtLaunch } from './lib/state/update';
+import { updater } from './lib/state/update.svelte';
 
 if (import.meta.env.DEV) Object.assign(window, { renova: app, renovaEditor: editor });
 
-void updateAtLaunch();
+updater.startAuto();
 
 export default mount(App, { target: document.getElementById('app')! });

@@ -25,6 +25,11 @@ test('plan 2D vierge, glisser-déposer d’une pièce, annuler et rétablir', as
 
   const planSvg = page.locator('svg.pl');
   await expect(planSvg).toBeVisible();
+  await expect(page.locator('header .ver')).toHaveText(/^v\d{2}\.\d{2}\.\d+/);
+  await page.locator('header [aria-label="Menu"]').click();
+  await expect(page.locator('.menu-ver')).toContainText('RenovaPlan v');
+  await page.locator('header [aria-label="Menu"]').click();
+  await expect(page.locator('.menu-ver')).toBeHidden();
   const svgBox = await planSvg.boundingBox();
   expect(svgBox).not.toBeNull();
   expect(svgBox!.width).toBeGreaterThan(200);
