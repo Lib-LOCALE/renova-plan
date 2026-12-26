@@ -1,16 +1,17 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Armchair, Bath, BedDouble, BrickWall, ChevronLeft, ChevronRight, CookingPot, DoorOpen, Hammer, Lamp, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, ScanSearch, Search, Square, StickyNote, AppWindow, Wrench, X } from '@lucide/svelte';
-  import { CATALOG, MATERIALS, OPENING_DEFAULTS, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
-  import { ROOM_PRESETS } from '../model/place';
-  import type { OpeningKind, WallKind } from '../model/types';
+  import { Armchair, Bath, BedDouble, BrickWall, ChevronLeft, ChevronRight, CookingPot, DoorOpen, Fence, Hammer, Lamp, LandPlot, Layers, MousePointer2, MoveHorizontal, Package, PaintRoller, Pencil, Plug, Ruler, Scan, ScanSearch, Search, Shrub, Square, SquareDashed, StickyNote, AppWindow, Trees, Wrench, X } from '@lucide/svelte';
+  import { CATALOG, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
+  import { fencePlotPerimeter, wrapPlotAroundHouse } from '../model/ops';
+  import { ANNEX_PRESETS, PLOT_PRESETS, ROOM_PRESETS, ZONE_PRESETS } from '../model/place';
+  import type { OpeningKind, OutdoorSurface, WallKind } from '../model/types';
   import { app, type Tool } from '../state/app.svelte';
   import { editor, type Placement } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
   import { surfaceTexture } from '../three/textures';
   import { requestThumbs, type ThumbSource } from '../three/thumbs';
 
-  type Tile = { source?: ThumbSource; mine?: boolean; id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; run?: () => void };
+  type Tile = { source?: ThumbSource; mine?: boolean; id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Armchair; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; zoneSurface?: OutdoorSurface; run?: () => void };
   const items = (g: CatalogEntry['group']): Tile[] =>
     CATALOG.filter((c) => c.group === g).map((c) => ({
       id: c.kind,
@@ -51,6 +52,30 @@
         { id: 's3', label: 'Escalier en U', thumb: 'stair:half', place: { type: 'stair', shape: 'half' } },
       ],
     },
+    {
+      id: 'terrain', label: 'Terrain', icon: LandPlot, tiles: () => [
+        // Parcelle
+        { id: 'draw-plot', label: 'Parcelle libre', note: 'Glisser', sub: 'Parcelle', icon: SquareDashed, tool: 'plot' },
+        { id: 'wrap-plot', label: 'Autour de la maison', note: 'Auto', sub: 'Parcelle', icon: Scan, run: () => { app.commit((p) => void wrapPlotAroundHouse(p)); app.select([{ kind: 'plot', id: 'plot' }]); } },
+        ...PLOT_PRESETS.map((pl): Tile => ({ id: pl.id, label: pl.name, note: `${pl.w}×${pl.h} m`, sub: 'Parcelle', thumb: `plot:${pl.id}`, place: { type: 'plot', preset: pl } })),
+        // Zones & Piscine
+        { id: 'draw-pool', label: 'Piscine libre', note: 'Glisser', sub: 'Zones & Piscine', icon: Square, tool: 'zone', zoneSurface: 'water' },
+        { id: 'draw-zone', label: 'Terrasse libre', note: 'Glisser', sub: 'Zones & Piscine', icon: Square, tool: 'zone', zoneSurface: 'wood-deck' },
+        ...ZONE_PRESETS.map((z): Tile => ({ id: z.id, label: z.name, note: `${z.w}×${z.h} m`.replaceAll('.', ','), sub: 'Zones & Piscine', thumb: `zone:${z.id}`, place: { type: 'zone', preset: z } })),
+        // Clôtures & Portails
+        { id: 'low-wall', label: 'Murette', note: 'Glisser', sub: 'Clôtures & Portails', icon: BrickWall, tool: 'wall', wall: 'low-wall' },
+        { id: 'fence', label: 'Clôture', note: 'Glisser', sub: 'Clôtures & Portails', icon: Fence, tool: 'wall', wall: 'fence' },
+        { id: 'hedge', label: 'Haie', note: 'Glisser', sub: 'Clôtures & Portails', icon: Shrub, tool: 'wall', wall: 'hedge' },
+        { id: 'fence-plot', label: 'Clôturer la parcelle', note: 'Auto', sub: 'Clôtures & Portails', icon: Fence, run: () => {
+          if (!app.project.plot) return app.notify(t('Créez d’abord une parcelle.'), 'err');
+          app.commit((p) => void fencePlotPerimeter(p, 'fence', app.drawStatus));
+        } },
+        ...openings(['gate', 'sliding-gate', 'wicket']).map((o): Tile => ({ ...o, sub: 'Clôtures & Portails' })),
+        // Garage & Abris
+        ...ANNEX_PRESETS.map((a): Tile => ({ id: a.id, label: a.name, note: `${a.w}×${a.h} m`.replaceAll('.', ','), sub: 'Garage & Abris', thumb: `annex:${a.id}`, place: { type: 'room', preset: a } })),
+      ],
+    },
+    { id: 'garden', label: 'Jardin', icon: Trees, tiles: () => items('Jardin') },
     { id: 'doors', label: 'Portes', icon: DoorOpen, tiles: () => openings(['door', 'double-door', 'sliding-door', 'passage', 'entry-door', 'garage-door']) },
     { id: 'windows', label: 'Fenêtres', icon: AppWindow, tiles: () => openings(['window', 'french-window', 'bay-window']) },
     { id: 'mine', label: 'Mes meubles', icon: Package, tiles: () => [...mine(), ...items('Mes meubles')] },
@@ -63,8 +88,9 @@
     { id: 'tech', label: 'Technique', icon: Wrench, tiles: () => items('Technique') },
     {
       id: 'paint', label: 'Sols et couleurs', icon: PaintRoller, tiles: () => [
-        ...MATERIALS.map((m): Tile => ({ id: m.id, label: m.label, swatch: `url(${material(m.id)})`, place: { type: 'floor', material: m.id } })),
-        ...ROOM_CHIPS.map((c): Tile => ({ id: c.code, label: c.name, swatch: c.color, place: { type: 'color', color: c.color } })),
+        ...MATERIALS.map((m): Tile => ({ id: m.id, label: m.label, sub: 'Intérieur', swatch: `url(${material(m.id)})`, place: { type: 'floor', material: m.id } })),
+        ...ROOM_CHIPS.map((c): Tile => ({ id: c.code, label: c.name, sub: 'Intérieur', swatch: c.color, place: { type: 'color', color: c.color } })),
+        ...OUTDOOR_SURFACES.filter((s) => s.id !== 'water').map((s): Tile => ({ id: `ext-${s.id}`, label: s.label, sub: 'Extérieur', swatch: `url(${material(s.id)})`, place: { type: 'outdoor-surface', surface: s.id } })),
       ],
     },
     {
@@ -142,10 +168,11 @@
     const wanted = tiles.flatMap((x): [string, ThumbSource?][] => (x.thumb ? [[x.thumb, x.source]] : []));
     untrack(() => requestThumbs(wanted, (k, v) => (thumbs[k] = v), () => editor.busy));
   });
-  function setTool(tool: Tool, wall?: WallKind) {
+  function setTool(tool: Tool, wall?: WallKind, zoneSurface?: OutdoorSurface) {
     editor.cancel();
     app.selection = [];
     if (wall) app.wallKind = wall;
+    if (zoneSurface) app.zoneSurface = zoneSurface;
     app.tool = tool;
   }
   function press(tile: Tile, e: PointerEvent) {
@@ -155,10 +182,12 @@
     }
   }
   function click(tile: Tile) {
-    if (tile.tool) setTool(tile.tool, tile.wall);
+    if (tile.tool) setTool(tile.tool, tile.wall, tile.zoneSurface);
     tile.run?.();
   }
-  const on = (tile: Tile) => samePlace(editor.placing, tile.place) || (!!tile.tool && app.tool === tile.tool && (!tile.wall || app.wallKind === tile.wall));
+  const on = (tile: Tile) =>
+    samePlace(editor.placing, tile.place) ||
+    (!!tile.tool && app.tool === tile.tool && (!tile.wall || app.wallKind === tile.wall) && (!tile.zoneSurface || app.zoneSurface === tile.zoneSurface));
 </script>
 
 <section class="build" data-ui aria-label={t('Catalogue')}>

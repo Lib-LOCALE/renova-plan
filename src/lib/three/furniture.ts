@@ -2,6 +2,7 @@ import { itemElevation, shapeOf } from '../model/catalog';
 import { rotatePoint } from '../model/geometry';
 import type { Item, Pt } from '../model/types';
 import { buildElecItem } from './furniture-elec';
+import { buildGardenItem } from './furniture-garden';
 import { buildIkeaItem } from './furniture-ikea';
 import { buildMoreItem } from './furniture-more';
 import { buildRoomItem } from './furniture-rooms';
@@ -69,7 +70,7 @@ export function buildItem(m: Mesher, source: Item, base: number) {
   };
   const base2 = it.color ?? '#bbbbbb';
   const ctx: DrawCtx = { m, it, baseY, w, d, h, hw, hd, color, base2, local, rb, cyl, frontDisc, tone, v3 };
-  if (buildMoreItem(ctx) || buildElecItem(ctx) || buildRoomItem(ctx) || buildIkeaItem(ctx)) return;
+  if (buildGardenItem(ctx) || buildMoreItem(ctx) || buildElecItem(ctx) || buildRoomItem(ctx) || buildIkeaItem(ctx)) return;
   switch (it.kind) {
     case 'sofa':
       rb(-hw, hw, -hd, hd, 0.1, 0.36, color, 0.08);

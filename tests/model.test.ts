@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { computeEstimate, estimateCsv } from '../src/lib/model/estimate';
-import { detectRoom, polygonArea, rectPoints, solidSpans, boxCorners } from '../src/lib/model/geometry';
+import { bounds, detectRoom, polygonArea, rectPoints, solidSpans, boxCorners } from '../src/lib/model/geometry';
 import { parseProject } from '../src/lib/model/migrate';
-import { addBoxedRoom, addOpening, addWall, deleteRefs, moveRef, moveRoomEdge, moveWall, moveWallEnd } from '../src/lib/model/ops';
-import { blankProject, sampleFlat } from '../src/lib/model/templates';
+import { addBoxedRoom, addOpening, addWall, addZone, builtPoints, deleteRefs, fencePlotPerimeter, insertPlotVertex, movePlotEdge, movePlotVertex, moveRef, moveRoomEdge, moveWall, moveWallEnd, setPlot, wrapPlotAroundHouse } from '../src/lib/model/ops';
+import { blankProject, sampleFlat, sampleHouseWithGarden } from '../src/lib/model/templates';
 import { emptyProject, visibleIn } from '../src/lib/model/types';
 import { checkItemCollision } from '../src/lib/model/physics';
-import { eraseRef, placeItem, placeOpening, placeRoom, roomOverlaps, ROOM_PRESETS, rotateRefs } from '../src/lib/model/place';
+import { ANNEX_PRESETS, eraseRef, placeItem, placeOpening, placeRoom, roomOverlaps, ROOM_PRESETS, rotateRefs } from '../src/lib/model/place';
 import { hitTest, snapPoint } from '../src/lib/plan/hit';
 import { planMarkup, standaloneSvg } from '../src/lib/plan/markup';
 import { CATALOG, catalogFinishes } from '../src/lib/model/catalog';
@@ -344,5 +344,138 @@ describe('fichiers et rendu', () => {
     const rug = placeItem(p2, 'l0', 'after', 'ikea-stoense-tapis', { x: 2.5, y: 1.2 }, 'new');
     expect(checkItemCollision(p2, 'l0', 'after', sofa, [sofa.id])).toBeNull();
     expect(checkItemCollision(p2, 'l0', 'after', rug, [rug.id])).toBeNull();
+  });
+});
+
+describe('parcelles, jardin et aménagements extérieurs', () => {
+  it('crée, modifie, insère un sommet et clôture une parcelle sans polluer la surface habitable', () => {
+    const p = sampleFlat();
+    const carrezBefore = computeEstimate(p).carrezArea;
+    const plot = wrapPlotAroundHouse(p, { north: 5, south: 5, east: 3, west: 3 });
+    expect(plot.points).toHaveLength(4);
+    expect(polygonArea(plot.points)).toBeGreaterThan(150);
+
+    const areaBefore = polygonArea(plot.points);
+    movePlotEdge(p, 1, { x: 2, y: 0 });
+    expect(polygonArea(p.plot!.points)).toBeGreaterThan(areaBefore);
+
+    movePlotVertex(p, 0, { x: -4, y: -6 });
+    expect(p.plot!.points[0]).toEqual({ x: -4, y: -6 });
+
+    insertPlotVertex(p);
+    expect(p.plot!.points).toHaveLength(5);
+
+    const added = fencePlotPerimeter(p, 'fence', 'new');
+    expect(added.length).toBe(5);
+    expect(added[0].height).toBe(1.5);
+
+    const est = computeEstimate(p);
+    expect(est.carrezArea).toBeCloseTo(carrezBefore, 3);
+    expect(est.plotArea).toBeCloseTo(polygonArea(p.plot!.points), 2);
+    expect(est.lines.some((l) => l.lot === 'Extérieurs' && l.label === 'Clôtures neuves')).toBe(true);
+  });
+
+  it('gère les anciens projets v2 sans parcelle ni zones', () => {
+    const raw = JSON.parse(JSON.stringify(sampleFlat()));
+    delete raw.plot;
+    delete raw.zones;
+    delete raw.prices.outdoor;
+    const loaded = parseProject(JSON.stringify(raw));
+    expect(loaded.zones).toEqual([]);
+    expect(loaded.plot).toBeUndefined();
+    expect(loaded.prices.outdoor.water).toBe(650);
+  });
+
+  it('gère murettes, portails, zones et piscine en 2D, 3D et chiffrage', () => {
+    const p = emptyProject();
+    setPlot(p, rectPoints(0, 0, 20, 20), 'grass');
+    const wall = addWall(p, 'l0', { x: 0, y: 0 }, { x: 20, y: 0 }, 'low-wall', 'new');
+    expect(wall.height).toBe(0.9);
+    const gate = placeOpening(p, 'l0', 'after', 'sliding-gate', { x: 10, y: 0.1 }, 'new');
+    expect(gate).toBeTruthy();
+    const wicket = placeOpening(p, 'l0', 'after', 'wicket', { x: 4, y: 0.1 }, 'new');
+    expect(wicket).toBeTruthy();
+
+    const pool = addZone(p, 'Piscine', rectPoints(6, 10, 8, 4), 'water', 'new');
+    const deck = addZone(p, 'Terrasse bois', rectPoints(2, 6, 6, 3), 'wood-deck', 'new');
+    expect(pool.depth).toBe(1.5);
+    expect(deck.surface).toBe('wood-deck');
+
+    const est = computeEstimate(p);
+    expect(est.carrezArea).toBe(0);
+    expect(est.outdoorArea).toBeCloseTo(32 + 18, 2);
+    expect(est.lines.some((l) => l.label === 'Portails coulissants' && l.quantity === 1)).toBe(true);
+    expect(est.lines.some((l) => l.label === 'Portillons' && l.quantity === 1)).toBe(true);
+    expect(est.lines.some((l) => l.label === 'Piscine' && l.unit === 'm²')).toBe(true);
+    expect(est.lines.some((l) => l.label === 'Portes neuves')).toBe(false);
+    expect(estimateCsv(p)).toContain('Piscine');
+
+    const svg = planMarkup(p, 'l0', 'after', {});
+    expect(svg).toContain('class="plot"');
+    expect(svg).toContain('class="zn water"');
+    expect(svg).toContain('class="wl low-wall"');
+
+    // Triangulation 3D avec trou piscine
+    const m = new Mesher();
+    m.prism(p.plot!.points, -0.2, 0, 'grass', 'solid', 'solid', [pool.points]);
+    expect(m.buckets.get('grass')!.idx.length).toBeGreaterThan(0);
+  });
+
+  it('pose un garage et un abri de jardin avec rotation, ouvertures et toiture', () => {
+    const p = emptyProject();
+    const garage = ANNEX_PRESETS.find((x) => x.id === 'garage-1')!;
+    placeRoom(p, 'l0', 'after', garage, { x: 5, y: 5 }, 'new', 'exterior', 90);
+    expect(p.openings.some((o) => o.kind === 'garage-door')).toBe(true);
+    expect(p.roofs).toHaveLength(1);
+    expect(p.roofs[0].w).toBeCloseTo(6, 2);
+    expect(p.roofs[0].d).toBeCloseTo(3, 2);
+
+    const shed = ANNEX_PRESETS.find((x) => x.id === 'shed-small')!;
+    placeRoom(p, 'l0', 'after', shed, { x: 14, y: 5 }, 'new', 'exterior', 0);
+    expect(p.openings.some((o) => o.kind === 'door')).toBe(true);
+    expect(p.roofs).toHaveLength(2);
+    expect(p.roofs[1].kind).toBe('gable');
+
+    // La toiture suit son annexe, puis disparaît avec elle.
+    const room = p.rooms[1];
+    const before = { ...p.roofs[1] };
+    moveRef(p, { kind: 'room', id: room.id }, { x: 2, y: 1 });
+    expect(p.roofs[1].x).toBeCloseTo(before.x + 2, 2);
+    expect(p.roofs[1].y).toBeCloseTo(before.y + 1, 2);
+    expect(p.roofs[0].w).toBeCloseTo(6, 2);
+    deleteRefs(p, [{ kind: 'room', id: room.id }]);
+    expect(p.roofs).toHaveLength(1);
+  });
+
+  it('autorise les voitures sous carport et le salon sous pergola sans collision', () => {
+    const p = emptyProject();
+    setPlot(p, rectPoints(-5, -5, 20, 20), 'grass');
+    const carport = placeItem(p, 'l0', 'after', 'ext-carport', { x: 0, y: 0 }, 'new');
+    const car = placeItem(p, 'l0', 'after', 'ext-voiture', { x: 0, y: 0 }, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', car, [car.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', carport, [carport.id])).toBeNull();
+
+    const pergola = placeItem(p, 'l0', 'after', 'ext-pergola', { x: 8, y: 0 }, 'new');
+    const lounge = placeItem(p, 'l0', 'after', 'ext-salon-jardin', { x: 8, y: 0 }, 'new');
+    expect(checkItemCollision(p, 'l0', 'after', lounge, [lounge.id])).toBeNull();
+    expect(checkItemCollision(p, 'l0', 'after', pergola, [pergola.id])).toBeNull();
+  });
+
+  it('construit un modèle complet Maison avec jardin valide en 2D, 3D et budget', () => {
+    const p = sampleHouseWithGarden();
+    expect(p.plot).toBeTruthy();
+    expect(p.zones.length).toBeGreaterThanOrEqual(4);
+    expect(p.openings.some((o) => o.kind === 'sliding-gate')).toBe(true);
+    expect(p.openings.some((o) => o.kind === 'garage-door')).toBe(true);
+    const est = computeEstimate(p);
+    expect(est.carrezArea).toBeGreaterThan(70);
+    const built = bounds(builtPoints(p, 'l0'));
+    expect(built.w).toBeLessThan(15);
+    expect(built.h).toBeLessThan(10);
+    for (const i of p.items) expect(checkItemCollision(p, 'l0', 'after', i, [i.id]), i.kind).toBeNull();
+    expect(est.plotArea).toBeCloseTo(500, 0);
+    expect(est.outdoorArea).toBeGreaterThan(60);
+    expect(planMarkup(p, 'l0', 'after', {})).toContain('Piscine 8×4');
+    expect(standaloneSvg(p, 'l0', 'after')).toContain('class="plot"');
   });
 });

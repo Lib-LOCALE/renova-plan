@@ -54,7 +54,14 @@ export function hitTest(p: Project, level: string, phase: Phase, q: Pt, tol: num
   for (const w of walls) if (projectOnWall(w, q).distance < w.thickness / 2 + tol * 0.35) return { kind: 'wall', id: w.id };
   const rooms = p.rooms.filter((r) => r.level === level && visibleIn(r.status, phase) && pointInPolygon(q, r.points));
   rooms.sort((a, b) => polygonArea(a.points) - polygonArea(b.points));
-  return rooms[0] ? { kind: 'room', id: rooms[0].id } : null;
+  if (rooms[0]) return { kind: 'room', id: rooms[0].id };
+  if (level === p.levels[0]?.id) {
+    const zones = (p.zones ?? []).filter((z) => visibleIn(z.status, phase) && pointInPolygon(q, z.points));
+    zones.sort((a, b) => polygonArea(a.points) - polygonArea(b.points));
+    if (zones[0]) return { kind: 'zone', id: zones[0].id };
+    if (p.plot && pointInPolygon(q, p.plot.points)) return { kind: 'plot', id: 'plot' };
+  }
+  return null;
 }
 
 export function nearestWall(p: Project, level: string, phase: Phase, q: Pt, max: number) {
@@ -94,9 +101,24 @@ export function snapPoint(p: Project, level: string, phase: Phase, raw: Pt, o: S
     q = { x: o.from.x + Math.cos(s) * l, y: o.from.y + Math.sin(s) * l };
   }
   const walls = levelWalls(p, level, phase).filter((w) => w.id !== o.ignoreWall);
+  const extraSegs: { a: Pt; b: Pt }[] = [];
+  if (level === p.levels[0]?.id) {
+    if (p.plot) {
+      for (let i = 0; i < p.plot.points.length; i++) {
+        extraSegs.push({ a: p.plot.points[i], b: p.plot.points[(i + 1) % p.plot.points.length] });
+      }
+    }
+    for (const z of p.zones ?? []) {
+      if (!visibleIn(z.status, phase)) continue;
+      for (let i = 0; i < z.points.length; i++) {
+        extraSegs.push({ a: z.points[i], b: z.points[(i + 1) % z.points.length] });
+      }
+    }
+  }
+  const segs: { a: Pt; b: Pt }[] = [...walls, ...extraSegs];
   let end: Pt | null = null;
   let bestEnd = o.tolerance;
-  for (const w of walls) {
+  for (const w of segs) {
     for (const e of [w.a, w.b]) {
       const d = dist(e, q);
       if (d < bestEnd) {
@@ -108,7 +130,7 @@ export function snapPoint(p: Project, level: string, phase: Phase, raw: Pt, o: S
   if (end) return { point: { ...end }, kind: 'end', guides: [] };
   let onWall: Pt | null = null;
   let bestWall = o.tolerance * 0.7;
-  for (const w of walls) {
+  for (const w of segs) {
     const r = projectOnWall(w, q);
     if (r.distance < bestWall && wallLength(w) > 0) {
       bestWall = r.distance;
@@ -123,7 +145,7 @@ export function snapPoint(p: Project, level: string, phase: Phase, raw: Pt, o: S
   let kind: SnapResult['kind'] = 'grid';
   let dx = o.tolerance * 0.6;
   let dy = o.tolerance * 0.6;
-  for (const w of walls) {
+  for (const w of segs) {
     for (const e of [w.a, w.b]) {
       if (Math.abs(e.x - q.x) < dx) {
         dx = Math.abs(e.x - q.x);

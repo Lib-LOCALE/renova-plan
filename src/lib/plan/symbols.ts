@@ -1,5 +1,6 @@
 import { shapeOf } from '../model/catalog';
 import { catalogItemSymbol } from './symbols-catalog';
+import { gardenItemSymbol } from './symbols-garden';
 import { ikeaItemSymbol } from './symbols-ikea';
 import { moreItemSymbol } from './symbols-more';
 
@@ -12,7 +13,7 @@ const line = (a: number, b: number, c: number, d: number) => `<path class="fd" d
 
 export function itemSymbol(id: string, w: number, d: number): string {
   const kind = shapeOf(id);
-  const dedicated = moreItemSymbol(kind, w, d) ?? catalogItemSymbol(kind, w, d) ?? ikeaItemSymbol(kind, w, d);
+  const dedicated = gardenItemSymbol(kind, w, d) ?? moreItemSymbol(kind, w, d) ?? catalogItemSymbol(kind, w, d) ?? ikeaItemSymbol(kind, w, d);
   if (dedicated) return dedicated;
   const x = -w / 2;
   const y = -d / 2;

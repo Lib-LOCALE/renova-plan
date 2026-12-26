@@ -6,7 +6,7 @@ export interface Pt {
 
 export type Status = 'existing' | 'demolish' | 'new';
 export type Phase = 'before' | 'site' | 'after';
-export type WallKind = 'exterior' | 'bearing' | 'partition' | 'party';
+export type WallKind = 'exterior' | 'bearing' | 'partition' | 'party' | 'low-wall' | 'fence' | 'hedge';
 export type OpeningKind =
   | 'door'
   | 'double-door'
@@ -16,8 +16,12 @@ export type OpeningKind =
   | 'garage-door'
   | 'window'
   | 'french-window'
-  | 'bay-window';
+  | 'bay-window'
+  | 'gate'
+  | 'sliding-gate'
+  | 'wicket';
 export type FloorMaterial = 'oak' | 'tile' | 'slate' | 'concrete' | 'terracotta' | 'carpet' | 'vinyl';
+export type OutdoorSurface = 'grass' | 'wood-deck' | 'stone' | 'gravel' | 'asphalt' | 'paving' | 'soil' | 'water';
 export type StairShape = 'straight' | 'quarter' | 'half';
 export type RoofKind = 'gable' | 'flat';
 export type Funding = 'eco-ptz' | 'bank' | 'cash' | 'aid' | 'none';
@@ -166,12 +170,38 @@ export interface WorkItem {
   note?: string;
 }
 
+export interface Plot {
+  points: Pt[];
+  surface: OutdoorSurface;
+  name?: string;
+}
+
+export interface OutdoorZone {
+  id: string;
+  name: string;
+  points: Pt[];
+  surface: OutdoorSurface;
+  status: Status;
+  /** Profondeur d'une piscine ('water') en mètres (défaut 1.5). */
+  depth?: number;
+  /** Surélévation par rapport au terrain naturel en mètres (défaut 0.02). */
+  elevation?: number;
+  color?: string;
+}
+
 export interface Prices {
   demolishWall: number;
   newPartition: number;
   newBearing: number;
   paint: number;
   flooring: Record<FloorMaterial, number>;
+  outdoor: Record<OutdoorSurface, number>;
+  lowWall: number;
+  fence: number;
+  hedge: number;
+  gate: number;
+  slidingGate: number;
+  wicket: number;
   door: number;
   window: number;
 }
@@ -186,6 +216,8 @@ export interface Project {
   walls: Wall[];
   openings: Opening[];
   rooms: Room[];
+  plot?: Plot;
+  zones: OutdoorZone[];
   items: Item[];
   stairs: Stair[];
   dims: Dimension[];
@@ -196,7 +228,7 @@ export interface Project {
   prices: Prices;
 }
 
-export type EntityKind = 'wall' | 'opening' | 'room' | 'item' | 'stair' | 'dim' | 'note';
+export type EntityKind = 'wall' | 'opening' | 'room' | 'item' | 'stair' | 'dim' | 'note' | 'plot' | 'zone';
 export interface Ref {
   kind: EntityKind;
   id: string;
@@ -208,6 +240,13 @@ export const DEFAULT_PRICES: Prices = {
   newBearing: 180,
   paint: 24,
   flooring: { oak: 68, tile: 62, slate: 85, concrete: 78, terracotta: 74, carpet: 34, vinyl: 42 },
+  outdoor: { grass: 18, 'wood-deck': 145, stone: 130, gravel: 35, asphalt: 65, paving: 95, soil: 25, water: 650 },
+  lowWall: 160,
+  fence: 110,
+  hedge: 45,
+  gate: 2400,
+  slidingGate: 3200,
+  wicket: 850,
   door: 340,
   window: 780,
 };
@@ -234,6 +273,7 @@ export function emptyProject(name = 'Nouveau projet'): Project {
     walls: [],
     openings: [],
     rooms: [],
+    zones: [],
     items: [],
     stairs: [],
     dims: [],

@@ -97,19 +97,27 @@ export class Mesher {
     }
   }
 
-  /** Prisme vertical à partir d'un contour de plan. */
-  prism(points: Pt[], y0: number, y1: number, top: string, side: string | null = top, bottom: string | null = null) {
-    let area = 0;
-    points.forEach((p, i) => {
-      const q = points[(i + 1) % points.length];
-      area += p.x * q.y - q.x * p.y;
-    });
-    const pts = area > 0 ? points : [...points].reverse();
+  /** Prisme vertical à partir d'un contour de plan (et trous éventuels, ex. piscine dans la parcelle). */
+  prism(points: Pt[], y0: number, y1: number, top: string, side: string | null = top, bottom: string | null = null, holes: Pt[][] = []) {
+    const signed = (poly: Pt[]) => {
+      let area = 0;
+      poly.forEach((p, i) => {
+        const q = poly[(i + 1) % poly.length];
+        area += p.x * q.y - q.x * p.y;
+      });
+      return area;
+    };
+    const pts = signed(points) > 0 ? points : [...points].reverse();
+    const normHoles = holes
+      .filter((h) => h.length >= 3)
+      .map((h) => (signed(h) < 0 ? h : [...h].reverse()));
     const contour = pts.map((p) => new THREE.Vector2(p.x, p.y));
-    const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+    const holeContours = normHoles.map((h) => h.map((p) => new THREE.Vector2(p.x, p.y)));
+    const tris = THREE.ShapeUtils.triangulateShape(contour, holeContours);
+    const allPts = [...pts, ...normHoles.flat()];
     const m = this.bucket(top);
     const base = m.pos.length / 3;
-    for (const p of pts) {
+    for (const p of allPts) {
       m.pos.push(p.x, y1, p.y);
       m.nor.push(0, 1, 0);
       m.uv.push(p.x, p.y);
@@ -121,7 +129,7 @@ export class Mesher {
     if (bottom) {
       const b2 = this.bucket(bottom);
       const start = b2.pos.length / 3;
-      for (const p of pts) {
+      for (const p of allPts) {
         b2.pos.push(p.x, y0, p.y);
         b2.nor.push(0, -1, 0);
         b2.uv.push(p.x, p.y);

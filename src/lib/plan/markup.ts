@@ -1,4 +1,4 @@
-import { isElectrical, isGlazedKind, itemElevation } from '../model/catalog';
+import { isElectrical, isGateKind, isGlazedKind, itemElevation, outdoorSurfaceInfo } from '../model/catalog';
 import { fmtArea, fmtLen } from '../model/estimate';
 import {
   add,
@@ -39,6 +39,11 @@ export const PLAN_DEFS = `<defs>
 <pattern id="pl-party" width=".09" height=".09" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".09" height=".09" fill="var(--plan-sheet)"/><rect width=".03" height=".09" fill="var(--plan-wall)"/></pattern>
 <pattern id="pl-demo" width=".1" height=".1" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width=".1" height=".1" fill="var(--plan-sheet)"/><rect width=".035" height=".1" fill="var(--st-demolish)"/></pattern>
 <pattern id="pl-solid" width=".07" height=".07" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".07" height=".07" fill="var(--plan-sheet)"/><rect width=".014" height=".07" fill="var(--plan-soft)"/></pattern>
+<pattern id="pl-deck" width=".2" height=".16" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2=".2" y2="0" stroke="var(--plan-ink)" stroke-opacity=".18" stroke-width="1"/><line x1="0" y1=".08" x2=".2" y2=".08" stroke="var(--plan-ink)" stroke-opacity=".18" stroke-width="1"/></pattern>
+<pattern id="pl-gravel" width=".28" height=".28" patternUnits="userSpaceOnUse"><circle cx=".06" cy=".07" r=".016" fill="var(--plan-ink)" fill-opacity=".2"/><circle cx=".18" cy=".09" r=".012" fill="var(--plan-ink)" fill-opacity=".18"/><circle cx=".12" cy=".21" r=".015" fill="var(--plan-ink)" fill-opacity=".2"/><circle cx=".23" cy=".22" r=".011" fill="var(--plan-ink)" fill-opacity=".16"/></pattern>
+<pattern id="pl-water" width=".6" height=".3" patternUnits="userSpaceOnUse"><path d="M0 .15 Q.15 .08 .3 .15 T.6 .15" fill="none" stroke="var(--plan-sheet)" stroke-opacity=".55" stroke-width="1.2"/></pattern>
+<pattern id="pl-paving" width=".36" height=".36" patternUnits="userSpaceOnUse"><rect width=".18" height=".18" fill="none" stroke="var(--plan-ink)" stroke-opacity=".18" stroke-width=".8"/><rect x=".18" y=".18" width=".18" height=".18" fill="none" stroke="var(--plan-ink)" stroke-opacity=".18" stroke-width=".8"/></pattern>
+<pattern id="pl-hedge" width=".24" height=".24" patternUnits="userSpaceOnUse"><circle cx=".07" cy=".08" r=".045" fill="#467538" fill-opacity=".35"/><circle cx=".17" cy=".16" r=".05" fill="#467538" fill-opacity=".3"/></pattern>
 </defs>`;
 
 export const PLAN_CSS = `
@@ -81,6 +86,19 @@ export const PLAN_CSS = `
 .pl .dt.f{fill:var(--mark);font-weight:700}
 .pl .nt{font-size:calc(11.5px / var(--k));font-weight:550}
 .pl .nt.f{fill:var(--mark)}
+.pl .plot{fill-opacity:.28;stroke:var(--plan-soft);stroke-width:1.8px;stroke-dasharray:12 4 2 4}
+.pl .plot-ghost{fill:none;stroke:var(--plan-soft);stroke-opacity:.45;stroke-width:1.2px;stroke-dasharray:8 6}
+.pl .plot-lbl{font-size:calc(11px / var(--k));font-weight:600;fill:var(--plan-soft)}
+.pl .zn{fill-opacity:.6;stroke:var(--plan-soft);stroke-width:1px}
+.pl .zn.water{fill-opacity:.78;stroke:var(--plan-glass);stroke-width:1.6px}
+.pl .zn.new{stroke:var(--st-new);stroke-width:1.5px;stroke-dasharray:6 4}
+.pl .zn.demolish{fill:url(#pl-demo);fill-opacity:.35;stroke:var(--st-demolish)}
+.pl .zn-pat{pointer-events:none}
+.pl .coping{fill:none;stroke:var(--plan-soft);stroke-width:1px;stroke-dasharray:3 2;pointer-events:none}
+.pl .wl.low-wall{fill:var(--plan-soft);fill-opacity:.48;stroke:var(--plan-wall);stroke-width:1.2px}
+.pl .wl.fence{fill:var(--plan-wall);stroke:var(--plan-wall);stroke-width:1px}
+.pl .wl.hedge{fill:#6a9955;fill-opacity:.78;stroke:#3f6b32;stroke-width:1.2px;stroke-dasharray:5 2}
+.pl .post{fill:var(--plan-wall);stroke:var(--plan-sheet);stroke-width:.6px}
 `;
 
 function outwardSign(w: Wall, center: Pt): number {
@@ -119,6 +137,34 @@ function openingMarkup(o: Opening, w: Wall, center: Pt, site: boolean): string {
         const p2 = add(p1, mul(nrm, s * r));
         const p3 = add(c, mul(nrm, s * t));
         out += `<path class="dr${st}" d="M${P(p1)}L${P(p2)}A${n(r)} ${n(r)} 0 0 ${crossSign(nrm, d, s)} ${P(p3)}"/>`;
+      }
+    }
+  } else if (isGateKind(o.kind)) {
+    const pil = 0.12;
+    for (const end of [a, b]) {
+      const q = [
+        add(add(end, mul(d, -pil)), mul(nrm, pil)),
+        add(add(end, mul(d, pil)), mul(nrm, pil)),
+        add(add(end, mul(d, pil)), mul(nrm, -pil)),
+        add(add(end, mul(d, -pil)), mul(nrm, -pil)),
+      ];
+      out += `<polygon class="post" points="${poly(q)}"/>`;
+    }
+    if (o.kind === 'sliding-gate') {
+      const slideOff = o.width * 0.12;
+      out += `<path class="dr${st}" d="M${P(add(a, mul(nrm, t * 0.5)))}L${P(add(b, mul(nrm, t * 0.5)))}"/>`;
+      out += `<path class="dr${st}" stroke-width="2.2" d="M${P(add(add(a, mul(d, slideOff)), mul(nrm, -t * 0.35)))}L${P(add(add(b, mul(d, slideOff)), mul(nrm, -t * 0.35)))}"/>`;
+      const arrowStart = add(add(a, mul(d, o.width * 0.2)), mul(nrm, s * (t + 0.22)));
+      const arrowEnd = add(add(a, mul(d, o.width * 0.8)), mul(nrm, s * (t + 0.22)));
+      out += `<path class="sa" d="M${P(arrowStart)}L${P(arrowEnd)}"/>`;
+    } else {
+      const leaves = o.kind === 'gate' ? ([[a, 1], [b, -1]] as [Pt, number][]) : ([[h < 0 ? a : b, -h]] as [Pt, number][]);
+      const r = o.kind === 'gate' ? o.width / 2 : o.width;
+      for (const [hinge, dir] of leaves) {
+        const p1 = add(hinge, mul(nrm, s * t));
+        const p2 = add(p1, mul(nrm, s * r));
+        const p3 = add(add(hinge, mul(d, dir * r)), mul(nrm, s * t));
+        out += `<path class="dr${st}" d="M${P(p1)}L${P(p2)}A${n(r)} ${n(r)} 0 0 ${crossSign(nrm, d, s * dir)} ${P(p3)}"/>`;
       }
     }
   } else if (o.kind === 'passage' || o.kind === 'garage-door') {
@@ -174,10 +220,57 @@ export function planPieces(p: Project, level: string, phase: Phase, opts: Markup
   const walls = levelWalls(p, level, phase);
   const pts = walls.flatMap((w) => [w.a, w.b]);
   const center = pts.length ? { x: bounds(pts).minX + bounds(pts).w / 2, y: bounds(pts).minY + bounds(pts).h / 2 } : { x: 0, y: 0 };
+  const isGround = level === p.levels[0]?.id;
   const pieces: string[] = [];
   let s = '';
   for (const u of p.underlays) {
     if (u.level === level && u.visible) s += `<image href="${esc(u.src)}" x="${n(u.x)}" y="${n(u.y)}" width="${n(u.width)}" height="${n(u.width / u.aspect)}" opacity="${n(u.opacity)}" preserveAspectRatio="none"/>`;
+  }
+  if (p.plot && p.plot.points.length >= 3) {
+    if (isGround) {
+      const info = outdoorSurfaceInfo(p.plot.surface);
+      s += `<polygon data-id="plot" class="plot" fill="${esc(info.planColor)}" points="${poly(p.plot.points)}"/>`;
+    } else {
+      s += `<polygon class="plot-ghost" points="${poly(p.plot.points)}"/>`;
+    }
+  }
+  const zones = isGround
+    ? [...(p.zones ?? [])]
+        .filter((z) => visibleIn(z.status, phase))
+        .sort((a, b) => {
+          if (a.surface === 'water' && b.surface !== 'water') return 1;
+          if (a.surface !== 'water' && b.surface === 'water') return -1;
+          return polygonArea(b.points) - polygonArea(a.points);
+        })
+    : [];
+  const patFor: Partial<Record<string, string>> = {
+    'wood-deck': 'pl-deck',
+    gravel: 'pl-gravel',
+    water: 'pl-water',
+    paving: 'pl-paving',
+  };
+  for (const z of zones) {
+    const info = outdoorSurfaceInfo(z.surface);
+    const cls = `zn${z.surface === 'water' ? ' water' : ''}${mark(z.status)}`;
+    s += `<polygon data-id="${esc(z.id)}" class="${cls}" fill="${esc(z.color ?? info.planColor)}" points="${poly(z.points)}"/>`;
+    const pat = patFor[z.surface];
+    if (pat && (!site || z.status !== 'demolish')) {
+      s += `<polygon class="zn-pat" fill="url(#${pat})" points="${poly(z.points)}"/>`;
+    }
+    if (z.surface === 'water' && z.points.length >= 3) {
+      s += `<polygon class="coping" points="${poly(z.points)}"/>`;
+      const a = z.points[0];
+      const b = z.points[1];
+      const c2 = z.points[2];
+      const e = wallDir({ a, b });
+      const nm = wallNormal({ a, b });
+      const side = (c2.x - a.x) * nm.x + (c2.y - a.y) * nm.y >= 0 ? 1 : -1;
+      for (let i = 1; i <= 3; i++) {
+        const p1 = add(add(a, mul(e, 0.28 * i)), mul(nm, side * 0.1));
+        const p2 = add(add(a, mul(e, 0.28 * i)), mul(nm, side * Math.min(1.1, dist(b, c2) * 0.35)));
+        s += `<path class="sd" d="M${P(p1)}L${P(p2)}"/>`;
+      }
+    }
   }
   pieces.push(s);
   s = '';
@@ -205,9 +298,36 @@ export function planPieces(p: Project, level: string, phase: Phase, opts: Markup
     const spans = solidSpans(len, ops);
     const extA = endExtension(w.a, w, walls);
     const extB = endExtension(w.b, w, walls);
-    const cls = `wl${mark(w.status)}${w.kind === 'party' && (!site || w.status === 'existing') ? ' party' : ''}`;
+    const kindCls =
+      w.kind === 'party' || w.kind === 'low-wall' || w.kind === 'fence' || w.kind === 'hedge'
+        ? !site || w.status === 'existing'
+          ? ` ${w.kind}`
+          : ''
+        : '';
+    const cls = `wl${mark(w.status)}${kindCls}`;
+    const d = wallDir(w);
+    const nm = wallNormal(w);
     for (const [from, to] of spans) {
-      s += `<polygon data-id="${esc(w.id)}" class="${cls}" points="${poly(wallPolygon(w, from, to, from < 1e-3 ? extA : 0, to > len - 1e-3 ? extB : 0))}"/>`;
+      const spPts = wallPolygon(w, from, to, from < 1e-3 ? extA : 0, to > len - 1e-3 ? extB : 0);
+      s += `<polygon data-id="${esc(w.id)}" class="${cls}" points="${poly(spPts)}"/>`;
+      if (w.kind === 'hedge' && (!site || w.status === 'existing')) {
+        s += `<polygon class="zn-pat" fill="url(#pl-hedge)" points="${poly(spPts)}"/>`;
+      }
+      if (w.kind === 'fence' && (!site || w.status === 'existing')) {
+        const spanLen = to - from;
+        const count = Math.max(1, Math.round(spanLen / 2));
+        for (let k = 0; k <= count; k++) {
+          const pc = add(w.a, mul(d, from + (spanLen * k) / count));
+          const pr = 0.055;
+          const q = [
+            add(add(pc, mul(d, -pr)), mul(nm, pr)),
+            add(add(pc, mul(d, pr)), mul(nm, pr)),
+            add(add(pc, mul(d, pr)), mul(nm, -pr)),
+            add(add(pc, mul(d, -pr)), mul(nm, -pr)),
+          ];
+          s += `<polygon class="post" points="${poly(q)}"/>`;
+        }
+      }
     }
   }
   for (const w of walls) for (const o of wallOpenings(p, w.id, phase)) s += openingMarkup(o, w, center, site);
@@ -219,6 +339,16 @@ export function planPieces(p: Project, level: string, phase: Phase, opts: Markup
     }
   }
   if (opts.labels !== false) {
+    if (isGround && p.plot && p.plot.points.length >= 3) {
+      const pb = bounds(p.plot.points);
+      const label = p.plot.name ? tr(p.plot.name) : tr('Parcelle');
+      s += `<text class="plot-lbl" x="${n(pb.minX + 0.35)}" y="${n(pb.minY + 0.45)}">${esc(label)} · ${fmtArea(polygonArea(p.plot.points))}</text>`;
+    }
+    for (const z of zones) {
+      if (phase === 'site' && z.status === 'demolish') continue;
+      const c = centroid(z.points);
+      s += `<text class="rn" x="${n(c.x)}" y="${n(c.y)}">${esc(tr(z.name))}</text><text class="ra" x="${n(c.x)}" y="${n(c.y)}">${fmtArea(polygonArea(z.points))}</text>`;
+    }
     for (const r of rooms) {
       // Au chantier, une pièce supprimée laisse la parole à celle qui la remplace.
       if (phase === 'site' && r.status === 'demolish') continue;
@@ -245,6 +375,10 @@ export function planBounds(p: Project, level: string, phase: Phase) {
   const pts: Pt[] = [];
   for (const w of levelWalls(p, level, phase)) pts.push(w.a, w.b);
   for (const r of p.rooms) if (r.level === level) pts.push(...r.points);
+  if (level === p.levels[0]?.id) {
+    if (p.plot) pts.push(...p.plot.points);
+    for (const z of p.zones ?? []) if (visibleIn(z.status, phase)) pts.push(...z.points);
+  }
   for (const i of p.items) if (i.level === level) pts.push({ x: i.x, y: i.y });
   for (const d of p.dims) if (d.level === level) pts.push(...Object.values(dimPoints(d)));
   return pts.length ? bounds(pts) : bounds(rectPoints(0, 0, 8, 6));

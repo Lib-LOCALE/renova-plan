@@ -1,6 +1,6 @@
-import { catalogEntry, isGlazedKind, MATERIALS } from './catalog';
+import { catalogEntry, isGateKind, isGlazedKind, isOutdoorWall, MATERIALS, OUTDOOR_SURFACES } from './catalog';
 import { polygonArea, polygonPerimeter, wallLength } from './geometry';
-import type { Funding, Project } from './types';
+import type { Funding, OutdoorSurface, Project } from './types';
 
 export interface EstimateLine {
   lot: string;
@@ -14,6 +14,8 @@ export interface EstimateLine {
 export interface Estimate {
   floorArea: number;
   carrezArea: number;
+  plotArea: number;
+  outdoorArea: number;
   demolishLength: number;
   demolishArea: number;
   demolishVolume: number;
@@ -58,8 +60,19 @@ export function computeEstimate(p: Project): Estimate {
   let newWallLength = 0;
   let newWallArea = 0;
   let newBearingArea = 0;
+  let lowWallLength = 0;
+  let fenceLength = 0;
+  let hedgeLength = 0;
   for (const w of p.walls) {
     const len = wallLength(w);
+    if (isOutdoorWall(w.kind)) {
+      if (w.status === 'new') {
+        if (w.kind === 'low-wall') lowWallLength += len;
+        else if (w.kind === 'fence') fenceLength += len;
+        else if (w.kind === 'hedge') hedgeLength += len;
+      }
+      continue;
+    }
     const area = len * (w.height ?? levelHeight(p, w.level));
     if (w.status === 'demolish') {
       demolishLength += len;
@@ -76,10 +89,29 @@ export function computeEstimate(p: Project): Estimate {
   push('Plâtrerie', 'Cloisons neuves', newWallArea - newBearingArea, 'm²', p.prices.newPartition);
   for (const m of MATERIALS) push('Sols', m.label, floors.get(m.id) ?? 0, 'm²', p.prices.flooring[m.id]);
   push('Peinture', 'Murs des pièces créées', paintArea, 'm²', p.prices.paint);
-  const doors = p.openings.filter((o) => o.status === 'new' && !isGlazedKind(o.kind)).length;
+  const doors = p.openings.filter((o) => o.status === 'new' && !isGlazedKind(o.kind) && !isGateKind(o.kind)).length;
   const windows = p.openings.filter((o) => o.status === 'new' && isGlazedKind(o.kind)).length;
   push('Menuiseries', 'Portes neuves', doors, 'u', p.prices.door);
   push('Menuiseries', 'Fenêtres neuves', windows, 'u', p.prices.window);
+  push('Extérieurs', 'Murettes neuves', lowWallLength, 'ml', p.prices.lowWall);
+  push('Extérieurs', 'Clôtures neuves', fenceLength, 'ml', p.prices.fence);
+  push('Extérieurs', 'Haies plantées', hedgeLength, 'ml', p.prices.hedge);
+  const gates = p.openings.filter((o) => o.status === 'new' && o.kind === 'gate').length;
+  const slidingGates = p.openings.filter((o) => o.status === 'new' && o.kind === 'sliding-gate').length;
+  const wickets = p.openings.filter((o) => o.status === 'new' && o.kind === 'wicket').length;
+  push('Extérieurs', 'Portails battants', gates, 'u', p.prices.gate);
+  push('Extérieurs', 'Portails coulissants', slidingGates, 'u', p.prices.slidingGate);
+  push('Extérieurs', 'Portillons', wickets, 'u', p.prices.wicket);
+  let outdoorArea = 0;
+  const outdoorBySurface = new Map<OutdoorSurface, number>();
+  for (const z of p.zones ?? []) {
+    if (z.status === 'demolish') continue;
+    const area = polygonArea(z.points);
+    outdoorArea += area;
+    if (z.status === 'new') outdoorBySurface.set(z.surface, (outdoorBySurface.get(z.surface) ?? 0) + area);
+  }
+  for (const s of OUTDOOR_SURFACES) push('Extérieurs', s.label, outdoorBySurface.get(s.id) ?? 0, 'm²', p.prices.outdoor[s.id]);
+  const plotArea = p.plot ? polygonArea(p.plot.points) : 0;
   const bought = new Map<string, { label: string; price: number; count: number }>();
   for (const i of p.items) {
     const e = catalogEntry(i.kind);
@@ -106,6 +138,8 @@ export function computeEstimate(p: Project): Estimate {
   return {
     floorArea,
     carrezArea,
+    plotArea,
+    outdoorArea,
     demolishLength,
     demolishArea,
     demolishVolume,

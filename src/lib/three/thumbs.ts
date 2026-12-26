@@ -1,6 +1,7 @@
-import { catalogEntry, itemElevation, OPENING_DEFAULTS } from '../model/catalog';
-import { addBoxedRoom, addItem, addOpening, addStair, addWall } from '../model/ops';
-import { ROOM_PRESETS } from '../model/place';
+import { catalogEntry, isGateKind, itemElevation, OPENING_DEFAULTS } from '../model/catalog';
+import { addBoxedRoom, addItem, addOpening, addStair, addWall, addZone, setPlot } from '../model/ops';
+import { ANNEX_PRESETS, placeRoom, PLOT_PRESETS, ROOM_PRESETS, ZONE_PRESETS } from '../model/place';
+import { rectPoints } from '../model/geometry';
 import type { Item, OpeningKind, StairShape } from '../model/types';
 import { emptyProject } from '../model/types';
 import { HouseScene, type SceneOptions } from './scene';
@@ -39,11 +40,28 @@ function draw(s: HouseScene, key: string, source?: ThumbSource): string {
   const p = emptyProject();
   if (type === 'opening') {
     const kind = id as OpeningKind;
-    const len = OPENING_DEFAULTS[kind].width + 1.2;
-    const w = addWall(p, 'l0', { x: -len / 2, y: 0 }, { x: len / 2, y: 0 }, 'partition');
-    w.thickness = 0.2;
+    const gate = isGateKind(kind);
+    const len = OPENING_DEFAULTS[kind].width + (gate ? 1.6 : 1.2);
+    const w = addWall(p, 'l0', { x: -len / 2, y: 0 }, { x: len / 2, y: 0 }, gate ? 'low-wall' : 'partition');
+    if (!gate) w.thickness = 0.2;
     addOpening(p, w, len / 2, kind);
-    return s.capture(p, OPTS, [0, 1.15, 0], [0.32, 0.12, 1], Math.max(len * 1.55, 4.6));
+    return s.capture(p, { ...OPTS, mode: gate ? 'exterior' : 'level' }, [0, gate ? 0.85 : 1.15, 0], [0.32, gate ? 0.25 : 0.12, 1], Math.max(len * 1.45, 4.6));
+  }
+  if (type === 'annex') {
+    const r = ANNEX_PRESETS.find((x) => x.id === id)!;
+    placeRoom(p, 'l0', 'after', r, { x: 0, y: 0 }, 'existing', 'exterior');
+    return s.capture(p, { ...OPTS, mode: 'exterior' }, [0, 1.3, 0], [0.55, 0.45, 0.9], Math.hypot(r.w, r.h) * 1.7 + 2);
+  }
+  if (type === 'zone') {
+    const z = ZONE_PRESETS.find((x) => x.id === id)!;
+    setPlot(p, rectPoints(-z.w / 2 - 1.2, -z.h / 2 - 1.2, z.w + 2.4, z.h + 2.4), 'grass');
+    addZone(p, z.name, rectPoints(-z.w / 2, -z.h / 2, z.w, z.h), z.surface, 'existing', { depth: z.depth, elevation: z.elevation });
+    return s.capture(p, OPTS, [0, 0, 0], [0.45, 0.78, 0.75], Math.hypot(z.w, z.h) * 1.55 + 1.5);
+  }
+  if (type === 'plot') {
+    const pl = PLOT_PRESETS.find((x) => x.id === id)!;
+    setPlot(p, rectPoints(-pl.w / 2, -pl.h / 2, pl.w, pl.h), pl.surface);
+    return s.capture(p, OPTS, [0, 0, 0], [0.32, 1.1, 0.72], Math.hypot(pl.w, pl.h) * 1.4 + 2);
   }
   if (type === 'room') {
     const r = ROOM_PRESETS.find((x) => x.id === id)!;
