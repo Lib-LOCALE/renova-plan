@@ -67,11 +67,12 @@ test('appartement T2, panneaux Pièces/Budget et recherche catalogue', async ({ 
   await page.goto('/');
   await openSampleFlat(page);
 
-  await expect(page.locator('svg.pl polygon, svg.pl path').first()).toBeVisible();
+  await expect(page.locator('svg.pl polygon').first()).toBeVisible();
   await expect(page.locator('header .sum')).not.toHaveText(/^0([.,]0+)?\s*m²/);
 
   await page.locator('header button', { hasText: 'Pièces' }).click();
   const chips = page.locator('aside .chip');
+  await expect(chips.first()).toBeVisible();
   expect(await chips.count()).toBeGreaterThanOrEqual(3);
   await chips.first().click();
   await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
