@@ -9,6 +9,8 @@ target/
 # Logs and temporary files
 *.log
 *.tmp
+test-results/
+playwright-report/
 
 
 # Machine-local agent instructions and credentials
