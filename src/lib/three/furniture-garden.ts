@@ -146,11 +146,11 @@ export function buildGardenItem(ctx: DrawCtx): boolean {
     }
     case 'ext-arbre': {
       const r = Math.min(hw, hd);
-      cyl(0, 0, 0.18, 0, h * 0.44, paint('#6a4e36'));
-      cyl(0, 0, r * 0.96, h * 0.38, h * 0.68, color);
-      cyl(-r * 0.32, -r * 0.18, r * 0.64, h * 0.56, h * 0.84, tone(base2, 1.1));
-      cyl(r * 0.3, r * 0.2, r * 0.6, h * 0.52, h * 0.8, tone(base2, 0.9));
-      cyl(0, 0, r * 0.56, h * 0.72, h, tone(base2, 1.16));
+      cyl(0, 0, 0.13, 0, h * 0.5, paint('#6a4e36'));
+      m.blob(color, v3(0, h * 0.56, 0), [r * 0.8, h * 0.23, r * 0.8], 1);
+      m.blob(tone(base2, 1.08), v3(-r * 0.36, h * 0.66, -r * 0.24), [r * 0.58, h * 0.19, r * 0.58], 2);
+      m.blob(tone(base2, 0.92), v3(r * 0.38, h * 0.62, r * 0.28), [r * 0.56, h * 0.18, r * 0.56], 3);
+      m.blob(tone(base2, 1.14), v3(r * 0.08, h * 0.81, 0), [r * 0.52, h * 0.18, r * 0.52], 4);
       return true;
     }
     case 'ext-sapin': {
@@ -171,15 +171,15 @@ export function buildGardenItem(ctx: DrawCtx): boolean {
       const r = Math.min(hw, hd);
       cyl(0, 0, 0.28, 0, 0.38, paint('#b96f4d'));
       cyl(0, 0, 0.1, 0.38, h * 0.56, paint('#6e5c4b'));
-      cyl(0, 0, r * 0.92, h * 0.48, h * 0.78, color);
-      cyl(r * 0.24, -r * 0.18, r * 0.58, h * 0.68, h, tone(base2, 1.08));
+      m.blob(color, v3(-r * 0.1, h * 0.64, r * 0.08), [r * 0.94, h * 0.18, r * 0.94], 5);
+      m.blob(tone(base2, 1.08), v3(r * 0.24, h * 0.82, -r * 0.18), [r * 0.66, h * 0.17, r * 0.66], 6);
       return true;
     }
     case 'ext-buisson': {
       const r = Math.min(hw, hd);
-      cyl(-r * 0.28, 0, r * 0.72, 0, h * 0.78, color);
-      cyl(r * 0.3, -r * 0.16, r * 0.64, 0, h * 0.86, tone(base2, 1.1));
-      cyl(r * 0.06, r * 0.26, r * 0.6, 0, h, tone(base2, 0.94));
+      m.blob(color, v3(-r * 0.3, h * 0.36, 0), [r * 0.62, h * 0.42, r * 0.62], 7);
+      m.blob(tone(base2, 1.1), v3(r * 0.34, h * 0.4, -r * 0.18), [r * 0.56, h * 0.45, r * 0.56], 8);
+      m.blob(tone(base2, 0.94), v3(r * 0.06, h * 0.48, r * 0.3), [r * 0.54, h * 0.47, r * 0.54], 9);
       return true;
     }
     case 'ext-potager': {
@@ -188,7 +188,7 @@ export function buildGardenItem(ctx: DrawCtx): boolean {
       for (const dy of [-0.24, 0, 0.24]) {
         for (let i = 0; i < 4; i++) {
           const px = -hw + 0.26 + (i * (w - 0.52)) / 3;
-          cyl(px, dy, 0.09, h, h + 0.16, paint('#5e9447'));
+          m.blob(paint('#5e9447'), v3(px, h + 0.07, dy), [0.11, 0.1, 0.11], i + 1);
         }
       }
       return true;

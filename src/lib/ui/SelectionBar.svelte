@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Copy, Fence, FlipHorizontal2, RotateCw, SlidersHorizontal, Trash2 } from '@lucide/svelte';
+  import { Fence, FlipHorizontal2 } from '@lucide/svelte';
   import { catalogEntry, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, outdoorSurfaceInfo, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { fmtArea } from '../model/estimate';
   import { polygonArea } from '../model/geometry';
@@ -7,6 +7,8 @@
   import { app } from '../state/app.svelte';
   import { editor, type ViewAdapter } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
+
+  import Icon from './Icon.svelte';
 
   let { view }: { view: ViewAdapter } = $props();
   let picker = $state<null | 'floor' | 'color' | 'surface'>(null);
@@ -39,7 +41,7 @@
     if (!p) return null;
     const r = view.host.getBoundingClientRect();
     const half = Math.min(barWidth / 2 + 8, r.width / 2);
-    return { x: Math.max(half, Math.min(r.width - half, p.x)), y: Math.max(68, Math.min(r.height - 12, p.y - 16)), width: r.width };
+    return { x: Math.max(half, Math.min(r.width - half, p.x)), y: Math.max(126, Math.min(r.height - app.drawerHeight - 34, p.y - 18)) };
   });
   $effect(() => {
     void ref?.id;
@@ -50,7 +52,7 @@
 </script>
 
 {#if pos}
-  <div class="bar" class:compact={pos.width < 620} bind:clientWidth={barWidth} data-ui style={`left:${pos.x}px;top:${pos.y}px`} role="toolbar" aria-label={title}>
+  <div class="bar" bind:clientWidth={barWidth} data-ui style={`left:${pos.x}px;top:${pos.y}px`} role="toolbar" aria-label={title}>
     {#if picker === 'floor' && room}
       <div class="pick">{#each MATERIALS as m}<button class:on={room.material === m.id} title={t(m.label)} aria-label={t(m.label)} style={`background:${m.color}`} onclick={() => app.commit((p) => (p.rooms.find((r) => r.id === room.id)!.material = m.id))}></button>{/each}</div>
     {:else if picker === 'color' && room}
@@ -62,36 +64,38 @@
     {/if}
     <div class="row">
       <b>{title}</b>
-      {#if turnable}<button onclick={() => editor.rotateSelection()}><RotateCw size={17} />{t('Tourner')}</button>{/if}
-      {#if opening}<button onclick={flip}><FlipHorizontal2 size={17} />{t('Retourner')}</button>{/if}
+      {#if turnable}<button title={t('Tourner')} aria-label={t('Tourner')} onclick={() => editor.rotateSelection()}><Icon name="rotate" /></button>{/if}
+      {#if opening}<button title={t('Retourner')} aria-label={t('Retourner')} onclick={flip}><FlipHorizontal2 size={20} /></button>{/if}
       {#if room}
-        <button aria-pressed={picker === 'floor'} onclick={() => (picker = picker === 'floor' ? null : 'floor')}><i style={`background:${MATERIALS.find((m) => m.id === room.material)?.color}`}></i>{t('Sol')}</button>
-        <button aria-pressed={picker === 'color'} onclick={() => (picker = picker === 'color' ? null : 'color')}><i style={`background:${room.color}`}></i>{t('Couleur')}</button>
+        <button title={t('Sol')} aria-label={t('Sol')} aria-pressed={picker === 'floor'} onclick={() => (picker = picker === 'floor' ? null : 'floor')}><i style={`background:${MATERIALS.find((m) => m.id === room.material)?.color}`}></i></button>
+        <button title={t('Couleur')} aria-label={t('Couleur')} aria-pressed={picker === 'color'} onclick={() => (picker = picker === 'color' ? null : 'color')}><i style={`background:${room.color}`}></i></button>
       {/if}
       {#if plot}
-        <button aria-pressed={picker === 'surface'} onclick={() => (picker = picker === 'surface' ? null : 'surface')}><i style={`background:${outdoorSurfaceInfo(plot.surface).color}`}></i>{t('Sol')}</button>
-        <button onclick={() => app.commit((p) => void fencePlotPerimeter(p, 'fence', app.drawStatus))}><Fence size={17} />{t('Clôturer')}</button>
+        <button title={t('Sol')} aria-label={t('Sol')} aria-pressed={picker === 'surface'} onclick={() => (picker = picker === 'surface' ? null : 'surface')}><i style={`background:${outdoorSurfaceInfo(plot.surface).color}`}></i></button>
+        <button title={t('Clôturer')} aria-label={t('Clôturer')} onclick={() => app.commit((p) => void fencePlotPerimeter(p, 'fence', app.drawStatus))}><Fence size={20} /></button>
       {/if}
       {#if zone}
-        <button aria-pressed={picker === 'surface'} onclick={() => (picker = picker === 'surface' ? null : 'surface')}><i style={`background:${outdoorSurfaceInfo(zone.surface).color}`}></i>{t('Sol')}</button>
+        <button title={t('Sol')} aria-label={t('Sol')} aria-pressed={picker === 'surface'} onclick={() => (picker = picker === 'surface' ? null : 'surface')}><i style={`background:${outdoorSurfaceInfo(zone.surface).color}`}></i></button>
       {/if}
-      {#if ref?.kind !== 'dim' && ref?.kind !== 'note' && ref?.kind !== 'plot'}<button onclick={() => app.duplicateSelection()}><Copy size={17} />{t('Copier')}</button>{/if}
-      <button onclick={details}><SlidersHorizontal size={17} />{t('Détails')}</button>
-      <button class="danger" onclick={() => editor.eraseSelection()}><Trash2 size={17} />{t('Supprimer')}</button>
+      {#if ref?.kind !== 'dim' && ref?.kind !== 'note' && ref?.kind !== 'plot'}<button title={t('Copier')} aria-label={t('Copier')} onclick={() => app.duplicateSelection()}><Icon name="copy" /></button>{/if}
+      <button title={t('Détails')} aria-label={t('Détails')} onclick={details}><Icon name="details" /></button>
+      <button class="danger" title={t('Supprimer')} aria-label={t('Supprimer')} onclick={() => editor.eraseSelection()}><Icon name="trash" /></button>
     </div>
   </div>
 {/if}
 
 <style>
-  .bar { position: absolute; z-index: 20; display: grid; gap: 4px; justify-items: center; transform: translate(-50%, -100%); pointer-events: none; }
-  .row, .pick { pointer-events: auto; display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow); }
-  b { padding: 0 9px 0 7px; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
-  .row button { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; font-size: 14px; white-space: nowrap; }
-  .row button:hover, .row button[aria-pressed='true'] { background: var(--panel-2); }
-  .compact b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
-  .compact .row button { gap: 0; font-size: 0; padding: 0 8px; }
-  .row .danger:hover { color: var(--st-demolish); }
-  i { width: 16px; height: 16px; border: 1px solid var(--rule); border-radius: 3px; }
-  .pick button { width: 30px; height: 30px; border: 2px solid transparent; border-radius: 5px; }
+  .bar { position: absolute; z-index: 11; display: grid; gap: 6px; justify-items: center; transform: translate(-50%, -100%); pointer-events: none; }
+  .row, .pick { position: relative; pointer-events: auto; display: flex; align-items: center; gap: 1px; padding: 4px; border-radius: 12px; box-shadow: var(--isle); }
+  .row { color: var(--bar-ink); background: var(--bar); }
+  .row::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; background: var(--bar); border-radius: 0 0 3px 0; transform: translateX(-50%) rotate(45deg); pointer-events: none; }
+  .pick { background: var(--panel); }
+  b { max-width: 240px; padding: 0 8px 0 11px; overflow: hidden; font-size: 14px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
+  .row button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: inherit; }
+  .row button:hover, .row button[aria-pressed='true'] { background: var(--bar-2); }
+  .row button:focus-visible { outline-color: var(--bar-ink); }
+  .row .danger:hover { background: var(--st-demolish); color: #fff; }
+  i { width: 18px; height: 18px; border: 2px solid var(--bar-ink); border-radius: 50%; }
+  .pick button { width: 30px; height: 30px; border: 2px solid transparent; border-radius: 8px; }
   .pick button.on { border-color: var(--ink); }
 </style>

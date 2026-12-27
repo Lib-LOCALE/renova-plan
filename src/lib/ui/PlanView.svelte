@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { LocateFixed, Minus, Plus } from '@lucide/svelte';
   import { app } from '../state/app.svelte';
   import { editor, type ViewAdapter } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
@@ -37,8 +36,11 @@
 
   function fit() {
     const b = planBounds(app.project, app.level, app.phase);
-    const k = Math.max(8, Math.min(180, Math.min(size.w / (b.w + 2.4), size.h / (b.h + 2.4))));
-    cam = { k, x: b.minX + b.w / 2 - size.w / k / 2, y: b.minY + b.h / 2 - size.h / k / 2 };
+    const i = app.insets('plan');
+    const fw = Math.max(120, size.w - i.left - i.right);
+    const fh = Math.max(120, size.h - i.top - i.bottom);
+    const k = Math.max(8, Math.min(180, Math.min(fw / (b.w + 1.6), fh / (b.h + 1.6))));
+    cam = { k, x: b.minX + b.w / 2 - (i.left + fw / 2) / k, y: b.minY + b.h / 2 - (i.top + fh / 2) / k };
   }
   function zoomAt(f: number, sx = size.w / 2, sy = size.h / 2) {
     const k = Math.max(8, Math.min(400, cam.k * f));
@@ -58,7 +60,9 @@
     });
     ro.observe(host);
     const off = editor.register(adapter);
+    app.zoomPlan = (f) => zoomAt(f);
     return () => {
+      app.zoomPlan = null;
       ro.disconnect();
       off();
     };
@@ -130,11 +134,6 @@
     {#if editor.tip}<output class="tip" style={`left:${screen(editor.tip.at).x + 14}px;top:${screen(editor.tip.at).y + 14}px`}>{editor.tip.text}</output>{/if}
   </div>
   <SelectionBar view={adapter} />
-  <div class="zoom" data-ui>
-    <button title={t('Zoom avant')} aria-label={t('Zoom avant')} onclick={() => zoomAt(1.25)}><Plus size={18} /></button>
-    <button title={t('Zoom arrière')} aria-label={t('Zoom arrière')} onclick={() => zoomAt(0.8)}><Minus size={18} /></button>
-    <button title={t('Tout voir')} aria-label={t('Tout voir')} onclick={fit}><LocateFixed size={18} /></button>
-  </div>
   <div class="scale" aria-hidden="true"><i style={`width:${cam.k}px`}></i>1 m</div>
 </div>
 
@@ -155,9 +154,6 @@
   .ms { stroke: var(--mark); stroke-width: 2px; vector-effect: non-scaling-stroke; }
   .mq { fill: color-mix(in srgb, var(--accent) 9%, transparent); stroke: var(--accent); stroke-dasharray: 5 4; stroke-width: 1px; vector-effect: non-scaling-stroke; }
   .tip { position: absolute; padding: 4px 9px; font-size: 14px; font-weight: 650; background: var(--ink); color: var(--panel); pointer-events: none; white-space: nowrap; border-radius: 3px; }
-  .zoom { position: absolute; right: 12px; bottom: 34px; display: grid; gap: 2px; padding: 3px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; }
-  .zoom button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 4px; background: transparent; }
-  .zoom button:hover { background: var(--panel-2); }
-  .scale { position: absolute; right: 12px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; color: var(--soft); pointer-events: none; }
-  .scale i { display: block; height: 5px; border: 1.5px solid var(--ink); border-top: 0; }
+  .scale { position: absolute; left: 24px; top: 78px; display: flex; flex-direction: column; font-size: 12px; color: var(--soft); pointer-events: none; }
+  .scale i { display: block; height: 5px; border: 1.5px solid var(--soft); border-top: 0; }
 </style>

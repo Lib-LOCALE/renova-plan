@@ -44,6 +44,8 @@ const crossN = (a: V3, b: V3, c: V3): V3 => {
   return [x / l, y / l, z / l];
 };
 
+const BLOB = new THREE.IcosahedronGeometry(1, 3);
+
 /** Regroupe toute la géométrie par matériau : peu d'appels de rendu, sélection par triangle. */
 export class Mesher {
   buckets = new Map<string, Bucket>();
@@ -145,6 +147,32 @@ export class Mesher {
         const l = Math.hypot(q.x - p.x, q.y - p.y);
         this.quad(side, [p.x, y0, p.y], [p.x, y1, p.y], [q.x, y1, q.y], [q.x, y0, q.y], [[0, y0], [0, y1], [l, y1], [l, y0]]);
       });
+    }
+  }
+
+  /** Masse de feuillage : boule irrégulière, facettes adoucies, toujours identique pour une même graine. */
+  blob(key: string, c: V3, r: V3, seed = 1) {
+    const m = this.bucket(key);
+    const start = m.pos.length / 3;
+    const src = BLOB.attributes.position;
+    const p: V3[] = [];
+    for (let i = 0; i < src.count; i++) {
+      const x = src.getX(i);
+      const y = src.getY(i);
+      const z = src.getZ(i);
+      const k = 1 + 0.09 * Math.sin(x * 5.1 + seed * 2.3) * Math.cos(z * 4.7 + seed) + 0.07 * Math.sin(y * 6.3 + x * 3.1 + seed * 1.7);
+      p.push([c[0] + x * r[0] * k, c[1] + y * r[1] * k, c[2] + z * r[2] * k]);
+    }
+    for (let i = 0; i < p.length; i += 3) {
+      const n = crossN(p[i], p[i + 1], p[i + 2]);
+      for (let j = i; j < i + 3; j++) {
+        const s = new THREE.Vector3(src.getX(j) * 0.6 + n[0] * 0.4, src.getY(j) * 0.6 + n[1] * 0.4, src.getZ(j) * 0.6 + n[2] * 0.4).normalize();
+        m.pos.push(...p[j]);
+        m.nor.push(s.x, s.y, s.z);
+        m.uv.push(p[j][0], p[j][1] + p[j][2]);
+        m.idx.push(start + j);
+      }
+      m.owners.push(this.owner);
     }
   }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Box, Check, Columns2, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, Map as MapIcon, Menu, Plus, Redo2, RefreshCw, Ruler, Save, Undo2, Wallet, X, LayoutGrid, Armchair, Palette, Zap } from '@lucide/svelte';
+  import { Check, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, X, Palette } from '@lucide/svelte';
   import logo from '../icons/icon-static.svg?url';
   import { computeEstimate, fmtArea, fmtEur } from './lib/model/estimate';
   import type { Phase } from './lib/model/types';
@@ -7,9 +7,11 @@
   import { editor } from './lib/state/editor.svelte';
   import { i18n, t } from './lib/state/i18n.svelte';
   import { isTauri } from './lib/state/platform';
+  import type { ViewMode } from './lib/three/scene';
   import { APP_VERSION, updater } from './lib/state/update.svelte';
   import BudgetPanel from './lib/ui/BudgetPanel.svelte';
   import BuildBar from './lib/ui/BuildBar.svelte';
+  import Icon from './lib/ui/Icon.svelte';
   import Dialogs from './lib/ui/Dialogs.svelte';
   import Inspector from './lib/ui/Inspector.svelte';
   import PlanView from './lib/ui/PlanView.svelte';
@@ -26,8 +28,21 @@
     { id: 'dark', label: 'Sombre' },
     { id: 'dracula', label: 'Dracula' },
   ];
+  const MODES: { id: ViewMode; label: string }[] = [
+    { id: 'level', label: 'Ce niveau' },
+    { id: 'model', label: 'Toute la maison' },
+    { id: 'exploded', label: 'Étages séparés' },
+    { id: 'exterior', label: 'Extérieur' },
+  ];
+  const WALLS = [
+    { id: 1, label: 'Hauts' },
+    { id: 0.55, label: 'Mi-hauteur' },
+    { id: 0.12, label: 'Bas' },
+  ];
   let split = $state(0.5);
-  let menu = $state(false);
+  let menu = $state<null | 'main' | 'sun' | 'eye'>(null);
+  const busyTool = $derived(app.tool !== 'select' || !!editor.placing);
+  const walking = $derived(app.mode3d === 'walk' && app.layout !== 'plan');
   let calibration = $state('');
   const est = $derived(computeEstimate(app.project));
   const levelsDesc = $derived([...app.project.levels].reverse());
@@ -49,6 +64,7 @@
     if (app.tool === 'measure' || app.tool === 'dim' || app.tool === 'calibrate') return 'Appuyez et glissez entre deux points';
     if (app.tool === 'detect') return 'Cliquez dans un espace fermé par des murs';
     if (app.tool === 'note') return 'Cliquez où poser la note';
+    if (walking) return 'Z Q S D ou flèches pour marcher · glisser pour regarder';
     return empty ? 'Pour commencer, faites glisser une pièce depuis le bas de l’écran' : '';
   });
 
@@ -110,97 +126,132 @@
       queueMicrotask(() => (app.level = id));
     });
   }
+  function toggleMenu(e: MouseEvent, id: typeof menu) {
+    e.stopPropagation();
+    menu = menu === id ? null : id;
+  }
+  function finish() {
+    editor.cancel();
+    app.tool = 'select';
+  }
   function closeAnd(fn: () => void) {
-    menu = false;
+    menu = null;
     fn();
   }
 </script>
 
-<svelte:window onkeydown={onKey} onclick={() => (menu = false)} />
+<svelte:window onkeydown={onKey} onclick={() => (menu = null)} />
 
-<div class="shell" class:drawer={!!app.panel}>
-  <header class="top">
-    <div class="brand"><img src={logo} alt="" width="26" height="26" /><input aria-label={t('Nom du projet')} value={app.project.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.commit((p) => (p.name = v)); }} /><span class="ver" title={`RenovaPlan v${APP_VERSION}`}>v{APP_VERSION}</span></div>
-    <div class="group">
-      <button class="tb" disabled={!app.past.length} onclick={() => app.undo()} title="Ctrl+Z" aria-label={t('Annuler')}><Undo2 size={19} /><span>{t('Annuler')}</span></button>
-      <button class="tb" disabled={!app.future.length} onclick={() => app.redo()} title="Ctrl+Y" aria-label={t('Rétablir')}><Redo2 size={19} /><span>{t('Rétablir')}</span></button>
+<div class="shell" style={`--side:${app.panel ? 358 : 0}px`}>
+  <main class="views" style={app.layout === 'split' ? `--split:${split}` : ''} data-layout={app.layout}>
+    {#if app.layout !== '3d'}<section class="pane plan-pane"><PlanView /></section>{/if}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    {#if app.layout === 'split'}<div class="gutter" data-ui onpointerdown={startSplit}></div>{/if}
+    {#if app.layout !== 'plan'}<section class="pane"><View3D /></section>{/if}
+  </main>
+
+  <header data-ui>
+    <div class="isle brand">
+      <img src={logo} alt="" width="26" height="26" />
+      <input aria-label={t('Nom du projet')} value={app.project.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.commit((p) => (p.name = v)); }} />
+      <span class="ver" title={`RenovaPlan v${APP_VERSION}`}>v{APP_VERSION}</span>
+      <i class="sep"></i>
+      <button class="sq" disabled={!app.past.length} onclick={() => app.undo()} title="Ctrl+Z" aria-label={t('Annuler')}><Icon name="undo" /></button>
+      <button class="sq" disabled={!app.future.length} onclick={() => app.redo()} title="Ctrl+Y" aria-label={t('Rétablir')}><Icon name="redo" /></button>
     </div>
-    <div class="switch" role="group" aria-label={t('Affichage')}>
-      <button aria-pressed={app.layout === '3d'} onclick={() => setLayout('3d')}><Box size={17} />3D</button>
-      <button aria-pressed={app.layout === 'plan'} onclick={() => setLayout('plan')}><MapIcon size={17} />{t('Plan')}</button>
-      <button aria-pressed={app.layout === 'split'} onclick={() => setLayout('split')}><Columns2 size={17} />{t('Les deux')}</button>
+    <div class="isle layouts" role="group" aria-label={t('Affichage')}>
+      <button aria-pressed={app.layout === '3d'} onclick={() => setLayout('3d')}><Icon name="cube" size={18} />3D</button>
+      <button aria-pressed={app.layout === 'plan'} onclick={() => setLayout('plan')}><Icon name="plan" size={18} />{t('Plan')}</button>
+      <button aria-pressed={app.layout === 'split'} onclick={() => setLayout('split')}><Icon name="split" size={18} />{t('Les deux')}</button>
     </div>
-    <div class="switch" role="group" aria-label={t('Travaux')}>
-      {#each PHASES as ph}<button class={ph.id} aria-pressed={app.phase === ph.id} onclick={() => app.setPhase(ph.id)}><i></i>{t(ph.label)}</button>{/each}
-    </div>
-    <div class="group right">
-      <span class="sum">{fmtArea(est.carrezArea)} · {fmtEur(est.total)}</span>
-      <button class="tb" aria-pressed={app.panel === 'rooms'} onclick={() => togglePanel('rooms')}><LayoutGrid size={19} /><span>{t('Pièces')}</span></button>
-      <button class="tb" aria-pressed={app.panel === 'budget'} onclick={() => togglePanel('budget')}><Wallet size={19} /><span>{t('Budget')}</span></button>
-      <button class="tb save" onclick={() => app.save()}><Save size={19} /><span>{t('Enregistrer')}</span>{#if app.dirty}<em></em>{/if}</button>
-      {#if updater.status === 'ready' && updater.available}
-        <button class="tb update-ready" disabled={updater.installing} onclick={() => updater.installNow()} title={`${t('Installer la mise à jour')} v${updater.available}`}>
-          <Download size={17} /><span>{t('Mettre à jour')} v{updater.available}</span>
-        </button>
-      {/if}
-      <div class="menu-wrap">
-        <button class="tb" aria-expanded={menu} aria-label={t('Menu')} onclick={(e) => { e.stopPropagation(); menu = !menu; }}><Menu size={21} /></button>
-        {#if menu}
-          <div class="menu" role="menu" onclick={(e) => e.stopPropagation()} onkeydown={() => {}} tabindex="-1">
-            <button onclick={() => closeAnd(() => (app.dialog = 'new'))}><FilePlus2 size={17} />{t('Nouveau projet')}</button>
-            <button onclick={() => closeAnd(() => app.open())}><FolderOpen size={17} />{t('Ouvrir un projet')}</button>
-            <hr />
-            <button onclick={() => closeAnd(() => app.exportSvg())}><Download size={17} />{t('Exporter le plan')}</button>
-            <button onclick={() => closeAnd(() => app.exportPng())}><Download size={17} />{t('Exporter une image 3D')}</button>
-            <button onclick={() => closeAnd(() => app.exportCsv())}><Download size={17} />{t('Exporter le budget')}</button>
-            <button onclick={() => closeAnd(() => (app.dialog = 'report'))}><FileText size={17} />{t('Dossier pour artisans')}</button>
-            <hr />
-            <div class="themes"><Palette size={17} />{#each THEMES as th}<button aria-pressed={app.theme === th.id} onclick={() => { app.theme = th.id; app.savePrefs(); }}>{t(th.label)}</button>{/each}</div>
-            <button onclick={() => i18n.toggle()}><Languages size={17} />{i18n.lang === 'fr' ? 'English' : 'Français'}</button>
-            <button onclick={() => closeAnd(() => (app.dialog = 'help'))}><CircleHelp size={17} />{t('Aide')}</button>
-            <hr />
-            {#if isTauri()}
-              {#if updater.status === 'ready' && updater.available}
-                <button disabled={updater.installing} onclick={() => closeAnd(() => updater.installNow())}><Download size={17} />{t('Installer')} v{updater.available}</button>
-              {:else}
-                <button disabled={updater.status === 'checking'} onclick={() => { menu = false; void updater.check({ silent: false, autoInstall: false }); }}><RefreshCw size={17} />{updater.status === 'checking' ? t('Vérification…') : t('Rechercher une mise à jour')}</button>
-              {/if}
-            {/if}
-            <div class="menu-ver">RenovaPlan v{APP_VERSION}</div>
-          </div>
+    <div class="right">
+      <div class="isle">
+        <button class="sum" title={t('Pièces')} aria-pressed={app.panel === 'rooms'} onclick={() => togglePanel('rooms')}>{fmtArea(est.carrezArea)}</button>
+        <button class="sum" title={t('Budget')} aria-pressed={app.panel === 'budget'} onclick={() => togglePanel('budget')}><Icon name="wallet" size={19} />{fmtEur(est.total)}</button>
+        {#if updater.status === 'ready' && updater.available}
+          <button class="update-ready" disabled={updater.installing} onclick={() => updater.installNow()} title={`${t('Installer la mise à jour')} v${updater.available}`}><Download size={18} /><span>{t('Mettre à jour')}</span></button>
         {/if}
+        <button class="sq save" title={`${t('Enregistrer')} (Ctrl+S)`} aria-label={t('Enregistrer')} onclick={() => app.save()}><Icon name="save" />{#if app.dirty}<em></em>{/if}</button>
+        <div class="menu-wrap">
+          <button class="sq" aria-expanded={menu === 'main'} aria-label={t('Menu')} onclick={(e) => toggleMenu(e, 'main')}><Icon name="menu" /></button>
+          {#if menu === 'main'}
+            <div class="menu pop" role="menu" onclick={(e) => e.stopPropagation()} onkeydown={() => {}} tabindex="-1">
+              <button onclick={() => closeAnd(() => (app.dialog = 'new'))}><FilePlus2 size={17} />{t('Nouveau projet')}</button>
+              <button onclick={() => closeAnd(() => app.open())}><FolderOpen size={17} />{t('Ouvrir un projet')}</button>
+              <hr />
+              <button onclick={() => closeAnd(() => app.exportSvg())}><Download size={17} />{t('Exporter le plan')}</button>
+              <button onclick={() => closeAnd(() => app.exportPng())}><Download size={17} />{t('Exporter une image 3D')}</button>
+              <button onclick={() => closeAnd(() => app.exportCsv())}><Download size={17} />{t('Exporter le budget')}</button>
+              <button onclick={() => closeAnd(() => (app.dialog = 'report'))}><FileText size={17} />{t('Dossier pour artisans')}</button>
+              <hr />
+              <div class="themes"><Palette size={17} />{#each THEMES as th}<button aria-pressed={app.theme === th.id} onclick={() => { app.theme = th.id; app.savePrefs(); }}>{t(th.label)}</button>{/each}</div>
+              <button onclick={() => i18n.toggle()}><Languages size={17} />{i18n.lang === 'fr' ? 'English' : 'Français'}</button>
+              <button onclick={() => closeAnd(() => (app.dialog = 'help'))}><CircleHelp size={17} />{t('Aide')}</button>
+              <hr />
+              {#if isTauri()}
+                {#if updater.status === 'ready' && updater.available}
+                  <button disabled={updater.installing} onclick={() => closeAnd(() => updater.installNow())}><Download size={17} />{t('Installer')} v{updater.available}</button>
+                {:else}
+                  <button disabled={updater.status === 'checking'} onclick={() => { menu = null; void updater.check({ silent: false, autoInstall: false }); }}><RefreshCw size={17} />{updater.status === 'checking' ? t('Vérification…') : t('Rechercher une mise à jour')}</button>
+                {/if}
+              {/if}
+              <div class="menu-ver">RenovaPlan v{APP_VERSION}</div>
+            </div>
+          {/if}
+        </div>
+      </div>
+      <div class="isle phases" role="group" aria-label={t('Travaux')}>
+        {#each PHASES as ph}<button aria-pressed={app.phase === ph.id} onclick={() => app.setPhase(ph.id)}>{t(ph.label)}</button>{/each}
       </div>
     </div>
   </header>
 
-  <main class="work">
-    <div class="views" style={app.layout === 'split' ? `--split:${split}` : ''} data-layout={app.layout}>
-      {#if app.layout !== '3d'}<section class="pane plan-pane"><PlanView /></section>{/if}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      {#if app.layout === 'split'}<div class="gutter" data-ui onpointerdown={startSplit}></div>{/if}
-      {#if app.layout !== 'plan'}<section class="pane"><View3D /></section>{/if}
-    </div>
-    <div class="levels" data-ui role="group" aria-label={t('Niveaux')}>
-      <button class="add" onclick={addLevel}><Plus size={15} />{t('Ajouter un étage')}</button>
-      {#each levelsDesc as l}<button aria-pressed={app.level === l.id} onclick={() => { editor.cancel(); app.level = l.id; app.selection = []; }}>{l.name}</button>{/each}
-    </div>
-    <div class="shows" data-ui>
-      <button aria-pressed={app.showFurniture} onclick={() => (app.showFurniture = !app.showFurniture)}><Armchair size={16} />{t('Meubles')}</button>
-      <button aria-pressed={app.showElectrical} onclick={() => (app.showElectrical = !app.showElectrical)}><Zap size={16} />{t('Élec')}</button>
-      {#if app.layout !== '3d'}<button aria-pressed={app.showDims} onclick={() => (app.showDims = !app.showDims)}><Ruler size={16} />{t('Cotes')}</button>{/if}
-    </div>
-    {#if hint}<div class="hint" role="status">{t(hint)}</div>{/if}
-    {#if editor.calibration}
-      <form class="calib" data-ui onsubmit={(e) => { e.preventDefault(); editor.applyCalibration(calibration); calibration = ''; }}>
-        <label for="calib-v">{t('Longueur réelle (m)')}</label>
-        <input id="calib-v" inputmode="decimal" bind:value={calibration} />
-        <button class="btn primary">{t('Appliquer')}</button>
-      </form>
+  <div class="isle levels" data-ui role="group" aria-label={t('Niveaux')}>
+    <button class="add" title={t('Ajouter un étage')} onclick={addLevel}><Icon name="plus" size={17} />{t('Étage')}</button>
+    {#each levelsDesc as l}<button title={l.name} aria-pressed={app.level === l.id} onclick={() => { editor.cancel(); app.level = l.id; app.selection = []; }}><span>{l.name}</span></button>{/each}
+  </div>
+
+  <div class="isle tools" data-ui role="group" aria-label={t('Vue')}>
+    {#if app.layout === 'plan'}
+      <button class="sq" title={t('Zoom avant')} aria-label={t('Zoom avant')} onclick={() => app.zoomPlan?.(1.25)}><Icon name="plus" /></button>
+      <button class="sq" title={t('Zoom arrière')} aria-label={t('Zoom arrière')} onclick={() => app.zoomPlan?.(0.8)}><Minus size={20} /></button>
     {/if}
-  </main>
+    <button class="sq" title={t('Tout voir')} aria-label={t('Tout voir')} onclick={() => app.fitTick++}><LocateFixed size={20} /></button>
+    {#if app.layout !== 'plan'}<button class="sq" title={t('Soleil')} aria-label={t('Soleil')} aria-expanded={menu === 'sun'} onclick={(e) => toggleMenu(e, 'sun')}><Icon name="sun" /></button>{/if}
+    <button class="sq" title={t('Ce qui est affiché')} aria-label={t('Ce qui est affiché')} aria-expanded={menu === 'eye'} onclick={(e) => toggleMenu(e, 'eye')}><Icon name="eye" /></button>
+    {#if app.layout !== 'plan'}<button class="sq" title={t('Se promener')} aria-label={t('Se promener')} aria-pressed={walking} onclick={() => { finish(); app.mode3d = walking ? 'level' : 'walk'; }}><Icon name="walk" /></button>{/if}
+    {#if menu === 'sun'}
+      <div class="pop side-pop" role="presentation" onclick={(e) => e.stopPropagation()}>
+        <label class="sun"><span>{t('Soleil')}<b>{Math.floor(app.hour)} h</b></span><input type="range" min="7" max="20" step="0.25" bind:value={app.hour} /></label>
+      </div>
+    {:else if menu === 'eye'}
+      <div class="pop side-pop" role="presentation" onclick={(e) => e.stopPropagation()}>
+        {#if app.layout !== 'plan'}
+          <div class="list" role="group" aria-label={t('Vue 3D')}>{#each MODES as m}<button aria-pressed={app.mode3d === m.id} onclick={() => (app.mode3d = m.id)}>{t(m.label)}</button>{/each}</div>
+          {#if app.mode3d !== 'exterior' && app.mode3d !== 'walk'}
+            <span class="cap">{t('Hauteur des murs')}</span>
+            <div class="seg full" role="group" aria-label={t('Hauteur des murs')}>{#each WALLS as w}<button aria-pressed={app.wallCut === w.id} onclick={() => (app.wallCut = w.id)}>{t(w.label)}</button>{/each}</div>
+          {/if}
+          <hr />
+        {/if}
+        <label class="check"><input type="checkbox" bind:checked={app.showFurniture} />{t('Meubles')}</label>
+        <label class="check"><input type="checkbox" bind:checked={app.showElectrical} />{t('Électricité')}</label>
+        {#if app.layout !== '3d'}<label class="check"><input type="checkbox" bind:checked={app.showDims} />{t('Cotes')}</label>{/if}
+      </div>
+    {/if}
+  </div>
+
+  {#if hint}<div class="hint" data-ui role="status" style={`bottom:${app.drawerHeight + 34}px`}>{t(hint)}{#if busyTool}<button onclick={finish}>{t('Terminer')}</button>{/if}</div>{/if}
+  {#if editor.calibration}
+    <form class="calib" data-ui onsubmit={(e) => { e.preventDefault(); editor.applyCalibration(calibration); calibration = ''; }}>
+      <label for="calib-v">{t('Longueur réelle (m)')}</label>
+      <input id="calib-v" inputmode="decimal" bind:value={calibration} />
+      <button class="btn primary">{t('Appliquer')}</button>
+    </form>
+  {/if}
 
   {#if app.panel}
-    <aside class="side" aria-label={t('Panneau')}>
+    <aside class="side" data-ui aria-label={t('Panneau')}>
       <div class="side-head">
         <h2>{app.panel === 'rooms' ? t('Pièces') : app.panel === 'budget' ? t('Budget') : app.selection.length ? t('Détails') : t('Réglages')}</h2>
         <button class="icon" aria-label={t('Fermer')} onclick={() => (app.panel = null)}><X size={19} /></button>
@@ -215,63 +266,64 @@
 <Dialogs />
 
 <style>
-  .shell { position: relative; display: grid; height: 100%; grid-template: 56px minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: 'top' 'work' 'build'; }
-  .shell.drawer .toast { left: calc(50% - 170px); }
-  .shell.drawer { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: 'top top' 'work side' 'build side'; }
-  .top { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--shell); color: var(--shell-ink); min-width: 0; }
-  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .brand input { flex: 0 1 170px; width: 170px; min-width: 0; min-height: 34px; background: transparent; border-color: transparent; color: inherit; font-size: 15px; font-weight: 650; }
-  .brand input:hover, .brand input:focus { background: var(--shell-2); }
-  .ver { flex: none; font-size: 12px; color: var(--shell-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .update-ready { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  .update-ready:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
-  .menu-ver { padding: 4px 8px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
-  .group { display: flex; align-items: center; gap: 2px; }
-  .right { margin-left: auto; }
-  .tb { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 14.5px; }
-  .tb:hover:not(:disabled), .tb[aria-pressed='true'] { background: var(--shell-2); }
-  .save { font-weight: 650; }
-  .tb em { position: absolute; top: 6px; left: 22px; width: 7px; height: 7px; border-radius: 50%; background: #ffb454; }
-  .sum { margin-right: 6px; font-size: 14px; color: var(--shell-soft); white-space: nowrap; }
-  .switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 7px; background: var(--shell-2); }
-  .switch button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: 0; border-radius: 5px; background: transparent; color: var(--shell-soft); font-size: 14.5px; white-space: nowrap; }
-  .switch button:hover { color: var(--shell-ink); }
-  .switch button[aria-pressed='true'] { background: var(--panel); color: var(--ink); font-weight: 650; }
-  .switch i { width: 10px; height: 10px; border-radius: 2px; background: #8f9caa; }
-  .switch .site i { background: linear-gradient(135deg, #e0564d 50%, #2fa578 50%); }
-  .switch .after i { background: #2fa578; }
-  .menu-wrap { position: relative; }
-  .menu { position: absolute; top: 44px; right: 0; z-index: 60; display: grid; gap: 1px; width: 250px; padding: 6px; color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow); }
-  .menu > button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; text-align: left; }
-  .menu > button:hover { background: var(--panel-2); }
-  .menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--rule); }
-  .themes { display: flex; align-items: center; gap: 3px; padding: 3px 8px; }
-  .themes button { padding: 4px 7px; border: 0; border-radius: 4px; background: transparent; font-size: 13px; }
-  .themes button[aria-pressed='true'] { background: var(--ink); color: var(--panel); }
-  .work { grid-area: work; position: relative; min-width: 0; min-height: 0; }
+  .shell { position: relative; height: 100%; overflow: hidden; background: var(--ground); }
   .views { position: absolute; inset: 0; display: flex; }
   .pane { position: relative; flex: 1 1 0; min-width: 0; }
   [data-layout='split'] .plan-pane { flex: 0 0 calc(var(--split) * 100%); }
   .gutter { flex: 0 0 6px; background: var(--rule); cursor: col-resize; }
-  .levels { position: absolute; top: 10px; left: 10px; z-index: 15; display: grid; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 1px 6px rgb(20 32 48 / 0.14); }
-  .levels button { min-height: 34px; padding: 0 11px; border: 0; border-radius: 5px; background: transparent; text-align: left; }
-  .levels button:hover { background: var(--panel-2); }
-  .levels button[aria-pressed='true'] { background: var(--ink); color: var(--panel); font-weight: 650; }
-  .levels .add { display: flex; align-items: center; gap: 5px; color: var(--soft); font-size: 13.5px; }
-  .shows { position: absolute; top: 10px; right: 12px; z-index: 15; display: flex; gap: 4px; }
-  .shows button { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--soft); }
-  .shows button[aria-pressed='true'] { color: var(--ink); font-weight: 600; }
-  .hint { position: absolute; left: 50%; bottom: 14px; z-index: 12; transform: translateX(-50%); max-width: 80%; padding: 8px 15px; color: var(--panel); background: var(--ink); border-radius: 20px; font-size: 15px; font-weight: 550; pointer-events: none; white-space: nowrap; }
-  .calib { position: absolute; top: 58px; left: 50%; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 9px 11px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow); }
+
+  header { position: absolute; top: 18px; left: 18px; right: 18px; z-index: 30; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; pointer-events: none; }
+  .brand { justify-self: start; min-width: 0; max-width: 100%; }
+  .brand img { flex: none; margin: 0 2px 0 8px; }
+  .brand input { flex: 0 1 150px; width: 150px; min-width: 60px; min-height: 34px; padding: 4px 6px; border-color: transparent; background: transparent; font-size: 15px; font-weight: 650; text-overflow: ellipsis; }
+  .brand input:hover, .brand input:focus { background: var(--panel-2); }
+  .ver { flex: none; margin: 0 8px 0 2px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .sep { flex: none; width: 1px; height: 20px; margin-right: 4px; background: var(--rule); }
+  .right { justify-self: end; display: grid; justify-items: end; gap: 12px; }
+  .right button.sum { padding: 0 10px; color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .right button.sum[aria-pressed='true'] { background: var(--on); color: var(--on-ink); }
+  .save { position: relative; }
+  .save em { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border: 1.5px solid var(--panel); border-radius: 50%; background: var(--mark); }
+  .isle button.update-ready, .isle button.update-ready:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+  .phases { padding: 4px; }
+  .phases button { height: 32px; padding: 0 11px; font-size: 13.5px; }
+  .phases button[aria-pressed='true'] { background: color-mix(in srgb, var(--panel-2) 82%, var(--mark) 9%); color: var(--ink); }
+
+  .menu-wrap { position: relative; }
+  .pop { position: absolute; z-index: 60; display: grid; gap: 1px; padding: 6px; color: var(--ink); background: var(--panel); border-radius: 14px; box-shadow: var(--isle), 0 0 0 1px var(--rule); }
+  .menu { top: 50px; right: -5px; width: 256px; }
+  .menu > button { justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; color: var(--ink); font-weight: 500; }
+  .pop hr { width: 100%; margin: 5px 0; border: 0; border-top: 1px solid var(--rule); }
+  .themes { display: flex; align-items: center; gap: 3px; padding: 3px 10px; }
+  .themes button { height: 30px; padding: 0 8px; border-radius: 8px; font-size: 13px; }
+  .menu-ver { padding: 4px 10px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+  .levels { position: absolute; left: 18px; bottom: 26px; z-index: 15; flex-direction: column; align-items: stretch; gap: 2px; max-width: 147px; max-height: calc(100% - 190px); overflow-y: auto; scrollbar-width: thin; }
+  .levels button { flex: none; justify-content: flex-start; }
+  .levels span { overflow: hidden; text-overflow: ellipsis; }
+  .tools { position: absolute; right: calc(18px + var(--side)); bottom: 26px; z-index: 16; flex-direction: column; }
+  .tools > button[aria-expanded='true'] { background: var(--panel-2); color: var(--ink); }
+  .side-pop { right: 58px; bottom: 0; width: 226px; padding: 10px; gap: 4px; }
+  .list { display: grid; gap: 1px; }
+  .list button { height: 34px; padding: 0 10px; }
+  .side-pop .cap { margin: 8px 0 2px 2px; font-size: 13px; color: var(--soft); }
+  .side-pop .seg button { flex: 1; height: 32px; padding: 0 4px; font-size: 13px; }
+  .side-pop .seg button[aria-pressed='true'] { background: var(--panel); color: var(--ink); }
+  .check { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 14px; }
+  .check:hover { background: var(--panel-2); }
+  .sun { display: grid; gap: 6px; padding: 2px 4px; font-size: 14px; }
+  .sun span { display: flex; justify-content: space-between; color: var(--soft); }
+  .sun b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  .hint { position: absolute; left: calc((100% - var(--side)) / 2); z-index: 13; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 160px - var(--side)); min-height: 40px; padding: 5px 16px; color: var(--bar-ink); background: var(--bar); border-radius: 20px; font-size: 14.5px; font-weight: 550; pointer-events: none; transform: translateX(-50%); }
+  .hint button { height: 30px; margin-right: -11px; padding: 0 13px; border: 0; border-radius: 15px; background: var(--bar-ink); color: var(--bar); font-weight: 650; pointer-events: auto; }
+  .calib { position: absolute; top: 80px; left: 50%; z-index: 29; display: flex; align-items: center; gap: 8px; padding: 9px 11px; background: var(--panel); border-radius: 14px; box-shadow: var(--isle); transform: translateX(-50%); }
   .calib input { width: 90px; }
-  .side { grid-area: side; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--rule); }
-  .side-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--rule); }
+  .side { position: absolute; top: 138px; right: 18px; bottom: 26px; z-index: 17; display: flex; flex-direction: column; width: 340px; overflow: hidden; background: var(--panel); border-radius: 18px; box-shadow: var(--isle); }
+  .side-head { display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 4px 8px 0 16px; }
   .side-head h2 { font-size: 17px; }
   .side-body { flex: 1; min-height: 0; overflow: auto; }
-  .toast { position: absolute; left: 50%; bottom: 196px; z-index: 70; display: flex; align-items: center; gap: 7px; max-width: 70vw; padding: 9px 14px; color: var(--panel); background: var(--ink); border-radius: 6px; box-shadow: var(--shadow); transform: translateX(-50%); }
+  .toast { position: absolute; left: 50%; top: 80px; z-index: 70; display: flex; align-items: center; gap: 7px; max-width: 60vw; padding: 9px 15px; color: var(--bar-ink); background: var(--bar); border-radius: 12px; box-shadow: var(--isle); transform: translateX(-50%); }
   .toast.err { background: var(--st-demolish); color: #fff; }
-  @media (max-width: 1540px) { .group:not(.right) .tb span { display: none; } }
-  @media (max-width: 1320px) { .sum { display: none; } .group .tb span { display: none; } .right .save span, .right .update-ready span { display: inline; } }
-  @media (max-width: 1160px) { .ver { display: none; } }
-  @media (max-width: 1040px) { .brand input { width: 110px; } .switch button { padding: 0 7px; } }
+  @media (max-width: 1240px) { .ver { display: none; } .update-ready span { display: none; } header { gap: 8px; } .layouts button { padding: 0 10px; } }
 </style>

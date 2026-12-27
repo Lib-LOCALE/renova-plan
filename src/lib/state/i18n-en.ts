@@ -1,4 +1,5 @@
 export const EN: Record<string, string> = {
+  'Ce qui est affiché': 'What is shown', Terminer: 'Done', Chercher: 'Search', Aménager: 'Furnish', Sols: 'Floors', Teintes: 'Colours', Escaliers: 'Stairs', Démolir: 'Demolish',
   'Mise à jour': 'Update', 'l’application redémarre': 'the app is restarting', 'elle s’installera au prochain lancement': 'it will install at the next launch', 'Mise à jour impossible': 'Update failed',
   'Rechercher une mise à jour': 'Check for updates', 'Vérification…': 'Checking…', 'Vérification impossible': 'Update check failed', 'à jour': 'up to date', 'prête à installer': 'ready to install', 'Mettre à jour': 'Update', 'Installer la mise à jour': 'Install update', Installer: 'Install', 'Des modifications ne sont pas enregistrées. Redémarrer pour installer la mise à jour ?': 'You have unsaved changes. Restart to install the update?', 'Les mises à jour automatiques fonctionnent dans l’application bureau.': 'Automatic updates work in the desktop app.',
   'Abandonner les modifications non enregistrées du projet actuel ?': 'Discard unsaved changes to the current project?',
