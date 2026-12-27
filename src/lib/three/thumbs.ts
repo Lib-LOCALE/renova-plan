@@ -6,7 +6,7 @@ import type { Item, OpeningKind, StairShape } from '../model/types';
 import { emptyProject } from '../model/types';
 import { HouseScene, type SceneOptions } from './scene';
 
-const OPTS: SceneOptions = { phase: 'after', mode: 'level', level: 'l0', cut: 1, hour: 14, furniture: true, tint: false };
+const OPTS: SceneOptions = { phase: 'after', mode: 'level', level: 'l0', cut: 1, hour: 12.9, season: 'summer', furniture: true, tint: false };
 const FRAME_BUDGET = 8;
 const IDLE = 30_000;
 const cache = new Map<string, string>();

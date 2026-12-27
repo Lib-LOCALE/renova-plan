@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { catalogEntry, isElectrical, isGateKind, isGlazedKind, isOutdoorWall } from '../model/catalog';
 import { add, bounds, centroid, dist, mul, pointInPolygon, projectOnWall, signedArea, solidSpans, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
 import type { Item, Level, Opening, OutdoorZone, Phase, Project, Pt, Ref, Stair, Wall } from '../model/types';
+import { sunAt, type Season } from '../model/sun';
 import { visibleIn } from '../model/types';
 import { buildItem } from './furniture';
 import { Mesher, type Baked, type Faces } from './mesher';
@@ -17,6 +18,7 @@ export interface SceneOptions {
   level: string;
   cut: number;
   hour: number;
+  season: Season;
   furniture: boolean;
   electrical?: boolean;
   tint: boolean;
@@ -392,15 +394,14 @@ export class HouseScene {
   }
 
   private placeSun(o: SceneOptions, p: Project) {
-    // Trajectoire simplifiée : plein sud à 13 h, azimut tourné selon le nord du projet.
-    const t = (o.hour - 13) / 7;
-    const az = (t * Math.PI) / 1.7 + (p.north * Math.PI) / 180;
-    const alt = Math.max(0.12, Math.cos(t * 1.45) * 1.02);
+    const { dir: ground, altitude } = sunAt(p, o.season, o.hour);
+    const alt = Math.max(0.09, (altitude * Math.PI) / 180);
     const r = this.radius * 3 + 12;
-    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt));
+    const dir = new THREE.Vector3(ground.x * Math.cos(alt), Math.sin(alt), ground.y * Math.cos(alt));
     this.sun.position.copy(this.center).addScaledVector(dir, r);
     this.sun.target.position.copy(this.center);
-    const warm = 1 - Math.min(1, Math.abs(t));
+    // Lumière dorée au ras de l'horizon, plus blanche dès que le soleil monte.
+    const warm = Math.min(1, alt / 0.9);
     this.sun.color.setRGB(1, 0.86 + warm * 0.1, 0.72 + warm * 0.2);
     this.sun.intensity = 2.3 + warm * 1.1;
     const c = this.sun.shadow.camera;

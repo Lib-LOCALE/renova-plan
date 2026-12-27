@@ -40,6 +40,7 @@ La maquette d'abord. Le plan ou la 3D occupe toute la fenêtre, posé sur un fon
 - Haut gauche : projet, version, annuler, rétablir. Haut centre : 3D, Plan, Les deux. Haut droite : surface (ouvre Pièces), montant (ouvre Budget), enregistrer, menu, puis les phases.
 - Bas gauche : niveaux. Bas droite : cadrage, soleil, œil (ce qui est affiché), se promener.
 - Tiroir du bas : sept familles, des onglets, puis des vignettes à glisser. Recliquer la famille ouverte replie le tiroir.
+- Soleil : le bouton ouvre le cadran autour de la parcelle, le pilote (moment, heure, saison) et le panneau « Terrain et soleil ». Le tiroir se replie, puis revient à la fermeture. Le doré (`--sun`, `--sun-arc`) est réservé au soleil.
 - Barre bleu marine à flèche au-dessus de l'objet sélectionné, icônes seules avec info-bulle.
 - Panneau droit flottant de 340 px, fermé par défaut.
 - `app.insets()` donne la place prise par les panneaux : le plan et la 3D se centrent dans le reste.

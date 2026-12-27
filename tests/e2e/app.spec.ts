@@ -247,3 +247,55 @@ test('tiroir : familles, onglets, outil actif et repli', async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+test('cadran solaire : saison, fiche d’arbre et parcelle de l’IGN', async ({ page }) => {
+  const errors = watchErrors(page);
+  const headers = { 'access-control-allow-origin': '*' };
+  await page.route('https://data.geopf.fr/**', (r) => r.fulfill({ headers, json: { features: [{ geometry: { coordinates: [2, 46.6] }, properties: { city: 'Exempleville' } }] } }));
+  await page.route('https://apicarto.ign.fr/**', (r) =>
+    r.fulfill({ headers, json: { features: [{ geometry: { type: 'MultiPolygon', coordinates: [[[[2, 46.6], [2.0004, 46.6], [2.0004, 46.6003], [2, 46.6003], [2, 46.6]]]] }, properties: { section: 'AB', numero: '0012' } }] } }),
+  );
+  await page.goto('/');
+  await page.locator('header [aria-label="Menu"]').click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: /Maison avec jardin/ }).click();
+  await page.locator('[aria-label="Affichage"]').getByRole('button', { name: 'Plan' }).click();
+
+  const drawer = page.locator('.build');
+  const tall = (await drawer.boundingBox())!.height;
+  await page.getByRole('button', { name: 'Soleil', exact: true }).click();
+  const pilot = page.locator('.pilot');
+  await expect(pilot).toBeVisible();
+  await expect(page.locator('svg.pl .dial .arc')).toBeVisible();
+  await expect.poll(async () => (await drawer.boundingBox())!.height).toBeLessThan(tall);
+
+  await pilot.getByRole('button', { name: 'Midi', exact: true }).click();
+  await expect(pilot).toContainText('Soleil au Sud');
+  await expect(page.locator('svg.pl .shade.light polygon')).toHaveCount(0);
+  await pilot.getByRole('button', { name: 'Hiver', exact: true }).click();
+  await expect(page.locator('svg.pl .shade.light polygon').first()).toBeAttached();
+
+  // Le disque se glisse jusqu'au matin.
+  const disc = (await page.locator('svg.pl .dial .core').boundingBox())!;
+  const ring = (await page.locator('svg.pl .dial .ring').boundingBox())!;
+  await page.mouse.move(disc.x + disc.width / 2, disc.y + disc.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(ring.x + ring.width * 0.95, ring.y + ring.height * 0.7, { steps: 6 });
+  await page.mouse.up();
+  await expect(pilot).toContainText('Soleil au Sud-Est');
+
+  const aside = page.locator('aside');
+  await aside.getByRole('button', { name: 'Olivier' }).click();
+  await expect(page.locator('svg.pl .dial .gapt')).toHaveText(/m$/);
+  await expect(aside).toContainText('Persistant');
+  await expect(aside.locator('.rule')).toContainText('Code civil');
+
+  await aside.getByLabel('Trouver ma parcelle').fill('1 rue des Exemples');
+  await aside.getByRole('button', { name: 'Chercher la parcelle' }).click();
+  await expect(aside).toContainText('AB 0012');
+
+  await pilot.getByRole('button', { name: 'Fermer le soleil' }).click();
+  await expect(pilot).toBeHidden();
+  await expect.poll(async () => (await drawer.boundingBox())!.height).toBe(tall);
+  expect(errors).toEqual([]);
+});

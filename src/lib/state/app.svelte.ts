@@ -1,18 +1,20 @@
 import { estimateCsv } from '../model/estimate';
 import { parseProject } from '../model/migrate';
-import { deleteRefs, duplicateRefs, setStatus } from '../model/ops';
+import { bounds } from '../model/geometry';
+import { deleteRefs, duplicateRefs, levelBounds, setStatus } from '../model/ops';
 import { duplicateBeside } from '../model/place';
+import { clampHour, type Season } from '../model/sun';
 import { blankProject, sampleFlat, sampleHouseWithGarden } from '../model/templates';
 import type { Item, OutdoorSurface, Phase, Project, Ref, Status, WallKind } from '../model/types';
 import { uid } from '../model/types';
 import { standaloneSvg } from '../plan/markup';
 import type { ViewMode } from '../three/scene';
 import { t } from './i18n.svelte';
-import { dataUrlBytes, exportFile, openProjectFile, saveProjectFile } from './platform';
+import { dataUrlBytes, exportFile, openProjectFile, pickImage, saveProjectFile } from './platform';
 
 export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'dim' | 'note' | 'measure' | 'calibrate' | 'plot' | 'zone';
 export type ViewLayout = 'plan' | 'split' | '3d';
-export type Panel = 'props' | 'rooms' | 'budget';
+export type Panel = 'props' | 'rooms' | 'budget' | 'sun';
 export type Theme = 'light' | 'dark' | 'dracula';
 
 /** Place prise sur les bords par les panneaux flottants, en pixels. */
@@ -96,6 +98,9 @@ class AppState {
   mode3d = $state<ViewMode>('level');
   wallCut = $state(0.55);
   hour = $state(15);
+  season = $state<Season>('summer');
+  /** Cadran solaire et pilote affichés. */
+  sun = $state(false);
   /** Hauteur du tiroir du bas, mesurée à l'écran. */
   drawerHeight = $state(216);
   past = $state.raw<Project[]>([]);
@@ -136,8 +141,42 @@ class AppState {
 
   /** Le plan et la maquette se centrent dans la place laissée libre par les panneaux. */
   insets(view: '3d' | 'plan'): Insets {
-    const right = this.panel && (view === '3d' || this.layout === 'plan') ? 358 : 0;
+    let right = this.panel && (view === '3d' || this.layout === 'plan') ? 358 : 0;
+    // Le pilote du soleil garde sa colonne tant qu'il reste assez de place pour la vue.
+    if (this.sun && this.layout !== 'split' && window.innerWidth - right - 392 > 520) right += 392;
     return { left: 0, right, top: 66, bottom: this.drawerHeight + 22 };
+  }
+
+  toggleSun() {
+    this.sun = !this.sun;
+    if (this.sun) {
+      this.hour = clampHour(this.project, this.season, this.hour);
+      // Sur une petite fenêtre, le pilote suffit : il propose lui-même d'ouvrir le panneau.
+      if (window.innerWidth >= 1200) this.panel = 'sun';
+    } else if (this.panel === 'sun') this.panel = null;
+  }
+
+  setSeason(season: Season) {
+    this.season = season;
+    this.hour = clampHour(this.project, season, this.hour);
+  }
+
+  /** Photo ou scan de plan posé sous le niveau courant, puis mise à l'échelle. */
+  async importPlan() {
+    try {
+      const img = await pickImage();
+      if (!img) return;
+      const pts = levelBounds(this.project, this.level);
+      const b = pts.length ? bounds(pts) : { minX: 0, minY: 0, w: 8 };
+      this.commit((p) => {
+        p.underlays = p.underlays.filter((u) => u.level !== this.level);
+        p.underlays.push({ level: this.level, src: img.src, x: b.minX, y: b.minY, width: Math.max(b.w, 8), aspect: img.aspect, opacity: 0.5, visible: true });
+      });
+      this.setTool('calibrate');
+      this.notify(t('Glissez sur une longueur connue pour régler l’échelle.'));
+    } catch (e) {
+      this.notify(e instanceof Error ? e.message : String(e), 'err');
+    }
   }
 
   savePrefs() {

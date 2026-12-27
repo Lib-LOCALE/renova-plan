@@ -30,10 +30,11 @@ Un outil de bureau hors ligne, sans compte ni abonnement, centré sur la rénova
 - Murs, pièces, détection de pièce, portes, fenêtres, escaliers, mobilier, cotes et notes.
 - Calque de fond pour redessiner une photo de croquis à l'échelle.
 - Phases Avant, Chantier et Après dans le plan comme dans la 3D.
+- Cadran solaire : ombres au sol selon l'heure, la saison et le nord, fiches d'arbres avec distance aux voisins.
 - Maquette, étages séparés, niveau seul, extérieur, vue de dessus et visite.
 - Métré, postes de travaux, artisans, exigence RGE et répartition du financement.
 - Exports SVG, PNG, CSV et dossier imprimable.
-- Stack : Tauri 2, Svelte 5, TypeScript et Three.js. Un seul accès réseau : la recherche d'une mise à jour signée sur GitHub au lancement.
+- Stack : Tauri 2, Svelte 5, TypeScript et Three.js. Deux accès réseau : la recherche d'une mise à jour signée sur GitHub au lancement et, seulement si l'utilisateur la demande, la recherche de sa parcelle auprès de l'IGN.
 
 ## Brand Commitments
 
