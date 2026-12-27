@@ -97,7 +97,7 @@ Projects are saved as `.renova` files: readable JSON, easy to back up or put und
 
 ## Build from source
 
-Requirements: [Node.js](https://nodejs.org/) 22+, [Rust](https://rustup.rs/) 1.85+ and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+Requirements: [Node.js](https://nodejs.org/) 22+, [Rust](https://rustup.rs/) 1.97+ and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
 
 ```bash
 npm ci
