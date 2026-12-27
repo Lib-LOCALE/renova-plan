@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, X, Palette } from '@lucide/svelte';
+  import { Check, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, X, Palette, Megaphone } from '@lucide/svelte';
   import logo from '../icons/icon-static.svg?url';
   import { computeEstimate, fmtArea, fmtEur } from './lib/model/estimate';
   import type { Phase } from './lib/model/types';
@@ -188,6 +188,7 @@
               <hr />
               <div class="themes"><Palette size={17} />{#each THEMES as th}<button aria-pressed={app.theme === th.id} onclick={() => { app.theme = th.id; app.savePrefs(); }}>{t(th.label)}</button>{/each}</div>
               <button onclick={() => i18n.toggle()}><Languages size={17} />{i18n.lang === 'fr' ? 'English' : 'Français'}</button>
+              <button onclick={() => closeAnd(() => app.showNews())}><Megaphone size={17} />{t('Nouveautés')}</button>
               <button onclick={() => closeAnd(() => (app.dialog = 'help'))}><CircleHelp size={17} />{t('Aide')}</button>
               <hr />
               {#if isTauri()}

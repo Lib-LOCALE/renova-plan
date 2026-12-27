@@ -43,6 +43,7 @@ La maquette d'abord. Le plan ou la 3D occupe toute la fenêtre, posé sur un fon
 - Soleil : le bouton ouvre le cadran autour de la parcelle, le pilote (moment, heure, saison) et le panneau « Terrain et soleil ». Le tiroir se replie, puis revient à la fermeture. Le doré (`--sun`, `--sun-arc`) est réservé au soleil.
 - Barre bleu marine à flèche au-dessus de l'objet sélectionné, icônes seules avec info-bulle.
 - Panneau droit flottant de 340 px, fermé par défaut.
+- Nouveautés : une fenêtre de 700 px, une nouveauté à la fois (schéma, texte, où la trouver), montrée une fois après une mise à jour puis depuis le menu. Contenu dans `src/lib/state/news.ts`, à compléter à chaque version qui change quelque chose pour l'utilisateur.
 - `app.insets()` donne la place prise par les panneaux : le plan et la 3D se centrent dans le reste.
 - Tout panneau flottant porte `data-ui`, sinon l'éditeur pose des objets au travers.
 

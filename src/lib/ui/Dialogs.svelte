@@ -8,6 +8,8 @@
   import { t } from '../state/i18n.svelte';
   import { APP_VERSION } from '../state/update.svelte';
 
+  import WhatsNew from './WhatsNew.svelte';
+
   let box: HTMLDialogElement | undefined = $state();
   let shot = $state<string | null>(null);
   let printing = $state(false);
@@ -38,8 +40,9 @@
   }
 </script>
 
-<dialog bind:this={box} oncancel={(e) => { e.preventDefault(); close(); }} aria-label={t('Fenêtre')}>
-  {#if app.dialog}
+<dialog bind:this={box} oncancel={(e) => { e.preventDefault(); close(); }} aria-label={app.dialog === 'news' ? t('Nouveautés') : t('Fenêtre')}>
+  {#if app.dialog === 'news'}<WhatsNew />
+  {:else if app.dialog}
     <div class="dlg">
       <div class="rowb hd">
         <h2>{app.dialog === 'new' ? t('Nouveau projet') : app.dialog === 'help' ? t('Raccourcis') : t('Dossier pour artisans')}</h2>

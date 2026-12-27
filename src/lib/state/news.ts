@@ -1,0 +1,27 @@
+export interface News {
+  version: string;
+  art: 'sun' | 'dims' | 'screen';
+  title: string;
+  text: string;
+  where: string;
+}
+
+/** Nouveautés présentées, de la plus récente à la plus ancienne. Seulement ce qui change pour l'utilisateur. */
+export const NEWS: News[] = [
+  { version: '26.12.15', art: 'sun', title: 'Le soleil sur votre terrain', text: 'Faites glisser le soleil autour de la maison : les ombres suivent l’heure et la saison. Chaque arbre indique sa distance aux voisins.', where: 'Bouton soleil, en bas à droite' },
+  { version: '26.12.14', art: 'dims', title: 'Les murs donnent leurs cotes', text: 'Les longueurs des façades et des cloisons s’écrivent toutes seules sur le plan. Une cote posée à la main garde la priorité.', where: 'Bouton œil, puis Cotes' },
+  { version: '26.12.13', art: 'screen', title: 'La maquette d’abord', text: 'Le plan et la 3D occupent toute la fenêtre. Pièces, meubles et jardin se glissent depuis le tiroir du bas.', where: 'Tiroir du bas' },
+];
+
+const parts = (v: string) => v.split('.').map(Number);
+export function isNewer(a: string, b: string): boolean {
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
+}
+
+/** `seen` : dernière version vue. Sans elle, un habitué découvre tout et un nouveau venu n'est pas dérangé. */
+export function unseenNews(seen: string | null, regular: boolean, list = NEWS): News[] {
+  if (seen) return list.filter((n) => isNewer(n.version, seen));
+  return regular ? list : [];
+}

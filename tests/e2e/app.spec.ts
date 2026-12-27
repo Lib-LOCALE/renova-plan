@@ -299,3 +299,35 @@ test('cadran solaire : saison, fiche d’arbre et parcelle de l’IGN', async ({
   await expect.poll(async () => (await drawer.boundingBox())!.height).toBe(tall);
   expect(errors).toEqual([]);
 });
+
+test('nouveautés : une fois après une mise à jour, puis depuis le menu', async ({ page }) => {
+  const errors = watchErrors(page);
+  const news = page.locator('dialog[open] .news');
+  await page.goto('/');
+  await expect(page.locator('svg.pl')).toBeVisible();
+  await expect(news).toHaveCount(0);
+
+  // Un habitué qui vient d'une version sans cette fenêtre.
+  await page.evaluate(() => {
+    localStorage.setItem('renovaplan.prefs.v3', '{"theme":"light"}');
+    localStorage.removeItem('renovaplan.nouveautes');
+  });
+  await page.reload();
+  await expect(news).toContainText('Le soleil sur votre terrain');
+  await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Les murs donnent leurs cotes');
+  await page.keyboard.press('ArrowRight');
+  await news.getByRole('button', { name: 'C’est compris' }).click();
+  await expect(news).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator('svg.pl')).toBeVisible();
+  await expect(news).toHaveCount(0);
+  await page.locator('header [aria-label="Menu"]').click();
+  await page.getByRole('button', { name: 'Nouveautés' }).click();
+  await expect(news).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(news).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
