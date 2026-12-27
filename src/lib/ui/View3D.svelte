@@ -87,7 +87,7 @@
 
   $effect(() => {
     const p = app.project;
-    const o = { phase: app.phase, level: app.level, mode, cut: fullHeight ? 1 : cut, hour: app.hour, furniture: app.showFurniture, electrical: app.showElectrical, tint: false };
+    const o = { phase: app.phase, level: app.level, mode, cut: fullHeight ? 1 : cut, hour: app.hour, season: app.season, furniture: app.showFurniture, electrical: app.showElectrical, tint: false };
     if (!scene) return;
     const s = scene;
     // Une reconstruction par image au plus, toujours avec le dernier état.

@@ -210,7 +210,10 @@ export interface Project {
   format: 'renovaplan';
   version: 2;
   name: string;
+  /** Degrés entre le haut du plan et le nord vrai, dans le sens des aiguilles d'une montre. */
   north: number;
+  /** Latitude du terrain, connue après la recherche d'une parcelle. */
+  latitude?: number;
   dimUnit: 'm' | 'cm';
   levels: Level[];
   walls: Wall[];

@@ -16,6 +16,8 @@
   --accent: #1d5fd8;
   --accent-ink: #ffffff;
   --mark: #c2410c;
+  --sun: #b45309;
+  --sun-arc: #f0a020;
   --st-new: #157a55;
   --st-demolish: #c4322b;
   --st-existing: #55616c;
@@ -48,6 +50,8 @@
   --accent: #6ea2ff;
   --accent-ink: #0d1725;
   --mark: #ff9d66;
+  --sun: #ffc061;
+  --sun-arc: #ffb020;
   --st-new: #4fcf9f;
   --st-demolish: #ff7b72;
   --st-existing: #a3b0bc;
@@ -80,6 +84,8 @@
   --accent: #bd93f9;
   --accent-ink: #21222c;
   --mark: #ffb86c;
+  --sun: #ffb86c;
+  --sun-arc: #ffb86c;
   --st-new: #50fa7b;
   --st-demolish: #ff5555;
   --st-existing: #bcc2dc;

@@ -16,6 +16,8 @@
   import Inspector from './lib/ui/Inspector.svelte';
   import PlanView from './lib/ui/PlanView.svelte';
   import RoomsPanel from './lib/ui/RoomsPanel.svelte';
+  import SunPanel from './lib/ui/SunPanel.svelte';
+  import SunPilot from './lib/ui/SunPilot.svelte';
   import View3D from './lib/ui/View3D.svelte';
 
   const PHASES: { id: Phase; label: string }[] = [
@@ -40,7 +42,7 @@
     { id: 0.12, label: 'Bas' },
   ];
   let split = $state(0.5);
-  let menu = $state<null | 'main' | 'sun' | 'eye'>(null);
+  let menu = $state<null | 'main' | 'eye'>(null);
   const busyTool = $derived(app.tool !== 'select' || !!editor.placing);
   const walking = $derived(app.mode3d === 'walk' && app.layout !== 'plan');
   let calibration = $state('');
@@ -217,14 +219,10 @@
       <button class="sq" title={t('Zoom arrière')} aria-label={t('Zoom arrière')} onclick={() => app.zoomPlan?.(0.8)}><Minus size={20} /></button>
     {/if}
     <button class="sq" title={t('Tout voir')} aria-label={t('Tout voir')} onclick={() => app.fitTick++}><LocateFixed size={20} /></button>
-    {#if app.layout !== 'plan'}<button class="sq" title={t('Soleil')} aria-label={t('Soleil')} aria-expanded={menu === 'sun'} onclick={(e) => toggleMenu(e, 'sun')}><Icon name="sun" /></button>{/if}
+    <button class="sq" title={t('Soleil')} aria-label={t('Soleil')} aria-pressed={app.sun} onclick={() => app.toggleSun()}><Icon name="sun" /></button>
     <button class="sq" title={t('Ce qui est affiché')} aria-label={t('Ce qui est affiché')} aria-expanded={menu === 'eye'} onclick={(e) => toggleMenu(e, 'eye')}><Icon name="eye" /></button>
     {#if app.layout !== 'plan'}<button class="sq" title={t('Se promener')} aria-label={t('Se promener')} aria-pressed={walking} onclick={() => { finish(); app.mode3d = walking ? 'level' : 'walk'; }}><Icon name="walk" /></button>{/if}
-    {#if menu === 'sun'}
-      <div class="pop side-pop" role="presentation" onclick={(e) => e.stopPropagation()}>
-        <label class="sun"><span>{t('Soleil')}<b>{Math.floor(app.hour)} h</b></span><input type="range" min="7" max="20" step="0.25" bind:value={app.hour} /></label>
-      </div>
-    {:else if menu === 'eye'}
+    {#if menu === 'eye'}
       <div class="pop side-pop" role="presentation" onclick={(e) => e.stopPropagation()}>
         {#if app.layout !== 'plan'}
           <div class="list" role="group" aria-label={t('Vue 3D')}>{#each MODES as m}<button aria-pressed={app.mode3d === m.id} onclick={() => (app.mode3d = m.id)}>{t(m.label)}</button>{/each}</div>
@@ -253,13 +251,14 @@
   {#if app.panel}
     <aside class="side" data-ui aria-label={t('Panneau')}>
       <div class="side-head">
-        <h2>{app.panel === 'rooms' ? t('Pièces') : app.panel === 'budget' ? t('Budget') : app.selection.length ? t('Détails') : t('Réglages')}</h2>
+        <h2>{app.panel === 'rooms' ? t('Pièces') : app.panel === 'budget' ? t('Budget') : app.panel === 'sun' ? t('Terrain et soleil') : app.selection.length ? t('Détails') : t('Réglages')}</h2>
         <button class="icon" aria-label={t('Fermer')} onclick={() => (app.panel = null)}><X size={19} /></button>
       </div>
-      <div class="side-body">{#if app.panel === 'rooms'}<RoomsPanel />{:else if app.panel === 'props'}<Inspector />{:else}<BudgetPanel />{/if}</div>
+      <div class="side-body">{#if app.panel === 'rooms'}<RoomsPanel />{:else if app.panel === 'sun'}<SunPanel />{:else if app.panel === 'props'}<Inspector />{:else}<BudgetPanel />{/if}</div>
     </aside>
   {/if}
 
+  {#if app.sun}<SunPilot />{/if}
   <BuildBar />
   {#if app.toast}<div class="toast" class:err={app.toast.kind === 'err'} role="status">{#if app.toast.kind === 'ok'}<Check size={16} />{/if}{app.toast.text}</div>{/if}
 </div>
@@ -311,9 +310,6 @@
   .side-pop .seg button[aria-pressed='true'] { background: var(--panel); color: var(--ink); }
   .check { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 14px; }
   .check:hover { background: var(--panel-2); }
-  .sun { display: grid; gap: 6px; padding: 2px 4px; font-size: 14px; }
-  .sun span { display: flex; justify-content: space-between; color: var(--soft); }
-  .sun b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
   .hint { position: absolute; left: calc((100% - var(--side)) / 2); z-index: 13; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 160px - var(--side)); min-height: 40px; padding: 5px 16px; color: var(--bar-ink); background: var(--bar); border-radius: 20px; font-size: 14.5px; font-weight: 550; pointer-events: none; transform: translateX(-50%); }
   .hint button { height: 30px; margin-right: -11px; padding: 0 13px; border: 0; border-radius: 15px; background: var(--bar-ink); color: var(--bar); font-weight: 650; pointer-events: auto; }

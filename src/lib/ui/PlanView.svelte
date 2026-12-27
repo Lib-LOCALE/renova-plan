@@ -4,6 +4,8 @@
   import { editor, type ViewAdapter } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
   import { FAR_SCALE, PLAN_CSS, PLAN_DEFS, planBounds, planPieces } from '../plan/markup';
+  import { dialCircle, shadows, sunAt } from '../model/sun';
+  import SunDial from './SunDial.svelte';
   import SelectionBar from './SelectionBar.svelte';
 
   let host: HTMLDivElement;
@@ -25,6 +27,9 @@
   };
 
   const pieces = $derived(planPieces(app.project, app.level, app.phase, { highlight: app.hoverRoom, labels: app.showLabels, furniture: app.showFurniture, electrical: app.showElectrical, dims: app.showDims, tr: t }));
+  const ground = $derived(app.level === app.project.levels[0]?.id);
+  const shade = $derived(app.sun && ground ? shadows(app.project, app.phase, sunAt(app.project, app.season, app.hour), app.season) : null);
+  const outline = (list: { x: number; y: number }[][]) => list.map((q) => `<polygon points="${q.map((c) => `${c.x.toFixed(3)},${c.y.toFixed(3)}`).join(' ')}"/>`).join('');
   const viewBox = $derived(`${cam.x} ${cam.y} ${size.w / cam.k} ${size.h / cam.k}`);
   const gridStep = $derived.by(() => {
     for (const s of [0.1, 0.25, 0.5, 1, 2, 5]) if (s * cam.k >= 16) return s;
@@ -35,7 +40,12 @@
   const screen = (p: { x: number; y: number }) => adapter.toScreen(p)!;
 
   function fit() {
-    const b = planBounds(app.project, app.level, app.phase);
+    let b = planBounds(app.project, app.level, app.phase);
+    if (app.sun && ground) {
+      const { c, r } = dialCircle(app.project);
+      const [w, h] = [r * 2.3, r * 2.18]; // place des lettres et des heures
+      b = { minX: c.x - w / 2, minY: c.y - h / 2, maxX: c.x + w / 2, maxY: c.y + h / 2, w, h };
+    }
     const i = app.insets('plan');
     const fw = Math.max(120, size.w - i.left - i.right);
     const fh = Math.max(120, size.h - i.top - i.bottom);
@@ -73,6 +83,15 @@
   $effect(() => {
     void app.layout;
     refit = true;
+  });
+
+  // Le tiroir se replie quand le cadran s'ouvre : on attend sa nouvelle hauteur pour cadrer.
+  let lastSun = app.sun;
+  $effect(() => {
+    if (app.sun === lastSun) return;
+    lastSun = app.sun;
+    const id = setTimeout(fit, 60);
+    return () => clearTimeout(id);
   });
 
   let lastFit = app.fitTick;
@@ -124,7 +143,8 @@
       {@html PLAN_DEFS}
       <defs><pattern id="grid-a" width={gridStep} height={gridStep} patternUnits="userSpaceOnUse"><path d={`M${gridStep} 0H0V${gridStep}`} class="g1" /></pattern></defs>
       <rect x={cam.x} y={cam.y} width={size.w / cam.k} height={size.h / cam.k} fill="url(#grid-a)" />
-      {#each pieces as piece}{@html piece}{/each}
+      {#each pieces as piece, i}{@html piece}{#if !i && shade}<g class="shade">{@html outline(shade.dense)}</g><g class="shade light">{@html outline(shade.light)}</g>{/if}{/each}
+      {#if app.sun && ground}<SunDial k={cam.k} view={adapter} />{/if}
       {#each shapes as s}<polygon class={`ov ${s.tone}`} points={s.pts.map((p) => `${p.x},${p.y}`).join(' ')} />{/each}
       {#each handles as h}{#if h.round}<circle class="hd" cx={h.p.x} cy={h.p.y} r={7 / cam.k} />{:else}<rect class="hd" x={h.p.x - 7 / cam.k} y={h.p.y - 7 / cam.k} width={14 / cam.k} height={14 / cam.k} />{/if}{/each}
       {#if editor.dot}<circle class="sn" class:strong={editor.dot.kind === 'end' || editor.dot.kind === 'wall'} cx={editor.dot.point.x} cy={editor.dot.point.y} r={6 / cam.k} />{/if}
@@ -148,6 +168,10 @@
   .ov { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
   .ov.hover { fill: color-mix(in srgb, var(--accent) 7%, transparent); stroke-width: 1.5px; }
   .ov.erase { fill: color-mix(in srgb, var(--st-demolish) 24%, transparent); stroke: var(--st-demolish); }
+  .shade { fill: #1e3556; opacity: 0.24; pointer-events: none; }
+  .shade.light { opacity: 0.1; }
+  :global([data-theme='dark']) .shade, :global([data-theme='dracula']) .shade { fill: #000; opacity: 0.42; }
+  :global([data-theme='dark']) .shade.light, :global([data-theme='dracula']) .shade.light { opacity: 0.18; }
   .hd { fill: var(--plan-sheet); stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
   .sn { fill: none; stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
   .sn.strong { fill: color-mix(in srgb, var(--accent) 30%, transparent); stroke-width: 2.5px; }

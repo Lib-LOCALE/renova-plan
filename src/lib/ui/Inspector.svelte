@@ -3,12 +3,11 @@
   import { CATALOG, CATALOG_GROUPS, catalogEntry, catalogFinishes, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { fmtArea, fmtLen } from '../model/estimate';
   import { add, bounds, centroid, dist, mul, polygonArea, polygonPerimeter, round, wallDir, wallLength } from '../model/geometry';
-  import { builtPoints, clampOffset, fencePlotPerimeter, insertPlotVertex, levelBounds, moveWallEnd, wrapPlotAroundHouse } from '../model/ops';
+  import { builtPoints, clampOffset, fencePlotPerimeter, insertPlotVertex, moveWallEnd, wrapPlotAroundHouse } from '../model/ops';
   import type { Dimension, Item, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, Room, Stair, Status, Wall, WallKind } from '../model/types';
   import { uid } from '../model/types';
   import { app } from '../state/app.svelte';
   import { t } from '../state/i18n.svelte';
-  import { pickImage } from '../state/platform';
   import Num from './Num.svelte';
 
   const STATES: { id: Status; label: string; icon: typeof Check }[] = [
@@ -65,23 +64,6 @@
     setW((w, p) => moveWallEnd(p, w.id, 'b', add(w.a, mul(wallDir(w), v))));
   }
 
-  async function addUnderlay() {
-    try {
-      const img = await pickImage();
-      if (!img) return;
-      const pts = levelBounds(app.project, app.level);
-      const b = pts.length ? bounds(pts) : { minX: 0, minY: 0, w: 8 };
-      app.commit((p) => {
-        p.underlays = p.underlays.filter((u) => u.level !== app.level);
-        p.underlays.push({ level: app.level, src: img.src, x: b.minX, y: b.minY, width: Math.max(b.w, 8), aspect: img.aspect, opacity: 0.5, visible: true });
-      });
-      app.setTool('calibrate');
-      app.notify(t('Glissez sur une longueur connue pour régler l’échelle.'));
-    } catch (e) {
-      app.notify(e instanceof Error ? e.message : String(e), 'err');
-    }
-  }
-
   function addRoof() {
     const pts = builtPoints(app.project, app.level);
     if (!pts.length) return app.notify(t('Dessinez d’abord des murs à ce niveau.'), 'err');
@@ -113,7 +95,7 @@
       </div>
     </section>
     <section class="stack">
-      <div class="rowb"><h2>{t('Calque de fond')}</h2><button class="btn" onclick={addUnderlay}><ImagePlus size={14} />{underlay ? t('Remplacer') : t('Importer')}</button></div>
+      <div class="rowb"><h2>{t('Calque de fond')}</h2><button class="btn" onclick={() => app.importPlan()}><ImagePlus size={14} />{underlay ? t('Remplacer') : t('Importer')}</button></div>
       {#if underlay}
         <label class="field"><span>{t('Opacité')}</span><input type="range" min="0.1" max="1" step="0.05" value={underlay.opacity} onchange={(e) => { const v = +e.currentTarget.value; app.commit((p) => (p.underlays.find((u) => u.level === app.level)!.opacity = v)); }} /></label>
         <div class="grid2">

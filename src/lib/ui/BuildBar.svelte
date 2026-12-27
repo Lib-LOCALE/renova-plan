@@ -179,6 +179,22 @@
     selectTab(lastTab[f.id] ?? f.tabs[0].id);
   }
 
+  // Le cadran solaire demande de la hauteur : le tiroir se replie, puis revient comme avant.
+  let before: IconName | null = null;
+  $effect(() => {
+    const sun = app.sun;
+    untrack(() => {
+      if (sun) {
+        before = family;
+        family = null;
+        query = '';
+      } else if (before) {
+        family ??= before;
+        before = null;
+      }
+    });
+  });
+
   function updateScroll() {
     if (!tilesEl) return;
     canLeft = tilesEl.scrollLeft > 2;
