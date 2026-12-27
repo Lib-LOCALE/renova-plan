@@ -1,21 +1,21 @@
 # Code signing policy / Politique de signature
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
+> **Status / État:** Windows installers (`RenovaPlan_*_x64-setup.exe`) are **not Authenticode-signed** at this time.
+> In-app updates distributed through GitHub Releases (`latest.json`) are signed with the project's Tauri updater key.
+>
+> Les installeurs Windows (`RenovaPlan_*_x64-setup.exe`) ne portent **pas de signature Windows** pour le moment. Les
+> mises à jour intégrées publiées sur GitHub Releases (`latest.json`) sont signées avec la clé de mise à jour Tauri du
+> projet.
 
-> **Status / État:** RenovaPlan is applying to the SignPath Foundation program. Current installers are **not signed yet**.
-> RenovaPlan prépare sa demande auprès de SignPath Foundation. Les installeurs actuels **ne sont pas encore signés**.
+## Release provenance / Fabrication des versions
 
-## What is signed / Ce qui est signé
+Public installers (`RenovaPlan_*_x64-setup.exe`, `.deb` and `.AppImage`) for
+[RenovaPlan](https://github.com/Lib-LOCALE/renova-plan) are built exclusively on GitHub-hosted runners from this
+repository via GitHub Actions (`.github/workflows/release.yml`).
 
-The Windows installer (`RenovaPlan_*_x64-setup.exe`) built for each public release of
-[RenovaPlan](https://github.com/Lib-LOCALE/renova-plan). It is compiled exclusively on GitHub-hosted runners from this
-repository via GitHub Actions (`.github/workflows/release.yml`) and signed only after a maintainer approves the signing
-request.
-
-L'installeur Windows (`RenovaPlan_*_x64-setup.exe`) produit pour chaque version publique de RenovaPlan, compilé
-exclusivement sur les machines hébergées par GitHub via GitHub Actions (`.github/workflows/release.yml`) et signé
-uniquement après approbation de la demande par le mainteneur.
+Les installeurs publics (`RenovaPlan_*_x64-setup.exe`, `.deb` et `.AppImage`) de RenovaPlan sont compilés
+exclusivement sur les machines hébergées par GitHub depuis ce dépôt via GitHub Actions
+(`.github/workflows/release.yml`).
 
 ## Team roles / Rôles
 
