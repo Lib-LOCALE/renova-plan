@@ -1,3 +1,4 @@
+import { NEWS, unseenNews, type News } from './news';
 import { estimateCsv } from '../model/estimate';
 import { parseProject } from '../model/migrate';
 import { bounds } from '../model/geometry';
@@ -23,6 +24,7 @@ export interface Insets { left: number; right: number; top: number; bottom: numb
 const AUTOSAVE = 'renovaplan.autosave.v2';
 const PREFS = 'renovaplan.prefs.v3';
 const MINE = 'renovaplan.articles.v1';
+const SEEN = 'renovaplan.nouveautes';
 const MAX_HISTORY = 120;
 
 /** Article personnel : un modèle du catalogue avec ses propres cotes, nom et prix. */
@@ -90,7 +92,7 @@ class AppState {
   showLabels = $state(true);
   showDims = $state(false);
   theme = $state<Theme>('light');
-  dialog = $state<null | 'new' | 'help' | 'report'>(null);
+  dialog = $state<null | 'new' | 'help' | 'report' | 'news'>(null);
   toast = $state<{ text: string; kind: 'ok' | 'err' } | null>(null);
   filePath = $state<string | null>(null);
   dirty = $state(false);
@@ -106,6 +108,7 @@ class AppState {
   past = $state.raw<Project[]>([]);
   future = $state.raw<Project[]>([]);
   articles = $state.raw<MyArticle[]>(loadArticles());
+  news = $state.raw<News[]>(NEWS);
   shot: (() => string | null) | null = null;
   zoomPlan: ((factor: number) => void) | null = null;
   private autosaveFailed = false;
@@ -133,6 +136,10 @@ class AppState {
         /* sauvegarde automatique illisible : on repart du plan vierge */
       }
     }
+    // Une seule fois après une mise à jour ; jamais à la toute première ouverture.
+    const fresh = seeded ? [] : unseenNews(store(SEEN), !!(prefs || saved));
+    if (fresh.length) this.showNews(fresh);
+    if (!seeded) store(SEEN, NEWS[0].version);
   }
 
   get levelInfo() {
@@ -145,6 +152,11 @@ class AppState {
     // Le pilote du soleil garde sa colonne tant qu'il reste assez de place pour la vue.
     if (this.sun && this.layout !== 'split' && window.innerWidth - right - 392 > 520) right += 392;
     return { left: 0, right, top: 66, bottom: this.drawerHeight + 22 };
+  }
+
+  showNews(list = NEWS) {
+    this.news = list;
+    this.dialog = 'news';
   }
 
   toggleSun() {
