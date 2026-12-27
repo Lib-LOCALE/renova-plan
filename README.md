@@ -62,9 +62,13 @@ Download the Windows x64 installer, Debian package or Linux AppImage from the [l
 
 On Windows the app relies on the WebView2 runtime, which ships with Windows 11 and is installed automatically by the installer if missing.
 
-> **Windows SmartScreen:** While the [SignPath Foundation](CODE_SIGNING_POLICY.md) open-source code signing application is pending, Windows may display an *unknown publisher* warning on first launch. Click **More info → Run anyway** only if you downloaded the installer from this repository's official releases.
+> **Windows SmartScreen:** The installer is not code-signed yet, so Windows may display an *unknown publisher* warning on first launch. Click **More info → Run anyway** only if you downloaded the installer from this repository's official releases.
 >
 > **Français :** Interface disponible en français et en anglais, sans compte ni cloud. Pour signaler un bug ou suggérer un meuble ou un poste de travaux, ouvrez une [issue](https://github.com/Lib-LOCALE/renova-plan/issues).
+
+### Code signing policy
+
+RenovaPlan is applying to the SignPath Foundation program for open-source projects. Once accepted: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See the [code signing policy](CODE_SIGNING_POLICY.md) for team roles and privacy.
 
 ## Getting started
 

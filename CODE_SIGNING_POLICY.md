@@ -3,6 +3,9 @@
 Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 [SignPath Foundation](https://signpath.org).
 
+> **Status / État:** RenovaPlan is applying to the SignPath Foundation program. Current installers are **not signed yet**.
+> RenovaPlan prépare sa demande auprès de SignPath Foundation. Les installeurs actuels **ne sont pas encore signés**.
+
 ## What is signed / Ce qui est signé
 
 The Windows installer (`RenovaPlan_*_x64-setup.exe`) built for each public release of
@@ -22,11 +25,22 @@ uniquement après approbation de la demande par le mainteneur.
 ## Privacy policy / Vie privée
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or
-the person installing or operating it, except for a single update check against GitHub Releases (`latest.json`) at
-launch. No account, no analytics, and no personal data are collected or sent. Your `.renova` project files stay strictly
-on your local disk.
+the person installing or operating it, except for the update check described below.
+
+- **Updates**: at launch and every 6 hours while it is open, the app reads `latest.json` from GitHub Releases. If a newer
+  version exists, it downloads it and verifies its signature. No project data is sent.
+- **Land parcel lookup (optional)**: only when you ask for it, the address you typed is sent to the French mapping
+  agency's public services (`data.geopf.fr`, `apicarto.ign.fr`).
+
+No account, no analytics. Your `.renova` project files stay on your local disk.
 
 Ce logiciel ne transmet aucune information sur le réseau, sauf à la demande explicite de l'utilisateur et à l'exception
-d'une unique vérification de mise à jour signée sur GitHub Releases (`latest.json`) au démarrage. Aucun compte, aucune
-télémétrie et aucune donnée personnelle ne sont collectés. Vos projets `.renova` restent strictement sur votre disque
-local.
+de la recherche de mise à jour décrite ici.
+
+- **Mises à jour** : au lancement puis toutes les 6 heures tant qu'elle est ouverte, l'application lit `latest.json` sur
+  GitHub Releases. Si une version plus récente existe, elle la télécharge et contrôle sa signature. Aucune donnée de
+  projet n'est envoyée.
+- **Recherche de parcelle (facultative)** : seulement si vous la demandez, l'adresse saisie est envoyée aux services
+  publics de l'IGN (`data.geopf.fr`, `apicarto.ign.fr`).
+
+Aucun compte, aucune télémétrie. Vos projets `.renova` restent sur votre disque local.
