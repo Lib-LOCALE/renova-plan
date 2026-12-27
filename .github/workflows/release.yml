@@ -44,7 +44,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: RenovaPlan ${{ github.ref_name }}
-          releaseBody: See the README for what RenovaPlan does. Windows installer (.exe), Debian package (.deb) and AppImage below.
+          releaseBody: "See the README for what RenovaPlan does. Windows installer (.exe), Debian package (.deb) and AppImage below. Code signing policy: https://github.com/Lib-LOCALE/renova-plan/blob/main/CODE_SIGNING_POLICY.md"
           releaseDraft: true
 
   publish:
