@@ -48,7 +48,7 @@ test('plan 2D vierge, glisser-déposer d’une pièce, annuler et rétablir', as
   await page.mouse.move(planBox.x + planBox.width / 2, planBox.y + planBox.height / 2, { steps: 10 });
   await page.mouse.up();
 
-  const sum = page.locator('header .sum');
+  const sum = page.locator('header button.sum[title="Pièces"]');
   await expect(sum).not.toHaveText(/^0([.,]0+)?\s*m²/);
 
   const undoBtn = page.locator('header button[title="Ctrl+Z"]');
@@ -61,7 +61,7 @@ test('plan 2D vierge, glisser-déposer d’une pièce, annuler et rétablir', as
   await redoBtn.click();
   await expect(sum).not.toHaveText(/^0([.,]0+)?\s*m²/);
 
-  await page.locator('header button', { hasText: 'Pièces' }).click();
+  await page.locator('header button[title="Pièces"]').click();
   await expect(page.locator('aside .chip', { hasText: 'Séjour' })).toBeVisible();
 
   expect(errors).toEqual([]);
@@ -73,21 +73,21 @@ test('appartement T2, panneaux Pièces/Budget et recherche catalogue', async ({ 
   await openSampleFlat(page);
 
   await expect(page.locator('svg.pl polygon').first()).toBeVisible();
-  await expect(page.locator('header .sum')).not.toHaveText(/^0([.,]0+)?\s*m²/);
+  await expect(page.locator('header button.sum[title="Pièces"]')).not.toHaveText(/^0([.,]0+)?\s*m²/);
 
-  await page.locator('header button', { hasText: 'Pièces' }).click();
+  await page.locator('header button[title="Pièces"]').click();
   const chips = page.locator('aside .chip');
   await expect(chips.first()).toBeVisible();
   expect(await chips.count()).toBeGreaterThanOrEqual(3);
   await chips.first().click();
   await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
 
-  await page.locator('header button', { hasText: 'Budget' }).click();
+  await page.locator('header button[title="Budget"]').click();
   await page.locator('aside button', { hasText: 'Ajouter' }).click();
   await expect(page.locator('aside', { hasText: 'Nouveau poste' })).toBeVisible();
 
   await page.locator('[aria-label="Chercher partout"]').fill('ballon 200');
-  const count = page.locator('.subbar .count');
+  const count = page.locator('.build .count');
   await expect(count).toBeVisible();
   await expect(count).toContainText(/\d+\s+articles/);
   await expect(count).not.toContainText('Aucun article trouvé');
@@ -115,15 +115,18 @@ test('vue 3D WebGL, vue partagée, modes 3D et phases de travaux', async ({ page
   await layoutGroup.getByRole('button', { name: '3D' }).click();
   await expect(canvas).toBeVisible();
 
+  await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
   const viewModes = page.locator('[aria-label="Vue 3D"]');
   await viewModes.getByRole('button', { name: 'Toute la maison' }).click();
   await expect(page.locator('.v3 .tags span').first()).toBeVisible();
 
   await viewModes.getByRole('button', { name: 'Étages séparés' }).click();
   await viewModes.getByRole('button', { name: 'Extérieur' }).click();
-  await viewModes.getByRole('button', { name: 'Se promener' }).click();
-  await expect(page.locator('.v3 .walk')).toBeVisible();
-  await viewModes.getByRole('button', { name: 'Ce niveau' }).click();
+  const walk = page.getByRole('button', { name: 'Se promener' });
+  await walk.click();
+  await expect(page.locator('.hint')).toContainText('pour marcher');
+  await walk.click();
+  await expect(page.locator('.hint')).toHaveCount(0);
 
   const phases = page.locator('[aria-label="Travaux"]');
   for (const label of ['Avant', 'Chantier', 'Après']) {
@@ -207,7 +210,7 @@ test('maison avec jardin : parcelle, piscine, clôtures et vue 3D Extérieur', a
   await expect(page.locator('svg.pl polygon.zn.water')).toBeVisible();
   await expect(page.locator('svg.pl polygon.wl.low-wall').first()).toBeVisible();
 
-  await page.locator('header button', { hasText: 'Pièces' }).click();
+  await page.locator('header button[title="Pièces"]').click();
   await expect(page.locator('aside', { hasText: 'Terrain & Extérieur' })).toBeVisible();
   await page.locator('aside .chip', { hasText: 'Piscine 8×4' }).click();
   await expect(page.locator('aside .chip', { hasText: 'Piscine 8×4' })).toHaveAttribute('aria-pressed', 'true');
@@ -215,8 +218,32 @@ test('maison avec jardin : parcelle, piscine, clôtures et vue 3D Extérieur', a
   await page.locator('[aria-label="Affichage"]').getByRole('button', { name: '3D' }).click();
   await expect(page.locator('.v3 canvas')).toBeVisible();
   await expect(page.locator('.v3 .fail')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
   await page.locator('[aria-label="Vue 3D"]').getByRole('button', { name: 'Extérieur' }).click();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+  expect(errors).toEqual([]);
+});
+
+test('tiroir : familles, onglets, outil actif et repli', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  const families = page.locator('.families');
+
+  await families.getByRole('button', { name: 'Meubles' }).click();
+  await page.getByRole('tab', { name: 'Cuisine' }).click();
+  await expect(page.locator('button.tile').first()).toBeVisible();
+
+  // Recliquer la famille ouverte replie le tiroir, l'onglet choisi est retenu.
+  await families.getByRole('button', { name: 'Meubles' }).click();
+  await expect(page.locator('button.tile')).toHaveCount(0);
+  await families.getByRole('button', { name: 'Meubles' }).click();
+  await expect(page.getByRole('tab', { name: 'Cuisine' })).toHaveAttribute('aria-selected', 'true');
+
+  await families.getByRole('button', { name: 'Mesures' }).click();
+  await page.locator('button.tile', { hasText: 'Mesurer' }).click();
+  await page.locator('.hint').getByRole('button', { name: 'Terminer' }).click();
+  await expect(page.locator('.hint button')).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

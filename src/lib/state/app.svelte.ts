@@ -6,6 +6,7 @@ import { blankProject, sampleFlat, sampleHouseWithGarden } from '../model/templa
 import type { Item, OutdoorSurface, Phase, Project, Ref, Status, WallKind } from '../model/types';
 import { uid } from '../model/types';
 import { standaloneSvg } from '../plan/markup';
+import type { ViewMode } from '../three/scene';
 import { t } from './i18n.svelte';
 import { dataUrlBytes, exportFile, openProjectFile, saveProjectFile } from './platform';
 
@@ -13,6 +14,9 @@ export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'dim' | 'no
 export type ViewLayout = 'plan' | 'split' | '3d';
 export type Panel = 'props' | 'rooms' | 'budget';
 export type Theme = 'light' | 'dark' | 'dracula';
+
+/** Place prise sur les bords par les panneaux flottants, en pixels. */
+export interface Insets { left: number; right: number; top: number; bottom: number }
 
 const AUTOSAVE = 'renovaplan.autosave.v2';
 const PREFS = 'renovaplan.prefs.v3';
@@ -89,10 +93,16 @@ class AppState {
   filePath = $state<string | null>(null);
   dirty = $state(false);
   fitTick = $state(0);
+  mode3d = $state<ViewMode>('level');
+  wallCut = $state(0.55);
+  hour = $state(15);
+  /** Hauteur du tiroir du bas, mesurée à l'écran. */
+  drawerHeight = $state(216);
   past = $state.raw<Project[]>([]);
   future = $state.raw<Project[]>([]);
   articles = $state.raw<MyArticle[]>(loadArticles());
   shot: (() => string | null) | null = null;
+  zoomPlan: ((factor: number) => void) | null = null;
   private autosaveFailed = false;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -122,6 +132,12 @@ class AppState {
 
   get levelInfo() {
     return this.project.levels.find((l) => l.id === this.level) ?? this.project.levels[0];
+  }
+
+  /** Le plan et la maquette se centrent dans la place laissée libre par les panneaux. */
+  insets(view: '3d' | 'plan'): Insets {
+    const right = this.panel && (view === '3d' || this.layout === 'plan') ? 358 : 0;
+    return { left: 0, right, top: 66, bottom: this.drawerHeight + 22 };
   }
 
   savePrefs() {

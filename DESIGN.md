@@ -1,14 +1,13 @@
 ---
 name: RenovaPlan
-description: Nuancier de chantier pour dessiner, visualiser et chiffrer une rénovation
+description: Maquette d’architecte pour dessiner, visualiser et chiffrer une rénovation
 colors:
-  shell: "#1e3556"
-  shell-2: "#294569"
-  ground: "#e6e9ec"
-  panel: "#fbfcfc"
-  ink: "#1a2128"
-  soft: "#58636d"
-  rule: "#d3d9de"
+  on: "#1e3556"
+  ground: "#f0e8da"
+  panel: "#fffdf9"
+  ink: "#2b2620"
+  soft: "#6b6155"
+  rule: "#e8dfd0"
   accent: "#1d5fd8"
   mark: "#c2410c"
   status-new: "#157a55"
@@ -20,9 +19,9 @@ typography:
   panel-title: "14px, 700"
   label: "12px, 400"
 rounded:
-  control: "3px"
-  group: "4px"
-  chip: "2px"
+  control: "10px"
+  isle: "14px"
+  drawer: "20px"
 spacing:
   tight: "4px"
   control: "8px"
@@ -34,21 +33,27 @@ spacing:
 
 ## Idée
 
-L'interface emprunte au nuancier de peinture. La coque reste en bleu de travail, les surfaces restent neutres, et la couleur vive appartient aux pièces du logement. Chaque pièce devient une carte de teinte avec un nom, une surface et un code.
+La maquette d'abord. Le plan ou la 3D occupe toute la fenêtre, posé sur un fond plâtre chaud. Les commandes flottent autour, dans quelques îlots. La couleur vive appartient aux pièces du logement et aux objets.
 
 ## Structure
 
-- Barre haute de 56 px : annuler, affichage, phase, pièces, budget et enregistrer.
-- Zone de travail pleine largeur : 3D, plan ou les deux.
-- Catalogue bas de 156 px : Modifier, Supprimer, catégories et vignettes à glisser.
-- Barre d'actions flottante à côté de l'objet sélectionné.
-- Panneau droit de 340 px, fermé par défaut, pour les détails et le budget.
+- Haut gauche : projet, version, annuler, rétablir. Haut centre : 3D, Plan, Les deux. Haut droite : surface (ouvre Pièces), montant (ouvre Budget), enregistrer, menu, puis les phases.
+- Bas gauche : niveaux. Bas droite : cadrage, soleil, œil (ce qui est affiché), se promener.
+- Tiroir du bas : sept familles, des onglets, puis des vignettes à glisser. Recliquer la famille ouverte replie le tiroir.
+- Barre bleu marine à flèche au-dessus de l'objet sélectionné, icônes seules avec info-bulle.
+- Panneau droit flottant de 340 px, fermé par défaut.
+- `app.insets()` donne la place prise par les panneaux : le plan et la 3D se centrent dans le reste.
+- Tout panneau flottant porte `data-ui`, sinon l'éditeur pose des objets au travers.
 
 ## Couleur
 
-- Bleu de travail pour la coque et accent cobalt pour la sélection et l'action principale.
+- Bleu de travail (`--on`) pour ce qui est actif, cobalt (`--accent`) pour la sélection dans le plan.
 - Vert pour ce qui est créé, rouge hachuré pour ce qui est démoli, orange pour une cote à vérifier.
 - Les trois thèmes Clair, Sombre et Dracula redéfinissent les mêmes variables dans `src/app.css`.
+
+## Icônes
+
+- Hugeicons gratuit au trait 1,7 px, dans `src/lib/ui/icons.ts`. Lucide au même trait pour le reste.
 
 ## Plan et 3D
 

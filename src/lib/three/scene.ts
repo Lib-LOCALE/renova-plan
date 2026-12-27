@@ -51,6 +51,8 @@ export class HouseScene {
   private lastT = 0;
   private center = new THREE.Vector3(5, 1.2, 4);
   private radius = 9;
+  /** Demi-dimensions de la maquette, et sa hauteur. */
+  private size = { x: 4, y: 2.5, z: 3 };
   private opts: SceneOptions | null = null;
   private shadowOnly: THREE.ShadowMaterial | null = null;
   labels: SceneLabel[] = [];
@@ -59,6 +61,10 @@ export class HouseScene {
   /** Gardés d'un survol à l'autre : les recréer recompilerait leur shader à chaque fois. */
   private overlayMats = new Map<string, THREE.Material>();
   private lastLevel = '';
+  private inset = { left: 0, right: 0, top: 0, bottom: 0 };
+  /** Décalage de l'image en cours, puis celui à atteindre. */
+  private shift = { x: 0, y: 0 };
+  private shiftTo = { x: 0, y: 0 };
   /** Meubles déjà modélisés : seul celui qui bouge est recalculé. */
   private baked = new Map<string, Baked>();
 
@@ -74,12 +80,13 @@ export class HouseScene {
     host.prepend(this.renderer.domElement);
     const pm = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.42;
     pm.dispose();
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.025;
+    this.sun.shadow.radius = 3;
     this.scene.add(this.sun, this.sun.target, this.overlay);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -126,7 +133,26 @@ export class HouseScene {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 0.9 ? 52 : 36;
-    this.camera.updateProjectionMatrix();
+    this.aim(true);
+  }
+
+  /** Réserve la place des panneaux flottants : la maquette se centre dans ce qui reste. */
+  setInsets(inset: { left: number; right: number; top: number; bottom: number }) {
+    this.inset = { ...inset };
+    this.aim(!this.opts || matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  private aim(now = false) {
+    const i = this.inset;
+    this.shiftTo = this.opts?.mode === 'walk' ? { x: 0, y: 0 } : { x: (i.right - i.left) / 2, y: (i.bottom - i.top) / 2 };
+    if (now) this.shift = { ...this.shiftTo };
+    this.applyShift();
+  }
+
+  private applyShift() {
+    const w = this.host.clientWidth || 1;
+    const h = this.host.clientHeight || 1;
+    this.camera.setViewOffset(w, h, this.shift.x, this.shift.y, w, h);
     this.invalidate();
   }
 
@@ -356,9 +382,11 @@ export class HouseScene {
     const top = levels.reduce((h, l) => Math.max(h, this.levelBase(p, l, o) + l.height), 2.5);
     this.center.set(cx, top * 0.42, cz);
     this.radius = Math.hypot(b.w, b.h, top) * 0.5 + 0.5;
+    this.size = { x: b.w / 2, y: top, z: b.h / 2 };
     this.placeSun(o, p);
     this.renderer.shadowMap.needsUpdate = true;
     this.controls.enabled = o.mode !== 'walk';
+    if (modeChanged) this.aim(true);
     if (resetCamera || modeChanged) this.frame(o, p);
     this.invalidate();
   }
@@ -374,7 +402,7 @@ export class HouseScene {
     this.sun.target.position.copy(this.center);
     const warm = 1 - Math.min(1, Math.abs(t));
     this.sun.color.setRGB(1, 0.86 + warm * 0.1, 0.72 + warm * 0.2);
-    this.sun.intensity = 1.5 + warm * 1.4;
+    this.sun.intensity = 2.3 + warm * 1.1;
     const c = this.sun.shadow.camera;
     const s = this.radius + 5;
     c.left = -s;
@@ -388,17 +416,28 @@ export class HouseScene {
 
   private frame(o: SceneOptions, p: Project) {
     const c = this.center;
-    const r = this.radius;
-    const vf = (this.camera.fov * Math.PI) / 360;
-    const hf = Math.atan(Math.tan(vf) * this.camera.aspect);
-    const dist = (r / Math.sin(Math.min(vf, hf))) * 0.86;
+    // Angles de la zone libre, une fois les panneaux flottants retirés.
+    const half = Math.tan((this.camera.fov * Math.PI) / 360);
+    const w = this.host.clientWidth || 1;
+    const h = this.host.clientHeight || 1;
+    const vf = Math.atan(half * Math.max(0.35, (h - this.inset.top - this.inset.bottom) / h));
+    const hf = Math.atan(half * this.camera.aspect * Math.max(0.35, (w - this.inset.left - this.inset.right) / w));
     this.controls.target.copy(c);
     const set = (x: number, y: number, z: number) => {
-      const l = Math.hypot(x, y, z);
-      this.camera.position.set(c.x + (x / l) * dist, c.y + (y / l) * dist, c.z + (z / l) * dist);
+      // Recule juste assez pour que chaque coin de la maquette tienne dans la zone libre.
+      const dir = new THREE.Vector3(x, y, z).normalize();
+      const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
+      const up = dir.clone().cross(right);
+      const { x: sx, y: sy, z: sz } = this.size;
+      let dist = 3;
+      for (const cx of [-sx, sx]) for (const cy of [-c.y, sy - c.y]) for (const cz of [-sz, sz]) {
+        const q = new THREE.Vector3(cx, cy, cz);
+        dist = Math.max(dist, q.dot(dir) + Math.max(Math.abs(q.dot(right)) / Math.tan(hf), Math.abs(q.dot(up)) / Math.tan(vf)));
+      }
+      this.camera.position.copy(c).addScaledVector(dir, dist * 1.05);
     };
     if (o.mode === 'top') set(0.001, 1, 0.001);
-    else if (o.mode === 'level') set(0.1, 0.78, 0.68);
+    else if (o.mode === 'level') set(0.5, 0.72, 0.62);
     else if (o.mode === 'exterior') set(0.58, p.plot ? 0.55 : 0.24, 0.82);
     else if (o.mode === 'exploded') set(0.42, 0.52, 0.85);
     else if (o.mode === 'model') set(0.42, 0.62, 0.78);
@@ -829,6 +868,14 @@ export class HouseScene {
     this.lastT = t;
     if (this.opts?.mode === 'walk') this.walkStep(dt);
     else this.controls.update();
+    const dx = this.shiftTo.x - this.shift.x;
+    const dy = this.shiftTo.y - this.shift.y;
+    if (dx || dy) {
+      const near = Math.hypot(dx, dy) < 0.5;
+      const k = near ? 1 : 1 - Math.exp(-dt * 14);
+      this.shift = near ? { ...this.shiftTo } : { x: this.shift.x + dx * k, y: this.shift.y + dy * k };
+      this.applyShift();
+    }
     if (!this.dirty) return;
     this.dirty = false;
     this.renderer.render(this.scene, this.camera);
@@ -841,8 +888,18 @@ export class HouseScene {
     return { x: ((p.x + 1) / 2) * this.host.clientWidth, y: ((1 - p.y) / 2) * this.host.clientHeight, visible: p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 };
   }
 
+  /** Cadre à nouveau toute la maquette. */
+  fit(p: Project) {
+    if (this.opts) this.frame(this.opts, p);
+    this.invalidate();
+  }
+
+  /** Image exportée : recentrée, sans la place réservée aux panneaux. */
   screenshot(): string {
+    this.camera.clearViewOffset();
     this.renderer.render(this.scene, this.camera);
-    return this.renderer.domElement.toDataURL('image/png');
+    const url = this.renderer.domElement.toDataURL('image/png');
+    this.applyShift();
+    return url;
   }
 }
