@@ -7,6 +7,7 @@ import {
   dist,
   endExtension,
   mul,
+  pointInPolygon,
   polygonArea,
   rectPoints,
   solidSpans,
@@ -81,8 +82,11 @@ export const PLAN_CSS = `
 .pl .sa{fill:none;stroke:var(--plan-ink);stroke-width:1.25px}
 .pl .solid{fill:url(#pl-solid);stroke:var(--plan-wall);stroke-width:1px}
 .pl .dm{fill:none;stroke:var(--plan-soft);stroke-width:.9px}
+.pl .dm.auto{stroke-opacity:.75}
 .pl .dm.f{stroke:var(--mark);stroke-width:1.2px}
 .pl .dt{font-size:calc(11px / var(--k));font-variant-numeric:tabular-nums;font-weight:550;text-anchor:middle;dominant-baseline:central}
+.pl .dt.auto{fill:var(--plan-soft);font-size:calc(10.5px / var(--k))}
+.pl.far .dt.in{display:none}
 .pl .dt.f{fill:var(--mark);font-weight:700}
 .pl .nt{font-size:calc(11.5px / var(--k));font-weight:550}
 .pl .nt.f{fill:var(--mark)}
@@ -204,6 +208,48 @@ export function dimMarkup(d: Dimension, unit: 'm' | 'cm'): string {
   const f = d.flag ? ' f' : '';
   const ext = Math.abs(d.offset) > 0.02 ? `M${P(d.a)}L${P(a)}M${P(d.b)}L${P(b)}` : '';
   return `<g data-id="${esc(d.id)}"><path class="dm${f}" d="M${P(a)}L${P(b)}${tk(a)}${tk(b)}${ext}"/><text class="dt${f}" transform="translate(${P(m)}) rotate(${n(deg)})">${esc(label)}</text></g>`;
+}
+
+/** En dessous de cette échelle (px par mètre), les cotes des cloisons recouvriraient les noms de pièces. */
+export const FAR_SCALE = 45;
+
+function hasManualDimForWall(w: Wall, dims: Dimension[]): boolean {
+  const eps = 0.15;
+  return dims.some(
+    (d) => (dist(w.a, d.a) < eps && dist(w.b, d.b) < eps) || (dist(w.a, d.b) < eps && dist(w.b, d.a) < eps),
+  );
+}
+
+function wallDimMarkup(w: Wall, center: Pt, rooms: { points: Pt[] }[], unit: 'm' | 'cm'): string {
+  const len = wallLength(w);
+  if (len < 0.15) return '';
+  const dir = wallDir(w);
+  const nrm = wallNormal(w);
+  const mid = add(w.a, mul(dir, len / 2));
+  const free = (sign: number) => {
+    const probe = add(mid, mul(nrm, sign * (w.thickness / 2 + 0.25)));
+    return !rooms.some((r) => pointInPolygon(probe, r.points));
+  };
+  // Le terrain peut décentrer la maison : le côté sans pièce passe avant celui déduit du centre.
+  const guess = outwardSign(w, center);
+  const side = free(guess) ? guess : -guess;
+  const outer = (w.kind === 'exterior' || w.kind === 'party') && free(side);
+  let deg = (Math.atan2(dir.y, dir.x) * 180) / Math.PI;
+  if (deg > 90 || deg <= -90) deg += 180;
+  const label = fmtLen(len, unit);
+  if (outer) {
+    const off = side * (w.thickness / 2 + 0.42);
+    const a = add(w.a, mul(nrm, off));
+    const b = add(w.b, mul(nrm, off));
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const tick = 0.06;
+    const tk = (p: Pt) => `M${P(add(add(p, mul(dir, -tick)), mul(nrm, tick)))}L${P(add(add(p, mul(dir, tick)), mul(nrm, -tick)))}`;
+    const a0 = add(w.a, mul(nrm, side * (w.thickness / 2 + 0.06)));
+    const b0 = add(w.b, mul(nrm, side * (w.thickness / 2 + 0.06)));
+    return `<g class="auto-dim"><path class="dm auto" d="M${P(a)}L${P(b)}${tk(a)}${tk(b)}M${P(a0)}L${P(a)}M${P(b0)}L${P(b)}"/><text class="dt auto" transform="translate(${P(m)}) rotate(${n(deg)})">${esc(label)}</text></g>`;
+  }
+  const m = add(mid, mul(nrm, side * (w.thickness / 2 + 0.13)));
+  return `<text class="dt auto${w.kind === 'fence' ? '' : ' in'}" transform="translate(${P(m)}) rotate(${n(deg)})">${esc(label)}</text>`;
 }
 
 /** Contenu vectoriel du plan : partagé par l'éditeur, les exports et le dossier imprimé. */
@@ -357,11 +403,11 @@ export function planPieces(p: Project, level: string, phase: Phase, opts: Markup
     }
   }
   if (opts.dims !== false) {
-    for (const d of p.dims) {
-      if (d.level !== level) continue;
-      if (d.only && phase !== 'site' && d.only !== phase) continue;
-      s += dimMarkup(d, p.dimUnit);
+    const visibleDims = p.dims.filter((d) => d.level === level && (!d.only || phase === 'site' || d.only === phase));
+    for (const w of walls) {
+      if (!hasManualDimForWall(w, visibleDims)) s += wallDimMarkup(w, center, rooms, p.dimUnit);
     }
+    for (const d of visibleDims) s += dimMarkup(d, p.dimUnit);
   }
   for (const note of p.notes) {
     if (note.level === level) s += `<text data-id="${esc(note.id)}" class="nt${note.flag ? ' f' : ''}" x="${n(note.x)}" y="${n(note.y)}">${esc(note.text)}</text>`;
@@ -393,5 +439,5 @@ export function standaloneSvg(p: Project, level: string, phase: Phase, scale = 7
   const y = b.minY - m;
   const w = b.w + 2 * m;
   const h = b.h + 2 * m;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" width="${Math.round(w * scale)}" height="${Math.round(h * scale)}" class="pl" style="--k:${scale};${EXPORT_VARS}"><style>${PLAN_CSS}</style>${PLAN_DEFS}<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="#fff"/>${planMarkup(p, level, phase, {})}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" width="${Math.round(w * scale)}" height="${Math.round(h * scale)}" class="pl${scale < FAR_SCALE ? ' far' : ''}" style="--k:${scale};${EXPORT_VARS}"><style>${PLAN_CSS}</style>${PLAN_DEFS}<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="#fff"/>${planMarkup(p, level, phase, {})}</svg>`;
 }

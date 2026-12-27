@@ -3,7 +3,7 @@
   import { app } from '../state/app.svelte';
   import { editor, type ViewAdapter } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
-  import { PLAN_CSS, PLAN_DEFS, planBounds, planPieces } from '../plan/markup';
+  import { FAR_SCALE, PLAN_CSS, PLAN_DEFS, planBounds, planPieces } from '../plan/markup';
   import SelectionBar from './SelectionBar.svelte';
 
   let host: HTMLDivElement;
@@ -120,7 +120,7 @@
 <div class="wrap">
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="plan" class:panning={panning || spaceDown} class:drawing={app.tool !== 'select' || editor.placing} class:grab={!!editor.hover} bind:this={host} tabindex="0" role="application" aria-label={t('Plan 2D')} onpointerdown={onDown} onwheel={onWheel} onkeydown={onSpace} onkeyup={onSpace} oncontextmenu={(e) => e.preventDefault()}>
-    <svg class="pl" {viewBox} width={size.w} height={size.h} style={`--k:${cam.k}`} aria-hidden="true">
+    <svg class="pl" class:far={cam.k < FAR_SCALE} {viewBox} width={size.w} height={size.h} style={`--k:${cam.k}`} aria-hidden="true">
       {@html PLAN_DEFS}
       <defs><pattern id="grid-a" width={gridStep} height={gridStep} patternUnits="userSpaceOnUse"><path d={`M${gridStep} 0H0V${gridStep}`} class="g1" /></pattern></defs>
       <rect x={cam.x} y={cam.y} width={size.w / cam.k} height={size.h / cam.k} fill="url(#grid-a)" />

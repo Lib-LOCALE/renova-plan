@@ -478,4 +478,30 @@ describe('parcelles, jardin et aménagements extérieurs', () => {
     expect(planMarkup(p, 'l0', 'after', {})).toContain('Piscine 8×4');
     expect(standaloneSvg(p, 'l0', 'after')).toContain('class="plot"');
   });
+
+  it('affiche les cotes automatiques des murs visibles quand les cotes sont activées', () => {
+    const p = emptyProject();
+    addWall(p, 'l0', { x: 0, y: 0 }, { x: 4.5, y: 0 }, 'exterior', 'existing');
+    addWall(p, 'l0', { x: 0, y: 0 }, { x: 0, y: 3.2 }, 'partition', 'new');
+    const off = planMarkup(p, 'l0', 'before', { dims: false });
+    expect(off).not.toContain('4,50 m');
+    const before = planMarkup(p, 'l0', 'before', { dims: true });
+    expect(before).toContain('4,50 m');
+    expect(before).not.toContain('3,20 m');
+    const after = planMarkup(p, 'l0', 'after', { dims: true });
+    expect(after).toContain('4,50 m');
+    expect(after).toContain('3,20 m');
+    p.dims.push({ id: 'd1', level: 'l0', a: { x: 0, y: 0 }, b: { x: 4.5, y: 0 }, offset: -0.3, label: '4,50 m manuel' });
+    const withManual = planMarkup(p, 'l0', 'before', { dims: true });
+    expect(withManual).toContain('4,50 m manuel');
+    expect(withManual).not.toContain('>4,50 m<');
+  });
+
+  it('cote les façades vers l’extérieur même quand le terrain décentre la maison', () => {
+    const p = sampleHouseWithGarden();
+    const m = planMarkup(p, 'l0', 'after', { dims: true });
+    expect(m.split('class="auto-dim"').length - 1).toBeGreaterThanOrEqual(6);
+    expect(m).toContain('class="dt auto in"');
+    expect(standaloneSvg(p, 'l0', 'after')).toContain('.pl.far .dt.in{display:none}');
+  });
 });
