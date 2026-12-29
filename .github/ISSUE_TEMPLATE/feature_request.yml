@@ -1,0 +1,19 @@
+name: Feature or catalogue request / Idée ou meuble
+description: Suggest a feature, furniture item or works budget entry.
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to add or improve? / Que souhaites-tu ?
+      description: Describe the feature, furniture item (with dimensions if known) or work item.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: How would it help your renovation? / Dans quel usage ?
+      description: Share a short example of how you would use it.
+    validations:
+      required: false
