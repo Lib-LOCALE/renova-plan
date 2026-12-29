@@ -532,3 +532,54 @@ export function levelBounds(p: Project, level?: string) {
   }
   return pts;
 }
+
+/** Coupe un mur en deux au point voulu ; refuse à ras d'un bout ou au milieu d'une ouverture. */
+export function splitWall(p: Project, id: string, at: Pt): Wall | null {
+  const w = p.walls.find((x) => x.id === id);
+  if (!w) return null;
+  const cut = projectOnWall(w, at).t;
+  const len = wallLength(w);
+  if (cut < 0.1 || cut > len - 0.1) return null;
+  const holes = p.openings.filter((o) => o.wall === id);
+  if (holes.some((o) => Math.abs(o.offset - cut) < o.width / 2 + 0.03)) return null;
+  const mid = roundPt(add(w.a, mul(wallDir(w), cut)));
+  const second: Wall = { ...structuredClone(w), id: uid('w'), a: mid, b: w.b };
+  w.b = { ...mid };
+  p.walls.splice(p.walls.indexOf(w) + 1, 0, second);
+  for (const o of holes) {
+    if (o.offset < cut) continue;
+    o.wall = second.id;
+    o.offset = round(o.offset - cut);
+  }
+  return second;
+}
+
+/** Retire un étage et tout ce qu'il contient ; ceux du dessus redescendent d'autant. */
+export function removeLevel(p: Project, id: string) {
+  const i = p.levels.findIndex((l) => l.id === id);
+  if (i < 0 || p.levels.length < 2) return;
+  const [gone] = p.levels.splice(i, 1);
+  if (i > 0) for (const l of p.levels.slice(i)) l.elevation = round(l.elevation - gone.height - gone.slab);
+  const walls = new Set(p.walls.filter((w) => w.level === id).map((w) => w.id));
+  p.openings = p.openings.filter((o) => !walls.has(o.wall));
+  const kept = <T extends { level: string }>(list: T[]) => list.filter((e) => e.level !== id);
+  p.walls = kept(p.walls);
+  p.rooms = kept(p.rooms);
+  p.items = kept(p.items);
+  p.stairs = kept(p.stairs);
+  p.dims = kept(p.dims);
+  p.notes = kept(p.notes);
+  p.roofs = kept(p.roofs);
+  p.underlays = kept(p.underlays);
+}
+
+/** Échange un étage avec son voisin du dessus (1) ou du dessous (-1). */
+export function shiftLevel(p: Project, id: string, step: 1 | -1) {
+  const i = p.levels.findIndex((l) => l.id === id);
+  const low = Math.min(i, i + step);
+  if (i < 0 || low < 0 || low + 1 >= p.levels.length) return;
+  const base = p.levels[low].elevation;
+  [p.levels[low], p.levels[low + 1]] = [p.levels[low + 1], p.levels[low]];
+  p.levels[low].elevation = base;
+  p.levels[low + 1].elevation = round(base + p.levels[low].height + p.levels[low].slab);
+}

@@ -2,7 +2,7 @@ import { NEWS, unseenNews, type News } from './news';
 import { estimateCsv } from '../model/estimate';
 import { parseProject } from '../model/migrate';
 import { bounds } from '../model/geometry';
-import { deleteRefs, duplicateRefs, levelBounds, setStatus } from '../model/ops';
+import { duplicateRefs, levelBounds, removeLevel, setStatus } from '../model/ops';
 import { duplicateBeside } from '../model/place';
 import { clampHour, type Season } from '../model/sun';
 import { blankProject, sampleFlat, sampleHouseWithGarden } from '../model/templates';
@@ -13,7 +13,7 @@ import type { ViewMode } from '../three/scene';
 import { t } from './i18n.svelte';
 import { dataUrlBytes, exportFile, openProjectFile, pickImage, saveProjectFile } from './platform';
 
-export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'dim' | 'note' | 'measure' | 'calibrate' | 'plot' | 'zone';
+export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'split' | 'dim' | 'note' | 'measure' | 'calibrate' | 'plot' | 'zone';
 export type ViewLayout = 'plan' | 'split' | '3d';
 export type Panel = 'props' | 'rooms' | 'budget' | 'sun';
 export type Theme = 'light' | 'dark' | 'dracula';
@@ -111,6 +111,8 @@ class AppState {
   news = $state.raw<News[]>(NEWS);
   shot: (() => string | null) | null = null;
   zoomPlan: ((factor: number) => void) | null = null;
+  /** Change à chaque projet ouvert : une réponse tardive du réseau reconnaît le sien. */
+  session = 0;
   private autosaveFailed = false;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -122,6 +124,7 @@ class AppState {
         this.theme = v.theme ?? 'light';
         this.grid = v.grid ?? 0.05;
         this.layout = v.layout ?? 'plan';
+        this.snap = v.snap ?? true;
       } catch {
         /* préférences illisibles : valeurs par défaut */
       }
@@ -196,10 +199,11 @@ class AppState {
   }
 
   savePrefs() {
-    store(PREFS, JSON.stringify({ theme: this.theme, grid: this.grid, layout: this.layout }));
+    store(PREFS, JSON.stringify({ theme: this.theme, grid: this.grid, layout: this.layout, snap: this.snap }));
   }
 
   adopt(p: Project, path: string | null = null) {
+    this.session++;
     this.project = p;
     this.level = p.levels[0]?.id ?? 'l0';
     this.selection = [];
@@ -311,11 +315,13 @@ class AppState {
     this.selection = [];
   }
 
-  deleteSelection() {
-    if (!this.selection.length) return;
-    const refs = this.selection;
-    this.commit((p) => deleteRefs(p, refs));
+  removeLevel() {
+    const { id, name } = this.levelInfo;
+    const at = this.project.levels.findIndex((l) => l.id === id);
+    this.commit((p) => removeLevel(p, id));
+    this.level = this.project.levels[Math.max(0, at - 1)].id;
     this.selection = [];
+    this.notify(`${name} · ${t('étage supprimé, Ctrl+Z pour revenir')}`);
   }
 
   duplicateSelection() {
@@ -396,7 +402,7 @@ class AppState {
 
   exportSvg() {
     const name = `${this.safeName} - ${this.levelInfo.name}.svg`;
-    return this.exported(() => exportFile(name, standaloneSvg(this.project, this.level, this.phase), 'image/svg+xml'));
+    return this.exported(() => exportFile(name, standaloneSvg(this.project, this.level, this.phase, { tr: t, dims: this.showDims, labels: this.showLabels, furniture: this.showFurniture, electrical: this.showElectrical }), 'image/svg+xml'));
   }
 
   exportCsv() {

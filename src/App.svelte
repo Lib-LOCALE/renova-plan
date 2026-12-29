@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, X, Palette, Megaphone } from '@lucide/svelte';
+  import { Check, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, SaveAll, X, Palette, Megaphone } from '@lucide/svelte';
   import logo from '../icons/icon-static.svg?url';
   import { computeEstimate, fmtArea, fmtEur } from './lib/model/estimate';
   import type { Phase } from './lib/model/types';
@@ -35,12 +35,14 @@
     { id: 'model', label: 'Toute la maison' },
     { id: 'exploded', label: 'Étages séparés' },
     { id: 'exterior', label: 'Extérieur' },
+    { id: 'top', label: 'Vue de dessus' },
   ];
   const WALLS = [
     { id: 1, label: 'Hauts' },
     { id: 0.55, label: 'Mi-hauteur' },
     { id: 0.12, label: 'Bas' },
   ];
+  const GRIDS = [0.01, 0.05, 0.1, 0.5];
   let split = $state(0.5);
   let menu = $state<null | 'main' | 'eye'>(null);
   const busyTool = $derived(app.tool !== 'select' || !!editor.placing);
@@ -64,6 +66,7 @@
     if (app.tool === 'zone') return 'Appuyez et glissez pour tracer la zone extérieure';
     if (app.tool === 'erase') return 'Cliquez sur ce que vous voulez retirer · Échap pour arrêter';
     if (app.tool === 'measure' || app.tool === 'dim' || app.tool === 'calibrate') return 'Appuyez et glissez entre deux points';
+    if (app.tool === 'split') return 'Cliquez sur le mur à l’endroit où le couper · Échap pour arrêter';
     if (app.tool === 'detect') return 'Cliquez dans un espace fermé par des murs';
     if (app.tool === 'note') return 'Cliquez où poser la note';
     if (walking) return 'Z Q S D ou flèches pour marcher · glisser pour regarder';
@@ -180,6 +183,7 @@
             <div class="menu pop" role="menu" onclick={(e) => e.stopPropagation()} onkeydown={() => {}} tabindex="-1">
               <button onclick={() => closeAnd(() => (app.dialog = 'new'))}><FilePlus2 size={17} />{t('Nouveau projet')}</button>
               <button onclick={() => closeAnd(() => app.open())}><FolderOpen size={17} />{t('Ouvrir un projet')}</button>
+              <button title="Ctrl+Maj+S" onclick={() => closeAnd(() => app.save(true))}><SaveAll size={17} />{t('Enregistrer sous…')}</button>
               <hr />
               <button onclick={() => closeAnd(() => app.exportSvg())}><Download size={17} />{t('Exporter le plan')}</button>
               <button onclick={() => closeAnd(() => app.exportPng())}><Download size={17} />{t('Exporter une image 3D')}</button>
@@ -235,7 +239,11 @@
         {/if}
         <label class="check"><input type="checkbox" bind:checked={app.showFurniture} />{t('Meubles')}</label>
         <label class="check"><input type="checkbox" bind:checked={app.showElectrical} />{t('Électricité')}</label>
-        {#if app.layout !== '3d'}<label class="check"><input type="checkbox" bind:checked={app.showDims} />{t('Cotes')}</label>{/if}
+        {#if app.layout !== '3d'}<label class="check"><input type="checkbox" bind:checked={app.showDims} />{t('Cotes')}</label>
+          <label class="check"><input type="checkbox" bind:checked={app.showLabels} />{t('Noms des pièces')}</label>
+          <hr />
+          <label class="check"><input type="checkbox" bind:checked={app.snap} onchange={() => app.savePrefs()} />{t('Accrochage')}</label>
+          <div class="seg full" role="group" aria-label={t('Pas de la grille')}>{#each GRIDS as g}<button aria-pressed={app.grid === g} onclick={() => { app.grid = g; app.savePrefs(); }}>{g * 100} cm</button>{/each}</div>{/if}
       </div>
     {/if}
   </div>

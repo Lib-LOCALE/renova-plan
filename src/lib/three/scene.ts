@@ -437,7 +437,7 @@ export class HouseScene {
       }
       this.camera.position.copy(c).addScaledVector(dir, dist * 1.05);
     };
-    if (o.mode === 'top') set(0.001, 1, 0.001);
+    if (o.mode === 'top') set(0, 1, 0.001);
     else if (o.mode === 'level') set(0.5, 0.72, 0.62);
     else if (o.mode === 'exterior') set(0.58, p.plot ? 0.55 : 0.24, 0.82);
     else if (o.mode === 'exploded') set(0.42, 0.52, 0.85);
@@ -844,6 +844,14 @@ export class HouseScene {
         const sl = Math.hypot(xm - x0, r.rise);
         m.quad(key, [x0, y0, z1], [xm, H, z1], [xm, H, z0], [x0, y0, z0], [[0, 0], [0, sl], [lz, sl], [lz, 0]]);
         m.quad(key, [x1, y0, z0], [xm, H, z0], [xm, H, z1], [x1, y0, z1], [[0, 0], [0, sl], [lz, sl], [lz, 0]]);
+        const k = (r.w / 2 / (xm - x0)) * r.rise;
+        for (const [z, north] of [[r.y, true], [r.y + r.d, false]] as [number, boolean][]) {
+          const a: [number, number, number] = [r.x, y0, z];
+          const b: [number, number, number] = [xm, y0 + k, z];
+          const c: [number, number, number] = [r.x + r.w, y0, z];
+          if (north) m.triangle('facade', a, b, c);
+          else m.triangle('facade', a, c, b);
+        }
       }
     }
   }

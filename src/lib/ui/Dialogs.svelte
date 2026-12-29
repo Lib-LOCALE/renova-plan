@@ -76,7 +76,7 @@
       {#each PHASES as ph}
         <section class="pg">
           <h2>{l.name} · {ph === 'before' ? t('Avant travaux') : t('Après travaux')}</h2>
-          <div class="sheet">{@html standaloneSvg(app.project, l.id, ph)}</div>
+          <div class="sheet">{@html standaloneSvg(app.project, l.id, ph, { tr: t, dims: app.showDims })}</div>
         </section>
       {/each}
     {/each}

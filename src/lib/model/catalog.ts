@@ -31,8 +31,8 @@ export interface CatalogEntry {
 
 const more = (g: CatalogEntry['group']) => CATALOG_MORE.filter((c) => c.group === g);
 
-export const CATALOG: CatalogEntry[] = [
-  { kind: 'custom', label: 'Article sur mesure', group: 'Mes meubles', w: 0.6, d: 0.6, h: 0.9, cost: 0, color: '#d8d4ca' },
+/** Anciens meubles retirés du tiroir : les projets déjà enregistrés les affichent encore. */
+export const CATALOG_RETIRED: CatalogEntry[] = [
   { kind: 'bed-perso', label: 'Lit double (perso)', group: 'Mes meubles', w: 1.6, d: 2.0, h: 0.56, cost: 0, color: '#8ba6ad' },
   { kind: 'cododo', label: 'Cododo bébé', group: 'Mes meubles', w: 0.93, d: 0.69, h: 0.81, cost: 0, color: '#7d7a73' },
   { kind: 'crate-nightstand', label: 'Chevet caisse bois', group: 'Mes meubles', w: 0.42, d: 0.30, h: 0.32, elevation: 0.44, cost: 0, color: '#5c4028' },
@@ -58,6 +58,10 @@ export const CATALOG: CatalogEntry[] = [
   { kind: 'high-chair', label: 'Chaise haute bois', group: 'Mes meubles', w: 0.46, d: 0.52, h: 0.85, cost: 0, color: '#d5b992' },
   { kind: 'dining-wood-set', label: 'Table bois chêne', group: 'Mes meubles', w: 1.60, d: 0.90, h: 0.76, cost: 0, color: '#c8a67b' },
   { kind: 'bar-stool', label: 'Tabouret de bar', group: 'Mes meubles', w: 0.42, d: 0.42, h: 0.98, cost: 0, color: '#24282d' },
+];
+
+export const CATALOG: CatalogEntry[] = [
+  { kind: 'custom', label: 'Article sur mesure', group: 'Mes meubles', w: 0.6, d: 0.6, h: 0.9, cost: 0, color: '#d8d4ca' },
   { kind: 'sofa', label: 'Canapé', group: 'Séjour', sub: 'Canapés', palette: 'ikea-kivik', w: 2.2, d: 0.95, h: 0.82, cost: 950, color: '#6f7f8f' },
   { kind: 'armchair', label: 'Fauteuil', group: 'Séjour', sub: 'Fauteuils', palette: 'ikea-strandmon', w: 0.85, d: 0.85, h: 0.8, cost: 340, color: '#b5714b' },
   { kind: 'coffee-table', label: 'Table basse', group: 'Séjour', sub: 'Tables', palette: 'ikea-wood', w: 1.1, d: 0.6, h: 0.4, cost: 180, color: '#a97c50' },
@@ -102,7 +106,7 @@ export const CATALOG: CatalogEntry[] = [
   ...CATALOG_GARDEN,
 ];
 
-const BY_KIND = new Map(CATALOG.map((c) => [c.kind, c]));
+const BY_KIND = new Map([...CATALOG_RETIRED, ...CATALOG].map((c) => [c.kind, c]));
 /** Un article inconnu (projet d'une version plus récente) devient un article sur mesure. */
 export const catalogEntry = (kind: string): CatalogEntry => BY_KIND.get(kind) ?? CATALOG[0];
 export const shapeOf = (kind: string): string => BY_KIND.get(kind)?.shape ?? kind;

@@ -1,7 +1,7 @@
 import { untrack } from 'svelte';
 import { catalogEntry, outdoorSurfaceInfo } from '../model/catalog';
 import { add, boxCorners, detectRoom, dist, mul, pointInPolygon, rectPoints, rotatePoint, sub, wallDir, wallNormal, wallPolygon, wallLength } from '../model/geometry';
-import { addBoxedRoom, addWall, addZone, movePlotEdge, movePlotVertex, moveRef, moveRoomEdge, moveRoomVertex, moveWallEnd, moveZoneEdge, moveZoneVertex, addRoom, setPlot } from '../model/ops';
+import { addBoxedRoom, addWall, addZone, movePlotEdge, movePlotVertex, moveRef, moveRoomEdge, moveRoomVertex, moveWallEnd, moveZoneEdge, moveZoneVertex, addRoom, setPlot, splitWall } from '../model/ops';
 import { checkItemCollision, resolveWalls, restOnSupport, snapToItems } from '../model/physics';
 import { eraseRef, placeItem, placeOpening, placePlot, placeRoom, placeStair, placeZone, roomAt, roomOverlaps, rotateRefs, snapRoomRect, zoneAt, type PlotPreset, type RoomPreset, type ZonePreset } from '../model/place';
 import type { FloorMaterial, Item, OpeningKind, OutdoorSurface, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
@@ -248,6 +248,26 @@ class Editor {
       if (hit) {
         app.commit((p) => eraseRef(p, hit, app.phase));
         this.hover = null;
+      }
+      return true;
+    }
+    if (tool === 'split') {
+      const hit = this.hitAt(v, q, e);
+      if (hit?.kind !== 'wall') {
+        app.notify(t('Cliquez sur un mur pour le couper.'), 'err');
+        return true;
+      }
+      const at = this.snap(v, q, null, e).point;
+      let made: string | undefined;
+      const base = app.project;
+      app.preview(base, (p) => (made = splitWall(p, hit.id, at)?.id));
+      if (made) {
+        app.endPreview(base);
+        app.tool = 'select';
+        app.selection = [{ kind: 'wall', id: made }];
+      } else {
+        app.project = base;
+        app.notify(t('Impossible de couper ici : trop près d’un bout ou d’une ouverture.'), 'err');
       }
       return true;
     }

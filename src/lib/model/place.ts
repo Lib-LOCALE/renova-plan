@@ -1,5 +1,5 @@
 import { catalogEntry, OPENING_DEFAULTS } from './catalog';
-import { add, bounds, mul, pointInPolygon, polygonArea, projectOnWall, rectPoints, round, wallLength, wallNormal } from './geometry';
+import { add, bounds, clipToRect, mul, pointInPolygon, polygonArea, projectOnWall, rectPoints, round, wallLength, wallNormal } from './geometry';
 import { addBoxedRoom, addItem, addOpening, addStair, addZone, deleteRefs, setPlot } from './ops';
 import { checkItemCollision, clampToWallSide, findFreeOpeningOffset, itemGap, resolveWalls, restOnSupport, snapToItems } from './physics';
 import type { FloorMaterial, Item, Opening, OpeningKind, OutdoorSurface, OutdoorZone, Phase, Plot, Project, Pt, Ref, RoofKind, Room, Stair, StairShape, Status, Wall, WallKind } from './types';
@@ -220,8 +220,8 @@ export function snapRoomRect(p: Project, level: string, phase: Phase, x: number,
 export function roomOverlaps(p: Project, level: string, phase: Phase, x: number, y: number, w: number, h: number, ignore?: string): boolean {
   return p.rooms.some((r) => {
     if (r.id === ignore || r.level !== level || r.status === 'demolish' || !visibleIn(r.status, phase)) return false;
-    const b = bounds(r.points);
-    return x < b.maxX - 0.05 && x + w > b.minX + 0.05 && y < b.maxY - 0.05 && y + h > b.minY + 0.05;
+    const common = clipToRect(r.points, x + 0.05, y + 0.05, x + w - 0.05, y + h - 0.05);
+    return common.length > 2 && polygonArea(common) > 0.001;
   });
 }
 
