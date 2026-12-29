@@ -18,6 +18,12 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://lib-locale.github.io/renova-plan/?demo=1">Try RenovaPlan live in your browser</a></strong>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Lib-LOCALE/renova-plan/releases/latest">Download desktop app</a>
+</p>
+
+<p align="center">
   <img src="docs/demo.webp" alt="RenovaPlan: dragging a bookcase into the plan, turning the 3D model, comparing before and after, reading the budget" width="100%">
 </p>
 
@@ -64,6 +70,8 @@ It is a native desktop app: no account, no subscription, no telemetry. Your proj
 - Undo/redo for every edit, keyboard shortcuts, in-app help (<kbd>F1</kbd>) and a *What's New* window after each update.
 
 ## Install
+
+Want to try it first with nothing to install? Open the [live browser demo](https://lib-locale.github.io/renova-plan/?demo=1).
 
 Download the Windows x64 installer, Debian package or Linux AppImage from the [latest release](https://github.com/Lib-LOCALE/renova-plan/releases/latest).
 
