@@ -128,6 +128,7 @@ class AppState {
     }
     const seeded = seedProject();
     const saved = store(AUTOSAVE);
+    const demo = typeof location !== 'undefined' && new URLSearchParams(location.search).get('demo') === '1';
     if (seeded) this.adopt(seeded);
     else if (saved) {
       try {
@@ -135,11 +136,14 @@ class AppState {
       } catch {
         /* sauvegarde automatique illisible : on repart du plan vierge */
       }
+    } else if (demo) {
+      this.adopt(localized(sampleHouseWithGarden()));
+      this.layout = 'split';
     }
     // Une seule fois après une mise à jour ; jamais à la toute première ouverture.
-    const fresh = seeded ? [] : unseenNews(store(SEEN), !!(prefs || saved));
+    const fresh = seeded || demo ? [] : unseenNews(store(SEEN), !!(prefs || saved));
     if (fresh.length) this.showNews(fresh);
-    if (!seeded) store(SEEN, NEWS[0].version);
+    if (!seeded && !demo) store(SEEN, NEWS[0].version);
   }
 
   get levelInfo() {
