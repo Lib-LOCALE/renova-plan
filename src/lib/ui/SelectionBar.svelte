@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Fence, FlipHorizontal2 } from '@lucide/svelte';
+  import { Fence, FlipHorizontal2, Scissors } from '@lucide/svelte';
   import { catalogEntry, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, outdoorSurfaceInfo, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { fmtArea } from '../model/estimate';
   import { polygonArea } from '../model/geometry';
@@ -66,6 +66,7 @@
       <b>{title}</b>
       {#if turnable}<button title={t('Tourner')} aria-label={t('Tourner')} onclick={() => editor.rotateSelection()}><Icon name="rotate" /></button>{/if}
       {#if opening}<button title={t('Retourner')} aria-label={t('Retourner')} onclick={flip}><FlipHorizontal2 size={20} /></button>{/if}
+      {#if wall}<button title={t('Couper un mur')} aria-label={t('Couper un mur')} onclick={() => app.setTool('split')}><Scissors size={20} /></button>{/if}
       {#if room}
         <button title={t('Sol')} aria-label={t('Sol')} aria-pressed={picker === 'floor'} onclick={() => (picker = picker === 'floor' ? null : 'floor')}><i style={`background:${MATERIALS.find((m) => m.id === room.material)?.color}`}></i></button>
         <button title={t('Couleur')} aria-label={t('Couleur')} aria-pressed={picker === 'color'} onclick={() => (picker = picker === 'color' ? null : 'color')}><i style={`background:${room.color}`}></i></button>

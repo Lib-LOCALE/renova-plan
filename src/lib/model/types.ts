@@ -72,6 +72,8 @@ export interface Room {
   color: string;
   ceiling?: number;
   status: Status;
+  /** Finitions à refaire. Sans précision : tout le sol et les murs d'une pièce créée, rien dans une pièce existante. */
+  redo?: { floor?: boolean; walls?: boolean; ceiling?: boolean };
   /** Surface de référence (annonce, diagnostic) pour contrôler le relevé. */
   referenceArea?: number;
 }
@@ -167,6 +169,10 @@ export interface WorkItem {
   artisan: string;
   funding: Funding;
   state: WorkState;
+  /** Taux de TVA compris dans le montant (défaut : celui du budget). */
+  vat?: number;
+  /** Partie du métré remplacée par ce devis : clé d'une ligne, ou « lot:Sols » pour un lot entier. */
+  covers?: string;
   note?: string;
 }
 
@@ -189,11 +195,21 @@ export interface OutdoorZone {
   color?: string;
 }
 
+export interface Budget {
+  /** Chutes ajoutées aux sols, en pourcentage. */
+  waste: number;
+  /** TVA des travaux, en pourcentage. Tous les prix sont TTC. */
+  vat: number;
+  /** Ajoute aux devis le métré qu'aucun devis ne remplace. */
+  plan: boolean;
+}
+
 export interface Prices {
   demolishWall: number;
   newPartition: number;
   newBearing: number;
   paint: number;
+  ceiling: number;
   flooring: Record<FloorMaterial, number>;
   outdoor: Record<OutdoorSurface, number>;
   lowWall: number;
@@ -229,6 +245,7 @@ export interface Project {
   underlays: Underlay[];
   works: WorkItem[];
   prices: Prices;
+  budget: Budget;
 }
 
 export type EntityKind = 'wall' | 'opening' | 'room' | 'item' | 'stair' | 'dim' | 'note' | 'plot' | 'zone';
@@ -242,6 +259,7 @@ export const DEFAULT_PRICES: Prices = {
   newPartition: 62,
   newBearing: 180,
   paint: 24,
+  ceiling: 26,
   flooring: { oak: 68, tile: 62, slate: 85, concrete: 78, terracotta: 74, carpet: 34, vinyl: 42 },
   outdoor: { grass: 18, 'wood-deck': 145, stone: 130, gravel: 35, asphalt: 65, paving: 95, soil: 25, water: 650 },
   lowWall: 160,
@@ -253,6 +271,8 @@ export const DEFAULT_PRICES: Prices = {
   door: 340,
   window: 780,
 };
+
+export const DEFAULT_BUDGET: Budget = { waste: 10, vat: 10, plan: true };
 
 export function visibleIn(status: Status, phase: Phase): boolean {
   if (phase === 'site') return true;
@@ -285,5 +305,6 @@ export function emptyProject(name = 'Nouveau projet'): Project {
     underlays: [],
     works: [],
     prices: structuredClone(DEFAULT_PRICES),
+    budget: { ...DEFAULT_BUDGET },
   };
 }

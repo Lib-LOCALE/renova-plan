@@ -41,11 +41,11 @@
     const asked = address.trim();
     if (!asked || searching) return;
     searching = true;
-    const project = app.project.name;
+    const session = app.session;
     try {
       const found = await findParcel(asked);
       if (!found) return app.notify(t('Aucune parcelle trouvée à cette adresse.'), 'err');
-      if (app.project.name !== project) return;
+      if (app.session !== session) return;
       app.commit((q) => applyParcel(q, found));
       app.fitTick++;
       app.notify(`${t('Parcelle')} ${found.name} · ${found.city}`);

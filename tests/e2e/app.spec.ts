@@ -313,8 +313,10 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
     localStorage.removeItem('renovaplan.nouveautes');
   });
   await page.reload();
-  await expect(news).toContainText('Le soleil sur votre terrain');
+  await expect(news).toContainText('Le budget suit la rénovation');
   await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Le soleil sur votre terrain');
   await news.getByRole('button', { name: 'Suivant' }).click();
   await expect(news).toContainText('Les murs donnent leurs cotes');
   await page.keyboard.press('ArrowRight');
@@ -329,5 +331,73 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
   await expect(news).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(news).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('rénovation : sol et murs à refaire, prix changé, ligne convertie en devis', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openSampleFlat(page);
+  await page.locator('header button[title="Pièces"]').click();
+  await page.locator('aside .chip').first().click();
+  await page.getByRole('button', { name: 'Détails' }).click();
+  const side = page.locator('aside');
+  await side.getByLabel('Sol', { exact: true }).check();
+  await side.getByLabel('Murs', { exact: true }).check();
+  if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/piece.png' });
+
+  await page.locator('header button[title="Budget"]').click();
+  const total = side.locator('.sum b');
+  const before = await total.textContent();
+  await side.locator('button.line', { hasText: 'Peinture des murs' }).click();
+  await side.getByLabel(/Prix unitaire TTC/).fill('48');
+  await side.getByLabel(/Prix unitaire TTC/).press('Tab');
+  await expect(total).not.toHaveText(before!);
+  const priced = await total.textContent();
+  await side.getByRole('button', { name: 'Convertir en poste' }).click();
+  await expect(side).toContainText('remplacé par un devis');
+  await expect(total).toHaveText(priced!);
+  if (process.env.CAPTURES) await page.locator('aside').screenshot({ path: 'test-results/budget-1.png' });
+  if (process.env.CAPTURES) { await side.locator('.side-body').evaluate((e) => (e.scrollTop = 1e6)); await side.screenshot({ path: 'test-results/budget-2.png' }); }
+  expect(errors).toEqual([]);
+});
+
+test('murs : couper un mur, annuler un étage, vue de dessus', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openSampleFlat(page);
+  const walls = () => page.evaluate(() => JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!).walls.length as number);
+  const n = await walls();
+  await page.getByRole('tab', { name: 'Murs', exact: true }).click();
+  await page.locator('button.tile', { hasText: 'Couper un mur' }).click();
+  // Le point visé : au quart du premier mur sans ouverture, ramené à l'écran.
+  const at = await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!);
+    const free = (w: any, t: number) => !p.openings.some((o: any) => o.wall === w.id && Math.abs(o.offset - t) < o.width / 2 + 0.3);
+    const w = p.walls.map((w: any) => ({ w, l: Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) })).find((e: any) => e.l > 3 && free(e.w, e.l * 0.3));
+    const m = (document.querySelector('svg.pl') as SVGSVGElement).getScreenCTM()!;
+    const q = new DOMPoint(w.w.a.x + (w.w.b.x - w.w.a.x) * 0.3, w.w.a.y + (w.w.b.y - w.w.a.y) * 0.3).matrixTransform(m);
+    return { x: q.x, y: q.y };
+  });
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(walls).toBe(n + 1);
+  await expect(page.getByRole('toolbar')).toBeVisible();
+  if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/coupe.png' });
+
+  await page.getByRole('button', { name: 'Ajouter un étage' }).or(page.locator('.levels .add')).first().click();
+  await expect(page.locator('.levels button')).toHaveCount(3);
+  await page.locator('.levels button').nth(1).click();
+  await page.locator('header button[title="Budget"]').click();
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('.levels button')).toHaveCount(2);
+
+  await page.locator('[aria-label="Affichage"]').getByRole('button', { name: '3D' }).click();
+  await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
+  await page.getByRole('button', { name: 'Vue de dessus' }).click();
+  await page.waitForTimeout(1500);
+  if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/dessus.png' });
+  await page.locator('[aria-label="Affichage"]').getByRole('button', { name: 'Plan' }).click();
+  await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
+  if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/oeil.png' });
   expect(errors).toEqual([]);
 });

@@ -1,7 +1,7 @@
 import { catalogEntry, ROOM_CHIPS } from './catalog';
 import { rectPoints } from './geometry';
 import type { FloorMaterial, OpeningKind, Project, Status, WallKind } from './types';
-import { DEFAULT_PRICES, emptyProject } from './types';
+import { DEFAULT_BUDGET, DEFAULT_PRICES, emptyProject } from './types';
 
 type Legacy = Record<string, any>;
 
@@ -126,6 +126,8 @@ export function parseProject(text: string): Project {
     return {
       ...base, ...data,
       zones: data.zones ?? [],
+      // Avant 26.12.19, les devis saisis remplaçaient tout le métré : ces projets gardent leur total.
+      budget: { ...DEFAULT_BUDGET, ...(data.budget ?? { plan: !data.works?.length }) },
       prices: {
         ...DEFAULT_PRICES,
         ...data.prices,

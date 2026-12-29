@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { BookmarkPlus, Check, Copy, Fence, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
-  import { CATALOG, CATALOG_GROUPS, catalogEntry, catalogFinishes, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
-  import { fmtArea, fmtLen } from '../model/estimate';
+  import { ArrowDown, ArrowUp, BookmarkPlus, Check, Copy, Fence, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
+  import { CATALOG, CATALOG_GROUPS, CATALOG_RETIRED, catalogEntry, catalogFinishes, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
+  import { fmtArea, fmtLen, roomWorks } from '../model/estimate';
   import { add, bounds, centroid, dist, mul, polygonArea, polygonPerimeter, round, wallDir, wallLength } from '../model/geometry';
-  import { builtPoints, clampOffset, fencePlotPerimeter, insertPlotVertex, moveWallEnd, wrapPlotAroundHouse } from '../model/ops';
+  import { builtPoints, clampOffset, fencePlotPerimeter, insertPlotVertex, moveWallEnd, shiftLevel, wrapPlotAroundHouse } from '../model/ops';
   import type { Dimension, Item, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, Room, Stair, Status, Wall, WallKind } from '../model/types';
   import { uid } from '../model/types';
   import { app } from '../state/app.svelte';
+  import { editor } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
   import Num from './Num.svelte';
 
@@ -15,6 +16,7 @@
     { id: 'demolish', label: 'À démolir', icon: X },
     { id: 'new', label: 'À créer', icon: Plus },
   ];
+  const REDO = [{ id: 'floor', label: 'Sol' }, { id: 'walls', label: 'Murs' }, { id: 'ceiling', label: 'Plafond' }] as const;
   const ref = $derived(app.selection[0]);
   const one = $derived(app.selection.length === 1 ? ref : null);
   const wall = $derived(one?.kind === 'wall' ? app.project.walls.find((e) => e.id === one.id) : undefined);
@@ -93,10 +95,24 @@
         <Num label={t('Altitude')} value={level.elevation} min={-20} onchange={(v) => setL((l) => (l.elevation = v))} />
         <Num label={t('Dalle')} value={level.slab} onchange={(v) => setL((l) => (l.slab = v))} />
       </div>
+      {#if app.project.levels.length > 1}
+        <div class="grid3">
+          <button class="btn" disabled={app.project.levels.at(-1)?.id === level.id} onclick={() => app.commit((p) => shiftLevel(p, level.id, 1))}><ArrowUp size={14} />{t('Monter')}</button>
+          <button class="btn" disabled={app.project.levels[0].id === level.id} onclick={() => app.commit((p) => shiftLevel(p, level.id, -1))}><ArrowDown size={14} />{t('Descendre')}</button>
+          <button class="btn danger" onclick={() => app.removeLevel()}><Trash2 size={14} />{t('Supprimer')}</button>
+        </div>
+      {/if}
     </section>
     <section class="stack">
       <div class="rowb"><h2>{t('Calque de fond')}</h2><button class="btn" onclick={() => app.importPlan()}><ImagePlus size={14} />{underlay ? t('Remplacer') : t('Importer')}</button></div>
       {#if underlay}
+        {@const setU = (f: (u: Project['underlays'][number]) => void) => app.commit((p) => f(p.underlays.find((u) => u.level === app.level)!))}
+        <label class="check"><input type="checkbox" checked={underlay.visible} onchange={(e) => { const v = e.currentTarget.checked; setU((u) => (u.visible = v)); }} />{t('Afficher le calque')}</label>
+        <div class="grid3">
+          <Num label={t('Décalage X')} min={-1000} value={underlay.x} onchange={(v) => setU((u) => (u.x = v))} />
+          <Num label={t('Décalage Y')} min={-1000} value={underlay.y} onchange={(v) => setU((u) => (u.y = v))} />
+          <Num label={t('Largeur')} min={0.1} value={underlay.width} onchange={(v) => setU((u) => (u.width = v))} />
+        </div>
         <label class="field"><span>{t('Opacité')}</span><input type="range" min="0.1" max="1" step="0.05" value={underlay.opacity} onchange={(e) => { const v = +e.currentTarget.value; app.commit((p) => (p.underlays.find((u) => u.level === app.level)!.opacity = v)); }} /></label>
         <div class="grid2">
           <button class="btn" onclick={() => app.setTool('calibrate')}>{t('Régler l’échelle')}</button>
@@ -129,7 +145,7 @@
       <h2>{#if wall}{t(WALL_DEFAULTS[wall.kind].label)}{:else if opening}{t(OPENING_DEFAULTS[opening.kind].label)}{:else if room}{room.name}{:else if plot}{t(plot.name ?? 'Parcelle')}{:else if zone}{t(zone.name)}{:else if item}{item.label || t(catalogEntry(item.kind).label)}{:else if stair}{t('Escalier')}{:else if dim}{t('Cote')}{:else if note}{t('Note')}{:else}{app.selection.length} {t('éléments')}{/if}</h2>
       <div>
         {#if !plot}<button class="icon" title={`${t('Dupliquer')} (Ctrl+D)`} aria-label={t('Dupliquer')} onclick={() => app.duplicateSelection()}><Copy size={15} /></button>{/if}
-        <button class="icon" title={`${t('Supprimer')} (Suppr)`} aria-label={t('Supprimer')} onclick={() => app.deleteSelection()}><Trash2 size={15} /></button>
+        <button class="icon" title={`${t('Supprimer')} (Suppr)`} aria-label={t('Supprimer')} onclick={() => editor.eraseSelection()}><Trash2 size={15} /></button>
       </div>
     </div>
 
@@ -171,6 +187,12 @@
         <Num label={t('Surface de référence')} mode="raw" unit="m²" step={0.01} value={room.referenceArea ?? 0} onchange={(v) => setR((r) => (r.referenceArea = v || undefined))} />
       </div>
       {#if room.referenceArea}<p class:warn={Math.abs(areaGap) > 0.5} class="muted">{t('Écart avec la référence')} : {areaGap >= 0 ? '+' : ''}{areaGap.toFixed(2).replace('.', ',')} m²</p>{/if}
+      {#if room.status !== 'demolish'}
+        {@const todo = roomWorks(room)}
+        <div class="field"><span>{t('À refaire dans cette pièce')}</span>
+          <div class="grid3">{#each REDO as k}<label class="check"><input type="checkbox" checked={todo[k.id]} onchange={(e) => { const v = e.currentTarget.checked; setR((r) => (r.redo = { ...r.redo, [k.id]: v })); }} />{t(k.label)}</label>{/each}</div>
+        </div>
+      {/if}
       <div class="field"><span>{t('Teinte')} <small>{chipFor(room.color)?.code ?? ''} {chipFor(room.color)?.name ?? ''}</small></span>
         <div class="chips">{#each ROOM_CHIPS as c}<button style={`background:${c.color}`} title={`${c.code} ${c.name}`} aria-label={c.name} aria-pressed={room.color === c.color} onclick={() => setR((r) => (r.color = c.color))}></button>{/each}</div>
       </div>
@@ -219,7 +241,7 @@
       {@const meta = catalogEntry(item.kind)}
       {@const finishes = catalogFinishes(item.kind)}
       {@const activeFinish = finishes.find((f) => f.color.toLowerCase() === (item.color ?? meta.color).toLowerCase())}
-      <label class="field"><span>{t('Modèle')}{#if meta.brand} <small>· {meta.brand}</small>{/if}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.elevation = c.elevation; i.color = c.color; i.cost = c.cost; }); }}>{#each CATALOG_GROUPS as g}<optgroup label={t(g)}>{#each CATALOG.filter((c) => c.group === g) as c}<option value={c.kind}>{t(c.label)}{c.note ? ` · ${c.note}` : ''}</option>{/each}</optgroup>{/each}</select></label>
+      <label class="field"><span>{t('Modèle')}{#if meta.brand} <small>· {meta.brand}</small>{/if}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.elevation = c.elevation; i.color = c.color; i.cost = c.cost; }); }}>{#if CATALOG_RETIRED.includes(meta)}<option value={meta.kind}>{t(meta.label)}</option>{/if}{#each CATALOG_GROUPS as g}<optgroup label={t(g)}>{#each CATALOG.filter((c) => c.group === g) as c}<option value={c.kind}>{t(c.label)}{c.note ? ` · ${c.note}` : ''}</option>{/each}</optgroup>{/each}</select></label>
       <label class="field"><span>{t('Libellé')}</span><input type="text" value={item.label ?? ''} onchange={(e) => { const v = e.currentTarget.value; setI((i) => (i.label = v || undefined)); }} /></label>
       <div class="grid3">
         <Num label={t('Largeur')} min={0.01} value={item.w} onchange={(v) => setI((i) => (i.w = v))} />

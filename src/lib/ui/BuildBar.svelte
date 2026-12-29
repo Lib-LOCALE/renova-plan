@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { BrickWall, ChevronLeft, ChevronRight, Fence, Hammer, Layers, MoveHorizontal, Pencil, Ruler, Scan, ScanSearch, Shrub, Square, SquareDashed, StickyNote, X } from '@lucide/svelte';
+  import { BrickWall, ChevronLeft, ChevronRight, Fence, Hammer, Layers, MoveHorizontal, Pencil, Ruler, Scan, ScanSearch, Scissors, Shrub, Square, SquareDashed, StickyNote, X } from '@lucide/svelte';
   import { CATALOG, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
   import { fencePlotPerimeter, wrapPlotAroundHouse } from '../model/ops';
   import { ANNEX_PRESETS, PLOT_PRESETS, ROOM_PRESETS, ZONE_PRESETS } from '../model/place';
@@ -54,6 +54,7 @@
         { id: 'walls', label: 'Murs', tiles: () => [
           { id: 'wall', label: 'Cloison', note: 'Glisser', icon: Pencil, tool: 'wall', wall: 'partition' },
           { id: 'ext', label: 'Mur extérieur', note: 'Glisser', icon: BrickWall, tool: 'wall', wall: 'exterior' },
+          { id: 'split', label: 'Couper un mur', note: 'Cliquer', icon: Scissors, tool: 'split' },
           { id: 'erase', label: 'Démolir', icon: Hammer, tool: 'erase' },
         ] },
         { id: 'stairs', label: 'Escaliers', tiles: () => [

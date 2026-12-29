@@ -8,6 +8,7 @@ export interface News {
 
 /** Nouveautés présentées, de la plus récente à la plus ancienne. Seulement ce qui change pour l'utilisateur. */
 export const NEWS: News[] = [
+  { version: '26.12.19', art: 'screen', title: 'Le budget suit la rénovation', text: 'Cochez ce qui est à refaire dans une pièce : sol, murs ou plafond. Changez chaque prix, puis transformez une ligne en devis. La TVA est détaillée.', where: 'Bouton du montant, en haut à droite' },
   { version: '26.12.15', art: 'sun', title: 'Le soleil sur votre terrain', text: 'Faites glisser le soleil autour de la maison : les ombres suivent l’heure et la saison. Chaque arbre indique sa distance aux voisins.', where: 'Bouton soleil, en bas à droite' },
   { version: '26.12.14', art: 'dims', title: 'Les murs donnent leurs cotes', text: 'Les longueurs des façades et des cloisons s’écrivent toutes seules sur le plan. Une cote posée à la main garde la priorité.', where: 'Bouton œil, puis Cotes' },
   { version: '26.12.13', art: 'screen', title: 'La maquette d’abord', text: 'Le plan et la 3D occupent toute la fenêtre. Pièces, meubles et jardin se glissent depuis le tiroir du bas.', where: 'Tiroir du bas' },

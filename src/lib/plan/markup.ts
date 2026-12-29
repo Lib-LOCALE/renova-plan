@@ -432,12 +432,12 @@ export function planBounds(p: Project, level: string, phase: Phase) {
 
 const EXPORT_VARS = `--plan-sheet:#fff;--plan-ink:#1b2127;--plan-soft:#5d6871;--plan-wall:#1f272e;--plan-glass:#1f7f9c;--plan-item:#fbfbf9;--st-new:#157a55;--st-demolish:#c4322b;--mark:#c9480f;--font:'Hanken Grotesk',Arial,sans-serif`;
 
-export function standaloneSvg(p: Project, level: string, phase: Phase, scale = 70): string {
+export function standaloneSvg(p: Project, level: string, phase: Phase, opts: MarkupOptions = {}, scale = 70): string {
   const b = planBounds(p, level, phase);
-  const m = 0.9;
+  const m = opts.dims ? 1.6 : 0.9;
   const x = b.minX - m;
   const y = b.minY - m;
   const w = b.w + 2 * m;
   const h = b.h + 2 * m;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" width="${Math.round(w * scale)}" height="${Math.round(h * scale)}" class="pl${scale < FAR_SCALE ? ' far' : ''}" style="--k:${scale};${EXPORT_VARS}"><style>${PLAN_CSS}</style>${PLAN_DEFS}<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="#fff"/>${planMarkup(p, level, phase, {})}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" width="${Math.round(w * scale)}" height="${Math.round(h * scale)}" class="pl${scale < FAR_SCALE ? ' far' : ''}" style="--k:${scale};${EXPORT_VARS}"><style>${PLAN_CSS}</style>${PLAN_DEFS}<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="#fff"/>${planMarkup(p, level, phase, opts)}</svg>`;
 }

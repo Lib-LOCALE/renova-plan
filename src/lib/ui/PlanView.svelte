@@ -147,6 +147,7 @@
       {#if app.sun && ground}<SunDial k={cam.k} view={adapter} />{/if}
       {#each shapes as s}<polygon class={`ov ${s.tone}`} points={s.pts.map((p) => `${p.x},${p.y}`).join(' ')} />{/each}
       {#each handles as h}{#if h.round}<circle class="hd" cx={h.p.x} cy={h.p.y} r={7 / cam.k} />{:else}<rect class="hd" x={h.p.x - 7 / cam.k} y={h.p.y - 7 / cam.k} width={14 / cam.k} height={14 / cam.k} />{/if}{/each}
+      {#each editor.dot?.guides ?? [] as g}<line class="gd" x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} />{/each}
       {#if editor.dot}<circle class="sn" class:strong={editor.dot.kind === 'end' || editor.dot.kind === 'wall'} cx={editor.dot.point.x} cy={editor.dot.point.y} r={6 / cam.k} />{/if}
       {#if editor.measure}<line class="ms" x1={editor.measure.a.x} y1={editor.measure.a.y} x2={editor.measure.b.x} y2={editor.measure.b.y} />{/if}
       {#if editor.marquee}<rect class="mq" x={Math.min(editor.marquee.a.x, editor.marquee.b.x)} y={Math.min(editor.marquee.a.y, editor.marquee.b.y)} width={Math.abs(editor.marquee.a.x - editor.marquee.b.x)} height={Math.abs(editor.marquee.a.y - editor.marquee.b.y)} />{/if}
@@ -173,6 +174,7 @@
   :global([data-theme='dark']) .shade, :global([data-theme='dracula']) .shade { fill: #000; opacity: 0.42; }
   :global([data-theme='dark']) .shade.light, :global([data-theme='dracula']) .shade.light { opacity: 0.18; }
   .hd { fill: var(--plan-sheet); stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+  .gd { stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
   .sn { fill: none; stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
   .sn.strong { fill: color-mix(in srgb, var(--accent) 30%, transparent); stroke-width: 2.5px; }
   .ms { stroke: var(--mark); stroke-width: 2px; vector-effect: non-scaling-stroke; }

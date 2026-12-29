@@ -130,6 +130,11 @@ export function endExtension(p: Pt, wall: Wall, walls: Wall[]): number {
   let ext = 0;
   for (const other of walls) {
     if (other.id === wall.id || other.level !== wall.level) continue;
+    // Deux murs alignés bout à bout (mur coupé en deux) se touchent déjà : rien à fermer.
+    const d = wallDir(wall);
+    const e = wallDir(other);
+    const aligned = Math.abs(d.x * e.y - d.y * e.x) < 0.01;
+    if (aligned && (dist(other.a, p) < 0.02 || dist(other.b, p) < 0.02)) continue;
     if (projectOnWall(other, p).distance < 0.02) ext = Math.max(ext, other.thickness / 2);
   }
   return ext;
@@ -268,4 +273,25 @@ export function asymPts(w: number, d: number, left: boolean, inset = 0): Pt[] {
   const y = d / 2 - inset;
   const narrow = -d / 2 + d * 0.72 - inset;
   return [{ x: -x * s, y: -y }, { x: x * s, y: -y }, { x: x * s, y: narrow }, { x: 0, y: narrow + (y - narrow) * 0.55 }, { x: -x * 0.4 * s, y }, { x: -x * s, y }];
+}
+
+/** Partie d'un polygone, même en L ou en U, située dans un rectangle droit. */
+export function clipToRect(points: Pt[], x0: number, y0: number, x1: number, y1: number): Pt[] {
+  let out = points;
+  const cut = (inside: (p: Pt) => number) => {
+    const src = out;
+    out = [];
+    src.forEach((a, i) => {
+      const b = src[(i + 1) % src.length];
+      const da = inside(a);
+      const db = inside(b);
+      if (da >= 0) out.push(a);
+      if (da >= 0 !== db >= 0) out.push(lerp(a, b, da / (da - db)));
+    });
+  };
+  cut((p) => p.x - x0);
+  cut((p) => x1 - p.x);
+  cut((p) => p.y - y0);
+  cut((p) => y1 - p.y);
+  return out;
 }

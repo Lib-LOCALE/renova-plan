@@ -9,7 +9,7 @@ import { checkItemCollision } from '../src/lib/model/physics';
 import { ANNEX_PRESETS, eraseRef, placeItem, placeOpening, placeRoom, roomOverlaps, ROOM_PRESETS, rotateRefs } from '../src/lib/model/place';
 import { hitTest, snapPoint } from '../src/lib/plan/hit';
 import { planMarkup, standaloneSvg } from '../src/lib/plan/markup';
-import { CATALOG, catalogFinishes } from '../src/lib/model/catalog';
+import { CATALOG, CATALOG_RETIRED, catalogFinishes } from '../src/lib/model/catalog';
 import { addItem } from '../src/lib/model/ops';
 import { itemSymbol } from '../src/lib/plan/symbols';
 import { buildItem } from '../src/lib/three/furniture';
@@ -118,7 +118,9 @@ describe('chiffrage', () => {
     const e = computeEstimate(p);
     expect(e.floorArea).toBeGreaterThan(0);
     expect(e.metered).toBeGreaterThan(0);
-    expect(e.total).toBe(100);
+    expect(e.total).toBeCloseTo(100 + e.metered, 5);
+    p.budget.plan = false;
+    expect(computeEstimate(p).total).toBe(100);
     expect(e.rge).toBe(100);
     expect(e.byFunding['eco-ptz']).toBe(100);
     expect(estimateCsv(p)).toContain('Travail fictif');
@@ -176,16 +178,16 @@ describe('fichiers et rendu', () => {
     expect(svg).not.toContain('PhaseTest');
   });
 
-  it('modélise les 25 meubles personnels en 2D et en 3D', () => {
+  it('affiche encore les 25 meubles retirés du tiroir', () => {
     const kinds = [
       'bed-perso', 'cododo', 'crate-nightstand', 'washer-perso', 'dryer-perso', 'laundry-tower', 'tv-wood-stand', 'piano-keyboard', 'kallax-2x4', 'metal-shelf',
       'baby-bed', 'kallax-4x6', 'bamboo-rack', 'changing-table', 'kids-bookcase', 'gaming-desk', 'indus-shelf-tall',
       'indus-bookcase-3', 'corner-sofa', 'tv-living-set', 'indus-shelf-light', 'wire-coffee-table', 'high-chair', 'dining-wood-set', 'bar-stool',
     ];
     for (const kind of kinds) {
-      const entry = CATALOG.find((c) => c.kind === kind);
-      expect(entry?.group).toBe('Mes meubles');
-      expect(entry?.cost).toBe(0);
+      expect(CATALOG.some((c) => c.kind === kind)).toBe(false);
+      const entry = CATALOG_RETIRED.find((c) => c.kind === kind);
+      expect(entry).toBeTruthy();
       expect(itemSymbol(kind, entry!.w, entry!.d).length).toBeGreaterThan(20);
       const p = emptyProject();
       const it = addItem(p, 'l0', kind, 1, 1);
