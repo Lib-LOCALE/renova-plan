@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/demo.mp4"><img src="docs/demo.webp" alt="RenovaPlan: dragging a bookcase into the plan, turning the 3D model, comparing before and after, reading the budget" width="100%"></a>
+  <img src="docs/demo.webp" alt="RenovaPlan: dragging a bookcase into the plan, turning the 3D model, comparing before and after, reading the budget" width="100%">
 </p>
 
 RenovaPlan turns a survey of your home into a dimensioned plan, a 3D model you can walk through and a priced list of works. Every wall, door and room carries a site status — **existing**, **to demolish** or **to build** — so you can show the house before, during and after the works.
@@ -28,15 +28,22 @@ It is a native desktop app: no account, no subscription, no telemetry. Your proj
 ## Features
 
 **Build by dragging**
-- Drag a room, a wall, a door, a window or a piece of furniture from the catalogue into the plan or straight into the 3D view.
-- Search the whole catalogue at once (kitchen, bathroom, water heaters, heating) in real shop sizes, and keep your own items in My furniture.
+- Drag a room, a wall, a door, a window or a piece of furniture from the seven-family bottom drawer into the plan or straight into the 3D view.
+- Search the whole catalogue at once (kitchen, bathroom, water heaters, heating, electrical NF C 15-100 layer) in real shop sizes and finish palettes (IKEA, Leroy Merlin, Castorama/Brico Dépôt, Legrand/Schneider), and keep your own items in My furniture.
 - Rooms snap to neighbouring walls and furniture backs onto the nearest wall.
 - Quick actions float next to the selected object: rotate, copy, change the floor, delete.
 
 **Plan and 3D, one model**
 - Dimensioned 2D plan, 3D model, or both side by side — they edit the same data.
-- Several levels, exploded view, exterior, section heights, sun position and a first-person walk-around.
+- Several levels, exploded view, exterior, section heights and a first-person walk-around.
+- Wall dimensions appear on their own when *Dimensions* is on; a manual dimension replaces the automatic one.
 - Trace over a photo or scan of a hand sketch, calibrated to the right scale.
+
+**Garden and sun**
+- Draw the plot, terraces, driveways, a pool, fences, gates and outbuildings, or start from the *house with garden* sample.
+- Drag the sun around the plan: shadows follow the hour, the season and the north.
+- Trees and hedges show their distance to the neighbours' boundary.
+- Look up your French land parcel with IGN, only when you ask for it.
 
 **Renovation phases**
 - *Before*, *Works* and *After* views in the plan and in 3D.
@@ -54,7 +61,7 @@ It is a native desktop app: no account, no subscription, no telemetry. Your proj
 **Comfortable**
 - English and French interface, switchable at any time.
 - Light, Dark and Dracula themes.
-- Undo/redo for every edit, keyboard shortcuts, in-app help (<kbd>F1</kbd>).
+- Undo/redo for every edit, keyboard shortcuts, in-app help (<kbd>F1</kbd>) and a *What's New* window after each update.
 
 ## Install
 
@@ -137,11 +144,17 @@ src-tauri/     desktop shell
 tests/         model tests
 ```
 
-The desktop app makes a single kind of network request: at launch it asks GitHub for a newer signed release, installs it and restarts, unless you have already started working. Offline, it simply opens. Everything else, fonts included, is bundled.
+The desktop app only makes two optional kinds of network requests:
+- **Signed updates:** at launch and every 6 hours while open, it checks GitHub Releases (`latest.json`) for a newer signed release. Offline, it simply opens without warning.
+- **French land parcel lookup (on demand):** only when you request it, the address you enter is sent to the IGN public services (`data.geopf.fr`, `apicarto.ign.fr`).
+
+Everything else, fonts included, is bundled. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for full details.
+
+Product scope and visual system notes (in French): [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a pull request, please run `npm run check` and `npm test`; CI also runs `cargo fmt --check` and `cargo clippy` on the Tauri shell.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](.github/CONTRIBUTING.md) and [SECURITY.md](.github/SECURITY.md) before opening a pull request; please run `npm run check` and `npm test`, and note that CI also runs `cargo fmt --check` and `cargo clippy` on the Tauri shell.
 
 ## License
 

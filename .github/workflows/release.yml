@@ -62,4 +62,14 @@ jobs:
         run: |
           gh release download "$TAG" --pattern latest.json
           jq -e --arg v "${TAG#v}" '.version == $v and ([.platforms["windows-x86_64", "linux-x86_64"] | (.signature | length > 0) and (.url | length > 0)] | all)' latest.json
-      - run: gh release edit "$TAG" --draft=false --latest
+      - name: Générer les notes de version et publier
+        run: |
+          NOTES=$(gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" --jq '.body')
+          {
+            echo "Windows installer (\`.exe\`), Debian package (\`.deb\`) and Linux AppImage below."
+            echo ""
+            echo "Code signing and privacy policy: [CODE_SIGNING_POLICY.md](https://github.com/$GH_REPO/blob/main/CODE_SIGNING_POLICY.md)"
+            echo ""
+            printf '%s\n' "$NOTES"
+          } > release-notes.md
+          gh release edit "$TAG" --notes-file release-notes.md --draft=false --latest
