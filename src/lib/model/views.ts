@@ -7,7 +7,12 @@ const point = (v: unknown): v is [number, number, number] => Array.isArray(v) &&
 export function cleanViews(p: Project): Project {
   if (p.views) p.views = (Array.isArray(p.views) ? p.views : []).filter((v) => v?.id && point(v.eye) && point(v.target) && isImage(v.thumb));
   if (p.photos) {
-    p.photos = (Array.isArray(p.photos) ? p.photos : []).filter((x) => x?.id && isImage(x.thumb)).map((x) => (x.src === undefined || isImage(x.src) ? x : { ...x, src: undefined }));
+    p.photos = (Array.isArray(p.photos) ? p.photos : []).filter((x) => x?.id && isImage(x.thumb)).map((x) => ({
+      ...x,
+      name: String(x.name ?? ''),
+      date: Number.isNaN(Date.parse(`${x.date}T12:00`)) ? '2026-01-01' : x.date,
+      src: isImage(x.src) ? x.src : undefined,
+    }));
   }
   return p;
 }
