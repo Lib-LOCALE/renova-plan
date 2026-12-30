@@ -52,7 +52,9 @@ It is a native desktop app: no account, no subscription, no telemetry. Your proj
 - Look up your French land parcel with IGN, only when you ask for it.
 
 **Renovation phases**
-- *Before*, *Works* and *After* views in the plan and in 3D.
+- *Before*, *Works* and *After* views in the plan and in 3D, or *Before* and *After* side by side behind a draggable curtain.
+- Night mode: every lamp you place lights its room, with its own power and tone.
+- Saved 3D views, dated site photos pinned on the plan, and 4K images.
 - Demolished and new elements are drawn with their own colours and line styles.
 
 **Quantities and budget**

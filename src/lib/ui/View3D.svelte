@@ -4,7 +4,9 @@
   import { app } from '../state/app.svelte';
   import { editor, type ViewAdapter } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
-  import { HouseScene } from '../three/scene';
+  import { HouseScene, type SceneOptions } from '../three/scene';
+  import Curtain from './Curtain.svelte';
+  import Pins from './Pins.svelte';
   import SelectionBar from './SelectionBar.svelte';
 
   let host: HTMLDivElement;
@@ -74,6 +76,21 @@
       scene.setInsets(app.insets('3d'));
       scene.onFrame = refreshTags;
       app.shot = () => scene?.screenshot() ?? null;
+      const s = scene;
+      app.camera = {
+        pose: () => s.pose(),
+        offset: () => s.offset,
+        picture(width, phase, height) {
+          if (!phase || phase === app.phase) return s.picture(width, height);
+          const pose = s.pose();
+          s.update(app.project, { ...options, phase });
+          s.place(pose);
+          const out = s.picture(width, height);
+          s.update(app.project, options);
+          s.place(pose);
+          return out;
+        },
+      };
     } catch {
       failed = true;
     }
@@ -82,17 +99,25 @@
       cancelAnimationFrame(frame);
       off();
       app.shot = null;
+      app.camera = null;
+      app.compare = false;
       scene?.dispose();
     };
   });
 
+  const options = $derived<SceneOptions>({ phase: app.phase, level: app.level, mode, cut: fullHeight ? 1 : cut, hour: app.hour, season: app.season, furniture: app.showFurniture, electrical: app.showElectrical, tint: false, night: app.night });
   $effect(() => {
     const p = app.project;
-    const o = { phase: app.phase, level: app.level, mode, cut: fullHeight ? 1 : cut, hour: app.hour, season: app.season, furniture: app.showFurniture, electrical: app.showElectrical, tint: false };
+    const o = options;
+    void app.poseTick;
     if (!scene) return;
     const s = scene;
     // Une reconstruction par image au plus, toujours avec le dernier état.
-    latest = () => s.update(p, o);
+    latest = () => {
+      s.update(p, o);
+      if (app.nextPose) s.place(app.nextPose);
+      app.nextPose = null;
+    };
     frame ||= requestAnimationFrame(() => {
       frame = 0;
       latest?.();
@@ -135,18 +160,21 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="v3" class:drawing={app.tool !== 'select' || editor.placing} class:grab={!!editor.hover} bind:this={host} onpointerdowncapture={onDown} oncontextmenu={(e) => e.preventDefault()}>
+<div class="v3" class:drawing={app.tool !== 'select' || editor.placing} class:grab={!!editor.hover} class:night={app.night} bind:this={host} onpointerdowncapture={onDown} oncontextmenu={(e) => e.preventDefault()}>
   {#if failed}
     <p class="fail">{t('La 3D ne peut pas démarrer : WebGL est indisponible sur cet appareil.')}</p>
   {:else}
+    {#if app.compare && scene}<Curtain main={scene} {options} />{/if}
     <div class="tags" aria-hidden="true">{#each tags as l (l.id)}<span style={`left:${l.x}px;top:${l.y}px`}>{t(l.text)}</span>{/each}</div>
     {#if tip && editor.tip}<output class="tip" style={`left:${tip.x + 14}px;top:${tip.y + 14}px`}>{editor.tip.text}</output>{/if}
+    {#if !fullHeight}<Pins view={adapter} />{/if}
     <SelectionBar view={adapter} />
   {/if}
 </div>
 
 <style>
   .v3 { position: absolute; inset: 0; overflow: hidden; background: var(--view3d); cursor: grab; touch-action: none; }
+  .v3.night { background: var(--view3d-night); }
   .v3.grab { cursor: pointer; }
   .v3.drawing { cursor: crosshair; }
   .v3 :global(canvas) { position: absolute; inset: 0; display: block; outline: none; cursor: inherit; }

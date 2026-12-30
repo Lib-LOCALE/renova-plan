@@ -7,14 +7,16 @@ import { builtPoints, duplicateRefs, levelBounds, removeLevel, setStatus } from 
 import { duplicateBeside } from '../model/place';
 import { clampHour, type Season } from '../model/sun';
 import { blankProject, sampleFlat, sampleHouseWithGarden } from '../model/templates';
-import type { Item, OutdoorSurface, Phase, Project, Ref, RoofKind, Status, WallKind } from '../model/types';
+import type { Item, OutdoorSurface, Phase, Photo, Project, Pt, Ref, RoofKind, Status, View, WallKind } from '../model/types';
 import { uid } from '../model/types';
+import { nextName, takePictures, withPictures } from '../model/views';
 import { standaloneSvg } from '../plan/markup';
-import type { ViewMode } from '../three/scene';
+import type { Pose, ViewMode } from '../three/scene';
 import { t } from './i18n.svelte';
-import { dataUrlBytes, exportFile, fileBytes, openProjectFile, pickFiles, readImage, saveProjectFile } from './platform';
+import { exportFile, fileBytes, openProjectFile, pickFiles, readImage, readPhoto, saveProjectFile } from './platform';
+import { beforeAfter, putPictures, syncPictures } from './pictures';
 
-export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'split' | 'dim' | 'note' | 'measure' | 'calibrate' | 'plot' | 'zone';
+export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'split' | 'dim' | 'note' | 'measure' | 'calibrate' | 'plot' | 'zone' | 'pin';
 export type ViewLayout = 'plan' | 'split' | '3d';
 export type Panel = 'props' | 'rooms' | 'budget' | 'sun';
 export type Theme = 'light' | 'dark' | 'dracula';
@@ -31,11 +33,20 @@ const MAX_HISTORY = 120;
 /** Article personnel : un modèle du catalogue avec ses propres cotes, nom et prix. */
 export type MyArticle = Pick<Item, 'kind' | 'w' | 'd' | 'h' | 'elevation' | 'color' | 'cost' | 'model'> & { id: string; label: string };
 
+/** Ce que la vue 3D sait faire pour le reste de l'application, tant qu'elle est affichée. */
+export interface Camera3d {
+  /** Décalage de la maquette à l'écran, que l'image exportée n'a pas. */
+  offset(): number;
+  pose: () => Pose;
+  /** Photo de la vue ; avec une phase, du même angle à ce moment du chantier. */
+  picture: (width: number, phase?: Phase, height?: number) => HTMLCanvasElement;
+}
+
 /** Copie de travail : les photos de plan, lourdes et jamais modifiées, restent partagées. */
 function cloneProject(p: Project): Project {
   // Les images sont partagées entre les versions : les recopier à chaque geste coûterait cher.
-  const { underlays, textures, models, ...rest } = p;
-  return { ...structuredClone(rest), underlays: underlays.map((u) => ({ ...u })), textures: textures?.map((x) => ({ ...x })), models: models && [...models] };
+  const { underlays, textures, models, views, photos, ...rest } = p;
+  return { ...structuredClone(rest), underlays: underlays.map((u) => ({ ...u })), textures: textures?.map((x) => ({ ...x })), models: models && [...models], views: views?.map((v) => ({ ...v })), photos: photos?.map((x) => ({ ...x })) };
 }
 
 function loadArticles(): MyArticle[] {
@@ -94,7 +105,7 @@ class AppState {
   showLabels = $state(true);
   showDims = $state(false);
   theme = $state<Theme>('light');
-  dialog = $state<null | 'new' | 'help' | 'report' | 'news' | 'sheets' | 'pdf'>(null);
+  dialog = $state<null | 'new' | 'help' | 'report' | 'news' | 'sheets' | 'pdf' | 'photo'>(null);
   /** Plan PDF choisi, en attente de sa page et de son échelle. */
   pdf = $state.raw<{ name: string; data: Uint8Array } | null>(null);
   toast = $state<{ text: string; kind: 'ok' | 'err' } | null>(null);
@@ -103,8 +114,10 @@ class AppState {
   fitTick = $state(0);
   mode3d = $state<ViewMode>('level');
   wallCut = $state(0.55);
-  hour = $state(15);
+  private clock = $state(15);
   season = $state<Season>('summer');
+  /** Nuit tombée : seules les lampes posées éclairent la 3D. */
+  night = $state(false);
   /** Cadran solaire et pilote affichés. */
   sun = $state(false);
   /** Hauteur du tiroir du bas, mesurée à l'écran. */
@@ -114,6 +127,20 @@ class AppState {
   articles = $state.raw<MyArticle[]>(loadArticles());
   news = $state.raw<News[]>(NEWS);
   shot: (() => string | null) | null = null;
+  camera = $state.raw<Camera3d | null>(null);
+  /** Pellicule des vues et photos, à la place du tiroir. */
+  film = $state(false);
+  viewId = $state<string | null>(null);
+  photoId = $state<string | null>(null);
+  /** Rideau Avant / Après sur la 3D, et sa place dans la largeur. */
+  compare = $state(false);
+  split = $state(0.5);
+  /** Angle à prendre dès que la maquette est à jour. */
+  nextPose: Pose | null = null;
+  poseTick = $state(0);
+  /** Photos en pleine taille, par identifiant. */
+  pictures = $state.raw<Record<string, string>>({});
+  private picturesReady: Promise<void> = Promise.resolve();
   zoomPlan: ((factor: number) => void) | null = null;
   /** Change à chaque projet ouvert : une réponse tardive du réseau reconnaît le sien. */
   session = 0;
@@ -153,6 +180,15 @@ class AppState {
     if (!seeded && !demo) store(SEEN, NEWS[0].version);
   }
 
+  get hour() {
+    return this.clock;
+  }
+  /** Choisir une heure de la journée ramène le jour. */
+  set hour(h: number) {
+    this.clock = h;
+    this.night = false;
+  }
+
   get levelInfo() {
     return this.project.levels.find((l) => l.id === this.level) ?? this.project.levels[0];
   }
@@ -173,7 +209,7 @@ class AppState {
   toggleSun() {
     this.sun = !this.sun;
     if (this.sun) {
-      this.hour = clampHour(this.project, this.season, this.hour);
+      this.clock = clampHour(this.project, this.season, this.hour);
       // Sur une petite fenêtre, le pilote suffit : il propose lui-même d'ouvrir le panneau.
       if (window.innerWidth >= 1200) this.panel = 'sun';
     } else if (this.panel === 'sun') this.panel = null;
@@ -181,7 +217,7 @@ class AppState {
 
   setSeason(season: Season) {
     this.season = season;
-    this.hour = clampHour(this.project, season, this.hour);
+    this.clock = clampHour(this.project, season, this.hour);
   }
 
   /** Pose une image de plan sous le niveau courant ; sans largeur connue, l'échelle reste à régler. */
@@ -294,15 +330,125 @@ class AppState {
 
   adopt(p: Project, path: string | null = null) {
     this.session++;
+    this.loadPictures(p);
     this.project = p;
     this.level = p.levels[0]?.id ?? 'l0';
     this.selection = [];
+    this.viewId = null;
     this.past = [];
     this.future = [];
     this.filePath = path;
     this.dirty = false;
     this.fitTick++;
     store(AUTOSAVE, JSON.stringify(p));
+  }
+
+  private loadPictures(p: Project) {
+    const session = this.session;
+    const known = takePictures(p);
+    this.pictures = known;
+    if (typeof indexedDB === 'undefined') return;
+    this.picturesReady = syncPictures((p.photos ?? []).map((x) => x.id), known)
+      .then((all) => {
+        if (session === this.session) this.pictures = { ...all, ...this.pictures };
+      })
+      .catch(() => {
+        if (p.photos?.length) this.notify(t('Sauvegarde automatique impossible : enregistrez le projet dans un fichier.'), 'err');
+      });
+  }
+
+  /** Garde l'angle courant avec sa lumière et sa phase. */
+  keepView(): string | null {
+    if (!this.camera) {
+      this.notify(t('Ouvrez la vue 3D pour garder un angle.'), 'err');
+      return null;
+    }
+    const id = uid('v');
+    const view: View = {
+      id,
+      name: nextName(t('Vue'), this.project.views ?? []),
+      mode: this.mode3d, level: this.level, phase: this.phase, cut: this.wallCut, hour: this.hour, season: this.season, night: this.night || undefined,
+      ...this.camera.pose(),
+      thumb: this.camera.picture(320, undefined, 200).toDataURL('image/jpeg', 0.8),
+    };
+    this.commit((p) => void (p.views ??= []).push(view));
+    this.viewId = id;
+    return id;
+  }
+
+  openView(v: View) {
+    if (this.layout === 'plan') this.layout = '3d';
+    this.level = this.project.levels.some((l) => l.id === v.level) ? v.level : this.project.levels[0].id;
+    this.mode3d = v.mode;
+    const compare = this.compare;
+    this.setPhase(compare ? 'after' : v.phase);
+    this.compare = compare;
+    this.viewId = v.id;
+    this.wallCut = v.cut;
+    this.season = v.season;
+    this.clock = v.hour;
+    this.night = !!v.night;
+    this.nextPose = { eye: v.eye, target: v.target };
+    this.poseTick++;
+  }
+
+  toggleCompare() {
+    if (this.compare) return void (this.compare = false);
+    if (this.layout === 'plan') this.layout = '3d';
+    this.setPhase('after');
+    this.compare = true;
+  }
+
+  openPhoto(id: string) {
+    this.photoId = id;
+    this.dialog = 'photo';
+  }
+
+  /** Attend un clic sur le plan ou la maquette pour épingler la photo. */
+  startPin(id: string) {
+    this.photoId = id;
+    this.dialog = null;
+    this.film = true;
+    if (this.mode3d === 'walk' || this.mode3d === 'exterior') this.mode3d = 'level';
+    this.setTool('pin');
+  }
+
+  pinPhoto(at: Pt) {
+    const id = this.photoId;
+    this.tool = 'select';
+    this.commit((p) => {
+      const x = p.photos?.find((e) => e.id === id);
+      if (x) [x.at, x.level] = [at, this.level];
+    });
+  }
+
+  /** Ajoute des photos de chantier au niveau courant. Renvoie leurs identifiants. */
+  async addPhotos(): Promise<string[]> {
+    const files = await pickFiles('image/*', true);
+    const session = this.session;
+    const list: Photo[] = [];
+    const full: Record<string, string> = {};
+    let failed = '';
+    for (const f of files) {
+      try {
+        const { src, ...x } = await readPhoto(f);
+        const id = uid('ph');
+        full[id] = src;
+        // « IMG_2041 » n'apprend rien : ces photos se numérotent.
+        if (/^(img|dsc|dcim|pxl|p\d|whatsapp|image|\d)/i.test(x.name)) x.name = nextName(t('Photo'), [...(this.project.photos ?? []), ...list]);
+        list.push({ id, level: this.level, ...x });
+      } catch (e) {
+        failed = `${f.name} : ${t(e instanceof Error ? e.message : String(e))}`;
+      }
+    }
+    if (session !== this.session) return [];
+    if (list.length) {
+      this.pictures = { ...this.pictures, ...full };
+      this.commit((p) => void (p.photos ??= []).push(...list));
+      await putPictures(full).catch(() => (failed ||= t('Sauvegarde automatique impossible : enregistrez le projet dans un fichier.')));
+    }
+    if (failed) this.notify(failed, 'err');
+    return list.map((x) => x.id);
   }
 
   private touched(previous: Project) {
@@ -401,6 +547,7 @@ class AppState {
 
   setPhase(phase: Phase) {
     this.phase = phase;
+    this.compare = false;
     this.drawStatus = phase === 'before' ? 'existing' : 'new';
     this.selection = [];
   }
@@ -479,7 +626,8 @@ class AppState {
   async save(as = false) {
     try {
       const snapshot = this.project;
-      const path = await saveProjectFile(this.safeName, JSON.stringify(snapshot, null, 1), as ? null : this.filePath);
+      await this.picturesReady;
+      const path = await saveProjectFile(this.safeName, JSON.stringify(withPictures(snapshot, this.pictures), null, 1), as ? null : this.filePath);
       if (!path || this.project !== snapshot) return;
       this.filePath = path.includes('\\') || path.includes('/') ? path : null;
       this.dirty = false;
@@ -528,9 +676,15 @@ class AppState {
   }
 
   exportPng() {
-    const url = this.shot?.();
-    if (!url) return this.notify(t('Ouvrez la vue 3D pour exporter une image.'), 'err');
-    return this.exported(() => exportFile(`${this.safeName} - 3D.png`, dataUrlBytes(url), 'image/png'));
+    const { compare, camera } = this;
+    if (!camera) return this.notify(t('Ouvrez la vue 3D pour exporter une image.'), 'err');
+    // Le trait coupe la maison au même endroit que sur l'écran.
+    const split = Math.max(0.1, Math.min(0.9, this.split + camera.offset()));
+    return this.exported(async () => {
+      const blob = await new Promise<Blob | null>((done) => (compare ? beforeAfter(camera.picture(3840, 'before'), camera.picture(3840, 'after'), split, [t('Avant'), t('Après')]) : camera.picture(3840)).toBlob(done, 'image/png'));
+      if (!blob) throw new Error(t('Image trop grande pour cette carte graphique.'));
+      return exportFile(`${this.safeName} - ${compare ? t('avant après') : '3D'}.png`, new Uint8Array(await blob.arrayBuffer()), 'image/png');
+    });
   }
 }
 

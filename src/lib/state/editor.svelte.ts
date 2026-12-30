@@ -269,6 +269,10 @@ class Editor {
     }
     const tool = app.tool;
     if (tool === 'select') return this.downSelect(v, q, e);
+    if (tool === 'pin') {
+      app.pinPhoto({ x: Math.round(q.x * 100) / 100, y: Math.round(q.y * 100) / 100 });
+      return true;
+    }
     if (tool === 'erase') {
       const hit = this.hitAt(v, q, e);
       if (hit) {

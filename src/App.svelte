@@ -11,6 +11,7 @@
   import { APP_VERSION, updater } from './lib/state/update.svelte';
   import BudgetPanel from './lib/ui/BudgetPanel.svelte';
   import BuildBar from './lib/ui/BuildBar.svelte';
+  import FilmBar from './lib/ui/FilmBar.svelte';
   import Icon from './lib/ui/Icon.svelte';
   import Dialogs from './lib/ui/Dialogs.svelte';
   import Inspector from './lib/ui/Inspector.svelte';
@@ -69,6 +70,7 @@
     if (app.tool === 'measure' || app.tool === 'dim' || app.tool === 'calibrate') return 'Appuyez et glissez entre deux points';
     if (app.tool === 'split') return 'Cliquez sur le mur à l’endroit où le couper · Échap pour arrêter';
     if (app.tool === 'detect') return 'Cliquez dans un espace fermé par des murs';
+    if (app.tool === 'pin') return 'Cliquez à l’endroit où la photo a été prise · Échap pour annuler';
     if (app.tool === 'note') return 'Cliquez où poser la note';
     if (walking) return 'Z Q S D ou flèches pour marcher · glisser pour regarder';
     return empty ? 'Pour commencer, faites glisser une pièce depuis le bas de l’écran' : '';
@@ -213,7 +215,8 @@
         </div>
       </div>
       <div class="isle phases" role="group" aria-label={t('Travaux')}>
-        {#each PHASES as ph}<button aria-pressed={app.phase === ph.id} onclick={() => app.setPhase(ph.id)}>{t(ph.label)}</button>{/each}
+        {#each PHASES as ph}<button aria-pressed={!app.compare && app.phase === ph.id} onclick={() => app.setPhase(ph.id)}>{t(ph.label)}</button>{/each}
+        <button aria-pressed={app.compare} title={t('Avant et après, côte à côte dans la 3D')} onclick={() => app.toggleCompare()}>{t('Comparer')}</button>
       </div>
     </div>
   </header>
@@ -232,6 +235,7 @@
     <button class="sq" title={t('Soleil')} aria-label={t('Soleil')} aria-pressed={app.sun} onclick={() => app.toggleSun()}><Icon name="sun" /></button>
     <button class="sq" title={t('Ce qui est affiché')} aria-label={t('Ce qui est affiché')} aria-expanded={menu === 'eye'} onclick={(e) => toggleMenu(e, 'eye')}><Icon name="eye" /></button>
     {#if app.layout !== 'plan'}<button class="sq" title={t('Se promener')} aria-label={t('Se promener')} aria-pressed={walking} onclick={() => { finish(); app.mode3d = walking ? 'level' : 'walk'; }}><Icon name="walk" /></button>{/if}
+    <button class="sq" title={t('Vues et photos')} aria-label={t('Vues et photos')} aria-pressed={app.film} onclick={() => { finish(); app.film = !app.film; }}><Icon name="photo" /></button>
     {#if menu === 'eye'}
       <div class="pop side-pop" role="presentation" onclick={(e) => e.stopPropagation()}>
         {#if app.layout !== 'plan'}
@@ -273,7 +277,7 @@
   {/if}
 
   {#if app.sun}<SunPilot />{/if}
-  <BuildBar />
+  {#if app.film}<FilmBar />{:else}<BuildBar />{/if}
   {#if app.toast}<div class="toast" class:err={app.toast.kind === 'err'} role="status">{#if app.toast.kind === 'ok'}<Check size={16} />{/if}{app.toast.text}</div>{/if}
 </div>
 <Dialogs />

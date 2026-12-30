@@ -6,6 +6,7 @@
   import { FAR_SCALE, PLAN_CSS, PLAN_DEFS, planBounds, planPieces } from '../plan/markup';
   import { dialCircle, shadows, sunAt } from '../model/sun';
   import SunDial from './SunDial.svelte';
+  import Pins from './Pins.svelte';
   import SelectionBar from './SelectionBar.svelte';
 
   let host: HTMLDivElement;
@@ -154,6 +155,7 @@
     </svg>
     {#if editor.tip}<output class="tip" style={`left:${screen(editor.tip.at).x + 14}px;top:${screen(editor.tip.at).y + 14}px`}>{editor.tip.text}</output>{/if}
   </div>
+  <Pins view={adapter} />
   <SelectionBar view={adapter} />
   <div class="scale" aria-hidden="true"><i style={`width:${cam.k}px`}></i>1 m</div>
 </div>

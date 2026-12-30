@@ -2,11 +2,12 @@
   import { ArrowDown, ArrowUp, BookmarkPlus, Check, Copy, Fence, ImagePlus, Plus, Scan, Trash2, X } from '@lucide/svelte';
   import { CATALOG, CATALOG_GROUPS, CATALOG_RETIRED, catalogEntry, catalogFinishes, chipFor, isOutdoorWall, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { isPaint, setCover, textureOf, WALL_COVERS, WALL_PAINTS, wallParts, type WallPart } from '../model/covers';
+  import { canLight, lumensOf, MAX_LUMENS, toneOf, TONES } from '../model/lamps';
   import { fmtArea, fmtLen, roomWorks } from '../model/estimate';
   import { add, bounds, centroid, dist, mul, polygonArea, polygonPerimeter, round, wallDir, wallLength } from '../model/geometry';
   import { builtPoints, clampOffset, fencePlotPerimeter, insertPlotVertex, moveWallEnd, shiftLevel, wrapPlotAroundHouse } from '../model/ops';
   import { alignRoofWindows, comfortStair, riseFor, ROOF_KINDS, ROOF_WINDOW, roofArea, roofBase, roofPitch, stairSteps } from '../model/roof';
-  import type { Dimension, Item, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, RoofKind, Room, Stair, Status, Texture, Wall, WallCover, WallKind } from '../model/types';
+  import type { Dimension, Item, LampTone, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, RoofKind, Room, Stair, Status, Texture, Wall, WallCover, WallKind } from '../model/types';
   import { uid, visibleIn } from '../model/types';
   import { app } from '../state/app.svelte';
   import { editor } from '../state/editor.svelte';
@@ -338,7 +339,7 @@
       {@const meta = catalogEntry(item.kind)}
       {@const finishes = catalogFinishes(item.kind)}
       {@const activeFinish = finishes.find((f) => f.color.toLowerCase() === (item.color ?? meta.color).toLowerCase())}
-      <label class="field"><span>{t('Modèle')}{#if meta.brand} <small>· {meta.brand}</small>{/if}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.elevation = c.elevation; i.color = c.color; i.cost = c.cost; }); }}>{#if CATALOG_RETIRED.includes(meta)}<option value={meta.kind}>{t(meta.label)}</option>{/if}{#each CATALOG_GROUPS as g}<optgroup label={t(g)}>{#each CATALOG.filter((c) => c.group === g) as c}<option value={c.kind}>{t(c.label)}{c.note ? ` · ${c.note}` : ''}</option>{/each}</optgroup>{/each}</select></label>
+      <label class="field"><span>{t('Modèle')}{#if meta.brand} <small>· {meta.brand}</small>{/if}</span><select value={item.kind} onchange={(e) => { const c = catalogEntry(e.currentTarget.value); setI((i) => { i.kind = c.kind; i.w = c.w; i.d = c.d; i.h = c.h; i.elevation = c.elevation; i.color = c.color; i.cost = c.cost; i.light = undefined; }); }}>{#if CATALOG_RETIRED.includes(meta)}<option value={meta.kind}>{t(meta.label)}</option>{/if}{#each CATALOG_GROUPS as g}<optgroup label={t(g)}>{#each CATALOG.filter((c) => c.group === g) as c}<option value={c.kind}>{t(c.label)}{c.note ? ` · ${c.note}` : ''}</option>{/each}</optgroup>{/each}</select></label>
       <label class="field"><span>{t('Libellé')}</span><input type="text" value={item.label ?? ''} onchange={(e) => { const v = e.currentTarget.value; setI((i) => (i.label = v || undefined)); }} /></label>
       <div class="grid3">
         <Num label={t('Largeur')} min={0.01} value={item.w} onchange={(v) => setI((i) => (i.w = v))} />
@@ -361,6 +362,16 @@
               <button style={`background:${f.color}`} title={f.name} aria-label={f.name} aria-pressed={(item.color ?? meta.color).toLowerCase() === f.color.toLowerCase()} onclick={() => setI((i) => (i.color = f.color))}></button>
             {/each}
           </div>
+        </div>
+      {/if}
+      {#if item.model}<label class="check"><input type="checkbox" checked={!!item.light} onchange={(e) => { const v = e.currentTarget.checked; setI((i) => (i.light = v ? {} : undefined)); }} />{t('Fait de la lumière')}</label>{/if}
+      {#if canLight(item)}
+        <div class="grid2">
+          <Num label={t('Puissance')} mode="raw" unit="lm" min={50} max={MAX_LUMENS} step={50} value={lumensOf(item)} onchange={(v) => setI((i) => (i.light = { ...i.light, lumens: v }))} />
+          <label class="check"><input type="checkbox" checked={!item.light?.off} onchange={(e) => { const off = !e.currentTarget.checked || undefined; setI((i) => (i.light = { ...i.light, off })); }} />{t('Allumée le soir')}</label>
+        </div>
+        <div class="seg full" role="group" aria-label={t('Teinte de la lumière')}>
+          {#each Object.entries(TONES) as [id, x]}<button aria-pressed={toneOf(item) === id} title={`${x.kelvin} K`} onclick={() => setI((i) => (i.light = { ...i.light, tone: id as LampTone }))}>{t(x.label)}</button>{/each}
         </div>
       {/if}
       {#if !item.model}<button class="btn" onclick={() => app.keepArticle(item, item.label || t(meta.label))}><BookmarkPlus size={14} />{t('Garder dans Mes meubles')}</button>{/if}

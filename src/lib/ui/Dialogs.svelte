@@ -8,6 +8,7 @@
   import { t } from '../state/i18n.svelte';
   import { APP_VERSION } from '../state/update.svelte';
 
+  import PhotoDialog from './PhotoDialog.svelte';
   import WhatsNew from './WhatsNew.svelte';
 
   let box: HTMLDialogElement | undefined = $state();
@@ -21,7 +22,7 @@
     if (app.dialog === 'report') shot = app.shot?.() ?? null;
   });
   /** Fenêtres chargées à la demande, avec leur propre cadre. */
-  const own = new Set<string>(['sheets', 'pdf']);
+  const own = new Set<string>(['sheets', 'pdf', 'photo']);
   const close = () => (app.dialog = null);
   const est = $derived(computeEstimate(app.project));
   const shopping = $derived(est.lines.filter((l) => l.lot === 'Équipement'));
@@ -69,6 +70,8 @@
 </dialog>
 
 {#if app.dialog === 'sheets'}{#await import('./SheetsDialog.svelte') then { default: Sheets }}<Sheets />{/await}{/if}
+
+{#if app.dialog === 'photo'}<PhotoDialog />{/if}
 
 {#if app.dialog === 'pdf'}{#await import('./PdfDialog.svelte') then { default: Pdf }}<Pdf />{/await}{/if}
 
