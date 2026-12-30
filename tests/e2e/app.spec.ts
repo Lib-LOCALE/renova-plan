@@ -821,9 +821,11 @@ test('cotes : pieds et pouces lus et tapés', async ({ page }, info) => {
   await page.goto('/?demo=1');
   await page.keyboard.press('2');
   const state = '/src/lib/state/app.svelte.ts';
+  await page.locator('header [aria-label="Menu"]').click();
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await page.locator('aside').getByLabel('Cotes en').selectOption('ft');
   const wall = await page.evaluate(async (m) => {
     const { app } = await import(m);
-    app.commit((p: { dimUnit: string }) => (p.dimUnit = 'ft'));
     const w = app.project.walls[0];
     app.select([{ kind: 'wall', id: w.id }]);
     return { id: w.id, height: w.height };
@@ -839,6 +841,9 @@ test('cotes : pieds et pouces lus et tapés', async ({ page }, info) => {
   await height.press('Enter');
   await expect.poll(read).toBeCloseTo(2.5908, 4);
   await expect(height).toHaveValue(`8' 6"`);
+  await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
+  await page.getByLabel('Cotes', { exact: true }).check();
+  await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
   await expect(page.locator('svg.pl')).toContainText(/\d+' \d+½?"/);
   if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('pieds.png') });
   expect(errors).toEqual([]);

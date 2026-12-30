@@ -447,6 +447,6 @@ export const EN: Record<string, string> = {
   'Date': 'Date',
   'Sur Mac, et en pieds et pouces': 'On Mac, and in feet and inches',
   'RenovaPlan s’installe aussi sur Mac. Les cotes se lisent et se tapent en pieds et pouces : écrivez 10\' 6 et le mur prend sa longueur.': 'RenovaPlan now installs on Mac too. Dimensions can be read and typed in feet and inches: type 10\' 6 and the wall takes that length.',
-  'Panneau du projet, puis Cotes en': 'Project panel, then Dimensions in',
+  'Menu, puis Réglages': 'Menu, then Settings',
   'Arrivée d’eau': 'Water inlet', 'Chute d’eaux usées': 'Waste stack',
 };
