@@ -15,9 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04]
+        os: [windows-latest, ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -27,6 +27,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: src-tauri
@@ -44,8 +45,10 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: RenovaPlan ${{ github.ref_name }}
-          releaseBody: "See the README for what RenovaPlan does. Windows installer (.exe), Debian package (.deb) and AppImage below. Code signing policy: https://github.com/Lib-LOCALE/renova-plan/blob/main/CODE_SIGNING_POLICY.md"
+          releaseBody: "See the README for what RenovaPlan does. Windows installer (.exe), macOS disk image (.dmg), Debian package (.deb) and AppImage below. Code signing policy: https://github.com/Lib-LOCALE/renova-plan/blob/main/CODE_SIGNING_POLICY.md"
           releaseDraft: true
+          # Une seule application Mac pour les puces Apple et Intel.
+          args: ${{ runner.os == 'macOS' && '--target universal-apple-darwin' || '' }}
 
   publish:
     name: Publication
@@ -57,16 +60,16 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
-      # La release ne devient publique que si Windows et Linux peuvent se mettre à jour.
+      # La release ne devient publique que si Windows, Linux et Mac peuvent se mettre à jour.
       - name: Vérifier latest.json
         run: |
           gh release download "$TAG" --pattern latest.json
-          jq -e --arg v "${TAG#v}" '.version == $v and ([.platforms["windows-x86_64", "linux-x86_64"] | (.signature | length > 0) and (.url | length > 0)] | all)' latest.json
+          jq -e --arg v "${TAG#v}" '.version == $v and ([.platforms["windows-x86_64", "linux-x86_64", "darwin-aarch64", "darwin-x86_64"] | (.signature | length > 0) and (.url | length > 0)] | all)' latest.json
       - name: Générer les notes de version et publier
         run: |
           NOTES=$(gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" --jq '.body')
           {
-            echo "Windows installer (\`.exe\`), Debian package (\`.deb\`) and Linux AppImage below."
+            echo "Windows installer (\`.exe\`), macOS disk image (\`.dmg\`, Apple silicon and Intel), Debian package (\`.deb\`) and Linux AppImage below."
             echo ""
             echo "Code signing and privacy policy: [CODE_SIGNING_POLICY.md](https://github.com/$GH_REPO/blob/main/CODE_SIGNING_POLICY.md)"
             echo ""

@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/Lib-LOCALE/renova-plan/actions/workflows/ci.yml"><img src="https://github.com/Lib-LOCALE/renova-plan/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey.svg" alt="Windows and Linux">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg" alt="Windows, macOS and Linux">
   <img src="https://img.shields.io/badge/Tauri-2-24c8db.svg" alt="Tauri 2">
   <img src="https://img.shields.io/badge/Svelte-5-ff3e00.svg" alt="Svelte 5">
 </p>
@@ -77,17 +77,19 @@ It is a native desktop app: no account, no subscription, no telemetry. Your proj
 
 Want to try it first with nothing to install? Open the [live browser demo](https://lib-locale.github.io/renova-plan/?demo=1).
 
-Download the Windows x64 installer, Debian package or Linux AppImage from the [latest release](https://github.com/Lib-LOCALE/renova-plan/releases/latest).
+Download the Windows x64 installer, macOS disk image (Apple silicon and Intel, macOS 13 or later), Debian package or Linux AppImage from the [latest release](https://github.com/Lib-LOCALE/renova-plan/releases/latest).
 
 On Windows the app relies on the WebView2 runtime, which ships with Windows 11 and is installed automatically by the installer if missing.
 
 > **Windows SmartScreen:** The installer is not code-signed, so Windows may display an *unknown publisher* warning on first launch. Click **More info → Run anyway** only if you downloaded the installer from this repository's official releases.
 >
+> **macOS Gatekeeper:** The app is not notarized by Apple, so macOS blocks the first launch. Try to open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**, only if you downloaded it from this repository's official releases.
+>
 > **Français :** Interface disponible en français et en anglais, sans compte ni cloud. Pour signaler un bug ou suggérer un meuble ou un poste de travaux, ouvrez une [issue](https://github.com/Lib-LOCALE/renova-plan/issues).
 
 ### Code signing and privacy
 
-Windows installers are not Authenticode-signed at this time, while in-app updates are cryptographically signed with the project's Tauri updater key. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for build provenance, maintainer roles and privacy details.
+Windows installers are not Authenticode-signed and the macOS app is not notarized at this time, while in-app updates are cryptographically signed with the project's Tauri updater key. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for build provenance, maintainer roles and privacy details.
 
 ## Getting started
 

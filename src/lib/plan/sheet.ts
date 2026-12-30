@@ -1,6 +1,7 @@
 import { facades, roomElevations, roomSides, section, type View } from '../model/elevation';
 import { bounds } from '../model/geometry';
-import type { Phase, Project, Pt, Room } from '../model/types';
+import { fmtFeet } from '../model/estimate';
+import type { DimUnit, Phase, Project, Pt, Room } from '../model/types';
 import type { DrawStyle } from '../three/scene';
 import { FAR_SCALE, PLAN_CSS, PLAN_DEFS, planBounds, planMarkup, SHEET_VARS } from './markup';
 
@@ -55,10 +56,10 @@ const fit = (s: string, size: number, max: number) => {
 
 const STEP = 5.5;
 const DIM = 2.3;
-const num = (v: number, unit: 'm' | 'cm') => (unit === 'cm' ? `${Math.round(v * 100)}` : v.toFixed(2).replace('.', ','));
+const num = (v: number, unit: DimUnit) => (unit === 'ft' ? fmtFeet(v) : unit === 'cm' ? `${Math.round(v * 100)}` : v.toFixed(2).replace('.', ','));
 
 /** Chaîne de cotes ; une cote trop étroite passe de l'autre côté du trait. */
-function dimChain(values: number[], at: number, map: (v: number) => number, vertical: boolean, unit: 'm' | 'cm', color: string): string {
+function dimChain(values: number[], at: number, map: (v: number) => number, vertical: boolean, unit: DimUnit, color: string): string {
   let out = '';
   const pt = (u: number, v: number): [number, number] => (vertical ? [v, u] : [u, v]);
   const seg = (u1: number, v1: number, u2: number, v2: number, w: number) => line(...pt(u1, v1), ...pt(u2, v2), w, color);
@@ -94,7 +95,7 @@ function sizeOf(v: View, scale: number) {
   return { k, left, right, bottom, w: left + v.width * k + right, h: 3 + (v.y1 - v.y0) * k + bottom };
 }
 
-function viewDrawing(v: View, scale: number, o: SheetOptions, unit: 'm' | 'cm', image: string): Drawing {
+function viewDrawing(v: View, scale: number, o: SheetOptions, unit: DimUnit, image: string): Drawing {
   const { k, left, w, h } = sizeOf(v, scale);
   const W = v.width * k;
   const H = (v.y1 - v.y0) * k;
@@ -183,7 +184,7 @@ function frame(p: Project, s: Plate, no: string, o: SheetOptions): string {
   const { w, h } = PAPERS[o.paper];
   const t = o.tr;
   const phase = t(PHASE_NAME[s.phase]);
-  const dims = p.dimUnit === 'cm' ? t('Cotes en cm') : t('Cotes en m');
+  const dims = p.dimUnit === 'ft' ? t('Cotes en pieds et pouces') : p.dimUnit === 'cm' ? t('Cotes en cm') : t('Cotes en m');
   const legend = (x: number, y: number) => {
     if (!s.plan || s.phase !== 'site') return '';
     return ([['Existant', '#1f272e'], ['À créer', '#157a55'], ['À démolir', '#c4322b']] as const)

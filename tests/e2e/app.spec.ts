@@ -335,8 +335,10 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
     localStorage.removeItem('renovaplan.nouveautes');
   });
   await page.reload();
-  await expect(news).toContainText('Le soir, vos lampes éclairent');
+  await expect(news).toContainText('Sur Mac, et en pieds et pouces');
   await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Le soir, vos lampes éclairent');
   await news.getByRole('button', { name: 'Suivant' }).click();
   await expect(news).toContainText('Vos fichiers entrent et sortent');
   await news.getByRole('button', { name: 'Suivant' }).click();
@@ -811,5 +813,33 @@ test('soir : lampe réglée, angle gardé, photo retrouvée et image 4K', async 
   const png = await readFile((await (await download).path())!);
   expect(png.readUInt32BE(16)).toBe(3840);
   if (process.env.CAPTURES) await (await download).saveAs(info.outputPath('image4k.png'));
+  expect(errors).toEqual([]);
+});
+
+test('cotes : pieds et pouces lus et tapés', async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await page.goto('/?demo=1');
+  await page.keyboard.press('2');
+  const state = '/src/lib/state/app.svelte.ts';
+  const wall = await page.evaluate(async (m) => {
+    const { app } = await import(m);
+    app.commit((p: { dimUnit: string }) => (p.dimUnit = 'ft'));
+    const w = app.project.walls[0];
+    app.select([{ kind: 'wall', id: w.id }]);
+    return { id: w.id, height: w.height };
+  }, state);
+  const height = page.locator('aside label', { hasText: 'Hauteur' }).locator('input').first();
+  await expect(height).toHaveValue(/^\d+' \d+½?"$/);
+  // Passer dans le champ sans rien changer garde la mesure exacte.
+  const read = () => page.evaluate(async ([m, id]) => (await import(m)).app.project.walls.find((w: { id: string }) => w.id === id).height, [state, wall.id]);
+  await height.focus();
+  await height.blur();
+  expect(await read()).toBe(wall.height);
+  await height.fill(`8' 6`);
+  await height.press('Enter');
+  await expect.poll(read).toBeCloseTo(2.5908, 4);
+  await expect(height).toHaveValue(`8' 6"`);
+  await expect(page.locator('svg.pl')).toContainText(/\d+' \d+½?"/);
+  if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('pieds.png') });
   expect(errors).toEqual([]);
 });

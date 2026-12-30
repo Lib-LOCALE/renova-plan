@@ -7,7 +7,7 @@ import { checkItemCollision, resolveWalls, restOnSupport, snapToItems } from '..
 import { eraseRef, placeItem, placeOpening, placePlot, placeRoom, placeStair, placeZone, roomAt, roomOverlaps, rotateRefs, snapRoomRect, zoneAt, type PlotPreset, type RoomPreset, type ZonePreset } from '../model/place';
 import type { Model3d, FloorMaterial, Item, OpeningKind, OutdoorSurface, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
 import { uid, visibleIn } from '../model/types';
-import { fmtLen } from '../model/estimate';
+import { fmtLen, parseLen } from '../model/estimate';
 import { bounds } from '../model/geometry';
 import { dimPoints, hitTest, itemHitBox, levelWalls, snapPoint, type SnapResult } from '../plan/hit';
 import { app, type MyArticle } from './app.svelte';
@@ -600,7 +600,7 @@ class Editor {
     const to = this.to!;
     if (dist(from, to) < 0.03) return this.restore();
     app.preview(this.base!, (p) => void addWall(p, app.level, from, to, app.wallKind, app.drawStatus));
-    this.tip = { at: to, text: this.typed ? `${this.typed} ${app.project.dimUnit}` : fmtLen(dist(from, to), app.project.dimUnit) };
+    this.tip = { at: to, text: this.typed ? (app.project.dimUnit === 'ft' ? this.typed : `${this.typed} ${app.project.dimUnit}`) : fmtLen(dist(from, to), app.project.dimUnit) };
   }
 
   private commitWall(stop = false) {
@@ -743,7 +743,7 @@ class Editor {
       }
     }
     if (!this.drafting) return false;
-    if (/^[0-9.,]$/.test(e.key)) {
+    if (/^[0-9.,]$/.test(e.key) || (app.project.dimUnit === 'ft' && /^['"/ ]$/.test(e.key) && this.typed)) {
       this.typed += e.key;
       this.previewWall();
       return true;
@@ -754,7 +754,7 @@ class Editor {
       return true;
     }
     if (e.key === 'Enter') {
-      const len = parseFloat(this.typed.replace(',', '.'));
+      const len = app.project.dimUnit === 'ft' ? (parseLen(this.typed, 'ft') ?? 0) : parseFloat(this.typed.replace(',', '.'));
       if (len > 0 && this.from && this.to && dist(this.from, this.to) > 0) {
         const metres = app.project.dimUnit === 'cm' && len > 20 ? len / 100 : len;
         this.to = add(this.from, mul(wallDir({ a: this.from, b: this.to }), metres));

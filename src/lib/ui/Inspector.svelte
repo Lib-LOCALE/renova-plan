@@ -137,7 +137,7 @@
       <div class="grid2">
         <Num label={t('Nord')} mode="raw" unit="°" min={-360} value={app.project.north} onchange={(v) => app.commit((p) => (p.north = v))} />
         <label class="field"><span>{t('Cotes en')}</span>
-          <select value={app.project.dimUnit} onchange={(e) => { const v = e.currentTarget.value as 'm' | 'cm'; app.commit((p) => (p.dimUnit = v)); }}><option value="m">{t('mètres')}</option><option value="cm">{t('centimètres')}</option></select>
+          <select value={app.project.dimUnit} onchange={(e) => { const v = e.currentTarget.value as typeof app.project.dimUnit; app.commit((p) => (p.dimUnit = v)); }}><option value="m">{t('mètres')}</option><option value="cm">{t('centimètres')}</option><option value="ft">{t('pieds et pouces')}</option></select>
         </label>
       </div>
     </section>

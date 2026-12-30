@@ -1,0 +1,53 @@
+name: macOS
+
+# Compile l'application Mac et la lance une fois, quand ce qui la concerne change.
+on:
+  pull_request:
+    paths: ["src-tauri/**", "icons/**", "package-lock.json", ".github/workflows/macos.yml", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Application Mac
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # Sans la clé de mise à jour, réservée aux versions publiées.
+      - run: npx tauri build --debug --target universal-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Vérifier et lancer l'application
+        working-directory: src-tauri/target/universal-apple-darwin/debug/bundle
+        run: |
+          ls dmg/*.dmg
+          codesign --verify --deep --strict macos/RenovaPlan.app
+          lipo macos/RenovaPlan.app/Contents/MacOS/* -verify_arch arm64 x86_64
+          macos/RenovaPlan.app/Contents/MacOS/* &
+          sleep 15
+          kill -0 $!
+          screencapture -x "$RUNNER_TEMP/mac.png" || true
+          kill $!
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: capture-mac
+          path: ${{ runner.temp }}/mac.png
+          if-no-files-found: ignore
+          retention-days: 3

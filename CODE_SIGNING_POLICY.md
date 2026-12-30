@@ -1,19 +1,21 @@
 # Code signing policy / Politique de signature
 
 > **Status / État:** Windows installers (`RenovaPlan_*_x64-setup.exe`) are **not Authenticode-signed** at this time.
+> The macOS app (`RenovaPlan_*_universal.dmg`) carries an ad-hoc signature only and is **not notarized by Apple**.
 > In-app updates distributed through GitHub Releases (`latest.json`) are signed with the project's Tauri updater key.
 >
-> Les installeurs Windows (`RenovaPlan_*_x64-setup.exe`) ne portent **pas de signature Windows** pour le moment. Les
+> Les installeurs Windows (`RenovaPlan_*_x64-setup.exe`) ne portent **pas de signature Windows** pour le moment.
+> L'application Mac (`RenovaPlan_*_universal.dmg`) n'a qu'une signature locale et n'est **pas validée par Apple**. Les
 > mises à jour intégrées publiées sur GitHub Releases (`latest.json`) sont signées avec la clé de mise à jour Tauri du
 > projet.
 
 ## Release provenance / Fabrication des versions
 
-Public installers (`RenovaPlan_*_x64-setup.exe`, `.deb` and `.AppImage`) for
+Public installers (`RenovaPlan_*_x64-setup.exe`, `.dmg`, `.deb` and `.AppImage`) for
 [RenovaPlan](https://github.com/Lib-LOCALE/renova-plan) are built exclusively on GitHub-hosted runners from this
 repository via GitHub Actions (`.github/workflows/release.yml`).
 
-Les installeurs publics (`RenovaPlan_*_x64-setup.exe`, `.deb` et `.AppImage`) de RenovaPlan sont compilés
+Les installeurs publics (`RenovaPlan_*_x64-setup.exe`, `.dmg`, `.deb` et `.AppImage`) de RenovaPlan sont compilés
 exclusivement sur les machines hébergées par GitHub depuis ce dépôt via GitHub Actions
 (`.github/workflows/release.yml`).
 
