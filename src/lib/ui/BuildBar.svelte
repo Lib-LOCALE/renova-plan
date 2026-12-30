@@ -5,7 +5,8 @@
   import { WALL_COVERS, WALL_PAINTS } from '../model/covers';
   import { fencePlotPerimeter, wrapPlotAroundHouse } from '../model/ops';
   import { ANNEX_PRESETS, PLOT_PRESETS, ROOM_PRESETS, ZONE_PRESETS } from '../model/place';
-  import type { OpeningKind, OutdoorSurface, WallKind } from '../model/types';
+  import { ROOF_KINDS, ROOF_WINDOW } from '../model/roof';
+  import type { OpeningKind, OutdoorSurface, RoofKind, WallKind } from '../model/types';
   import { app, type Tool } from '../state/app.svelte';
   import { editor, type Placement } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
@@ -15,6 +16,7 @@
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
 
+  const ROOF_NAMES: Record<RoofKind, string> = { gable: 'Toit 2 pans', hip: 'Toit 4 pans', shed: 'Toit monopente', flat: 'Toit plat' };
   type Tile = { source?: ThumbSource; mine?: boolean; drop?: () => void; id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Square; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; zoneSurface?: OutdoorSurface; run?: () => void };
   const items = (g: CatalogEntry['group']): Tile[] =>
     CATALOG.filter((c) => c.group === g).map((c) => ({
@@ -69,6 +71,11 @@
           { id: 's2', label: 'Escalier tournant', thumb: 'stair:quarter', place: { type: 'stair', shape: 'quarter' } },
           { id: 's3', label: 'Escalier en U', thumb: 'stair:half', place: { type: 'stair', shape: 'half' } },
         ] },
+        { id: 'roofs', label: 'Toits', tiles: () => [
+          ...ROOF_KINDS.map((k): Tile => ({ id: `roof-${k.id}`, label: ROOF_NAMES[k.id], thumb: `roof:${k.id}`, run: () => app.coverHouse(k.id) })),
+          ...items('Structure').filter((x) => x.id === ROOF_WINDOW),
+        ] },
+        { id: 'structure', label: 'Structure', tiles: () => items('Structure').filter((x) => x.id !== ROOF_WINDOW) },
       ],
     },
     {

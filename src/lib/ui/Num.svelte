@@ -11,8 +11,9 @@
     min?: number;
     max?: number;
     step?: number;
+    disabled?: boolean;
   }
-  let { label, value, onchange, mode = 'length', unit, min = 0, max, step }: Props = $props();
+  let { label, value, onchange, mode = 'length', unit, min = 0, max, step, disabled = false }: Props = $props();
   const cm = $derived(mode === 'length' && app.project.dimUnit === 'cm');
   const factor = $derived(cm ? 100 : 1);
   const shown = $derived(mode === 'length' ? +(value * factor).toFixed(cm ? 1 : 3) : +value.toFixed(2));
@@ -27,5 +28,5 @@
 
 <label class="field">
   <span>{label}{#if suffix} <small>({suffix})</small>{/if}</span>
-  <input type="number" value={shown} step={step ?? (mode === 'length' ? (cm ? 1 : 0.01) : 1)} onchange={commit} />
+  <input type="number" value={shown} step={step ?? (mode === 'length' ? (cm ? 1 : 0.01) : 1)} {disabled} onchange={commit} />
 </label>

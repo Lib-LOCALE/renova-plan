@@ -313,8 +313,10 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
     localStorage.removeItem('renovaplan.nouveautes');
   });
   await page.reload();
-  await expect(news).toContainText('Chaque mur a sa finition');
+  await expect(news).toContainText('Des toits et des combles');
   await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Chaque mur a sa finition');
   await news.getByRole('button', { name: 'Suivant' }).click();
   await expect(news).toContainText('Le budget suit la rénovation');
   await news.getByRole('button', { name: 'Suivant' }).click();
@@ -464,5 +466,88 @@ test('couleurs : peindre un mur en 3D, une pièce en plan, motif importé et sen
   await page.locator('aside label', { hasText: 'Tous les murs' }).locator('select').selectOption({ label: 'Sauge' });
   await page.waitForTimeout(600);
   if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/couleurs-piece.png' });
+  expect(errors).toEqual([]);
+});
+
+test('toits : quatre formes, combles sous rampants, trémie et garde-corps', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openSampleFlat(page);
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!));
+  const shot = async (name: string) => {
+    if (!process.env.CAPTURES) return;
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `test-results/${name}.png` });
+  };
+  // Un étage de combles au-dessus de l'appartement, et un escalier qui y monte.
+  await expect.poll(async () => (await read())?.rooms.length).toBeGreaterThan(2);
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!);
+    const base = p.levels[0];
+    const outer = p.walls.filter((w: any) => w.level === base.id && w.kind === 'exterior');
+    const xs = outer.flatMap((w: any) => [w.a.x, w.b.x]);
+    const ys = outer.flatMap((w: any) => [w.a.y, w.b.y]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    p.levels.push({ ...base, id: 'l1', name: 'Combles', elevation: base.elevation + base.height + base.slab });
+    p.walls.push(...outer.map((w: any, i: number) => ({ ...w, id: `up${i}`, level: 'l1' })));
+    const t = outer[0].thickness / 2;
+    p.rooms.push({ ...p.rooms[0], id: 'attic', name: 'Combles', level: 'l1', points: [{ x: x0 + t, y: y0 + t }, { x: x1 - t, y: y0 + t }, { x: x1 - t, y: y1 - t }, { x: x0 + t, y: y1 - t }] });
+    p.stairs.push({ id: 'st1', level: base.id, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: 3, d: 0.9, rotation: 0, shape: 'straight', steps: 14, status: 'create', view: 'both' });
+    localStorage.setItem('renovaplan.autosave.v2', JSON.stringify(p));
+  });
+  await page.reload();
+  await page.locator('[aria-label="Affichage"]').getByRole('button', { name: 'Les deux' }).click();
+  await page.getByRole('tab', { name: 'Toits', exact: true }).click();
+  await page.locator('button.tile', { hasText: 'Toit 4 pans' }).click();
+  await expect.poll(async () => (await read()).roofs?.[0]?.kind).toBe('hip');
+  expect((await read()).roofs[0].level).toBe('l1');
+  await shot('toit-4-pans');
+
+  await page.locator('button.tile', { hasText: 'Toit 2 pans' }).click();
+  await expect.poll(async () => (await read()).roofs[0].kind).toBe('gable');
+  expect((await read()).roofs).toHaveLength(1);
+  const side = page.locator('aside');
+  await side.getByLabel(/Pied du toit/).fill('0.9');
+  await side.getByLabel(/Pied du toit/).press('Tab');
+  await side.getByLabel(/^Pente/).fill('40');
+  await side.getByLabel(/^Pente/).press('Tab');
+  await expect.poll(async () => (await read()).roofs[0].base).toBe(0.9);
+  // Limite des 1,80 m et trémie sur le plan des combles.
+  await expect(page.locator('svg.pl .hr')).toHaveCount(1);
+  await expect(page.locator('svg.pl .well')).toHaveCount(1);
+
+  const spot = await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!);
+    const m = (document.querySelector('svg.pl') as SVGSVGElement).getScreenCTM()!;
+    const r = p.roofs[0];
+    const q = new DOMPoint(r.x + r.w * 0.3, r.y + r.d * 0.22).matrixTransform(m);
+    return { x: q.x, y: q.y };
+  });
+  const tile = (await page.locator('button.tile', { hasText: 'Fenêtre de toit' }).boundingBox())!;
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(spot.x, spot.y, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => (await read()).items.some((x: any) => x.kind === 'roof-window')).toBe(true);
+  await shot('toit-combles');
+  for (const [name, file] of [['Extérieur', 'toit-exterieur'], ['Ce niveau', 'toit-niveau']]) {
+    await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
+    await shot(file);
+  }
+  await page.getByRole('button', { name: 'Se promener' }).click();
+  const v = (await page.locator('.v3').boundingBox())!;
+  await page.mouse.move(v.x + 40, v.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(v.x + 330, v.y + 190, { steps: 6 });
+  await page.mouse.up();
+  await shot('toit-visite');
+  await page.locator('button.tile', { hasText: 'Toit monopente' }).click();
+  await expect.poll(async () => (await read()).roofs[0].kind).toBe('shed');
+  await shot('toit-monopente');
+  await page.getByRole('tab', { name: 'Structure', exact: true }).click();
+  await expect(page.locator('button.tile', { hasText: 'Poutre' })).toBeVisible();
+  await shot('toit-structure');
   expect(errors).toEqual([]);
 });

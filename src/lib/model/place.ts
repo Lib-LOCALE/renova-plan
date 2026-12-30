@@ -2,6 +2,7 @@ import { catalogEntry, OPENING_DEFAULTS } from './catalog';
 import { add, bounds, clipToRect, mul, pointInPolygon, polygonArea, projectOnWall, rectPoints, round, wallLength, wallNormal } from './geometry';
 import { addBoxedRoom, addItem, addOpening, addStair, addZone, deleteRefs, setPlot } from './ops';
 import { checkItemCollision, clampToWallSide, findFreeOpeningOffset, itemGap, resolveWalls, restOnSupport, snapToItems } from './physics';
+import { alignRoofWindow } from './roof';
 import type { FloorMaterial, Item, Opening, OpeningKind, OutdoorSurface, OutdoorZone, Phase, Plot, Project, Pt, Ref, RoofKind, Room, Stair, StairShape, Status, Wall, WallKind } from './types';
 import { uid, visibleIn } from './types';
 
@@ -156,6 +157,7 @@ export function placeItem(p: Project, level: string, phase: Phase, kind: string,
     resolveWalls(p, level, phase, item, q, false);
   }
   restOnSupport(p, phase, item);
+  alignRoofWindow(p, item);
   return item;
 }
 

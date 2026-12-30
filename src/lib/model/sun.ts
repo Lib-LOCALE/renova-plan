@@ -1,6 +1,7 @@
 import { catalogEntry, isElectrical, isOutdoorWall, itemElevation, WALL_DEFAULTS } from './catalog';
 import { add, bounds, boxCorners, centroid, dist, mul, pointInPolygon, projectOnWall, wallLength, wallPolygon } from './geometry';
 import { builtPoints } from './ops';
+import { planeAt, roofPans } from './roof';
 import type { Item, Phase, Project, Pt, Wall } from './types';
 import { visibleIn } from './types';
 
@@ -191,11 +192,8 @@ export function shadows(p: Project, phase: Phase, sun: Sun, season: Season): Sha
     for (const w of p.walls) if (w.level === l.id && visibleIn(w.status, phase)) out.dense.push(hull([...wallPolygon(w, 0, wallLength(w)), ...shifted(wallPolygon(w, 0, wallLength(w)), by(l.elevation + wallHeight(p, w)))]));
     for (const r of p.roofs) {
       if (r.level !== l.id) continue;
-      const base = l.elevation + (r.base ?? l.height);
-      const o = r.overhang;
-      const rect = [{ x: r.x - o, y: r.y - o }, { x: r.x + r.w + o, y: r.y - o }, { x: r.x + r.w + o, y: r.y + r.d + o }, { x: r.x - o, y: r.y + r.d + o }];
-      const ridge = r.kind === 'flat' ? [] : r.ridge === 'x' ? [{ x: r.x - o, y: r.y + r.d / 2 }, { x: r.x + r.w + o, y: r.y + r.d / 2 }] : [{ x: r.x + r.w / 2, y: r.y - o }, { x: r.x + r.w / 2, y: r.y + r.d + o }];
-      out.dense.push(hull([...shifted(rect, by(base)), ...shifted(ridge, by(base + r.rise))]));
+      const thick = r.kind === 'flat' ? r.rise : 0;
+      out.dense.push(hull(roofPans(p, r).flatMap((x) => x.points.map((q) => add(q, by(l.elevation + planeAt(x.plane, q) + thick))))));
     }
   }
   const rooms = p.rooms.filter((r) => r.level === ground && visibleIn(r.status, phase));

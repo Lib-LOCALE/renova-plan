@@ -2,11 +2,12 @@ import { NEWS, unseenNews, type News } from './news';
 import { estimateCsv } from '../model/estimate';
 import { parseProject } from '../model/migrate';
 import { bounds } from '../model/geometry';
-import { duplicateRefs, levelBounds, removeLevel, setStatus } from '../model/ops';
+import { coverWithRoof } from '../model/roof';
+import { builtPoints, duplicateRefs, levelBounds, removeLevel, setStatus } from '../model/ops';
 import { duplicateBeside } from '../model/place';
 import { clampHour, type Season } from '../model/sun';
 import { blankProject, sampleFlat, sampleHouseWithGarden } from '../model/templates';
-import type { Item, OutdoorSurface, Phase, Project, Ref, Status, WallKind } from '../model/types';
+import type { Item, OutdoorSurface, Phase, Project, Ref, RoofKind, Status, WallKind } from '../model/types';
 import { uid } from '../model/types';
 import { standaloneSvg } from '../plan/markup';
 import type { ViewMode } from '../three/scene';
@@ -341,6 +342,18 @@ class AppState {
     this.phase = phase;
     this.drawStatus = phase === 'before' ? 'existing' : 'new';
     this.selection = [];
+  }
+
+  /** Pose ou change le toit du dernier étage bâti, puis montre ses réglages. */
+  coverHouse(kind: RoofKind) {
+    const top = [...this.project.levels].reverse().find((l) => builtPoints(this.project, l.id).length > 2);
+    if (!top) return this.notify(t('Dessinez d’abord des murs à ce niveau.'), 'err');
+    this.commit((p) => void coverWithRoof(p, top.id, kind));
+    this.level = top.id;
+    this.selection = [];
+    this.panel = 'props';
+    if (this.layout !== 'plan') this.mode3d = 'exterior';
+    setTimeout(() => document.getElementById('toiture')?.scrollIntoView({ block: 'start' }));
   }
 
   removeLevel() {

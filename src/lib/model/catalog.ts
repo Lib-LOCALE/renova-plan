@@ -12,7 +12,9 @@ export interface CatalogEntry {
   /** Dessin 2D/3D d'un autre article à réutiliser aux dimensions de celui-ci. */
   shape?: string;
   label: string;
-  group: 'Mes meubles' | 'Séjour' | 'Cuisine' | 'Chambre' | 'Bain' | 'Bureau' | 'Électricité' | 'Technique' | 'Jardin';
+  group: 'Mes meubles' | 'Séjour' | 'Cuisine' | 'Chambre' | 'Bain' | 'Bureau' | 'Électricité' | 'Technique' | 'Jardin' | 'Structure';
+  /** Lot de travaux au budget, à la place des achats. */
+  lot?: string;
   sub?: string;
   brand?: string;
   palette?: PaletteId;
@@ -103,6 +105,19 @@ export const CATALOG: CatalogEntry[] = [
   { kind: 'radiator', label: 'Radiateur', group: 'Technique', sub: 'Chauffage', w: 0.9, d: 0.12, h: 0.6, elevation: 0.14, mount: 'wall', cost: 260, color: '#eceded' },
   { kind: 'stove', label: 'Poêle', group: 'Technique', sub: 'Chauffage', w: 0.55, d: 0.5, h: 1.1, cost: 1850, color: '#2b2d30' },
   ...more('Technique'),
+  { kind: 'roof-window', shape: 'x-roof-window', label: 'Fenêtre de toit', group: 'Structure', sub: 'Toit', lot: 'Menuiseries', w: 0.78, d: 1.18, h: 0.1, elevation: 2.4, mount: 'ceiling', note: '78×118', cost: 890, color: '#3b4148' },
+  { kind: 'guard-rail', shape: 'x-guard-rail', label: 'Garde-corps', group: 'Structure', lot: 'Menuiseries', w: 1.5, d: 0.05, h: 1, free: true, note: '150 cm', cost: 330, color: '#2f353a' },
+  { kind: 'beam', shape: 'x-block', label: 'Poutre', group: 'Structure', lot: 'Gros œuvre', w: 3, d: 0.2, h: 0.25, elevation: 2.25, mount: 'ceiling', note: '20×25', cost: 420, color: '#a97c50' },
+  { kind: 'post-square', shape: 'x-block', label: 'Poteau carré', group: 'Structure', lot: 'Gros œuvre', w: 0.2, d: 0.2, h: 2.5, free: true, note: '20×20', cost: 260, color: '#d9d5cb' },
+  { kind: 'post-round', shape: 'x-round', label: 'Poteau rond', group: 'Structure', lot: 'Gros œuvre', w: 0.25, d: 0.25, h: 2.5, free: true, note: 'Ø 25', cost: 280, color: '#d9d5cb' },
+  { kind: 'false-ceiling', shape: 'x-block', label: 'Faux plafond', group: 'Structure', lot: 'Plâtrerie', w: 3, d: 2, h: 0.12, elevation: 2.35, mount: 'ceiling', note: '3 × 2 m', cost: 390, color: '#f4f2ec' },
+  { kind: 'boxing', shape: 'x-block', label: 'Coffrage', group: 'Structure', lot: 'Plâtrerie', w: 0.4, d: 0.3, h: 2.5, note: '40×30', cost: 180, color: '#f0eee7' },
+  { kind: 'half-wall', shape: 'x-block', label: 'Muret intérieur', group: 'Structure', lot: 'Plâtrerie', w: 1.2, d: 0.1, h: 1.1, free: true, note: '120×10', cost: 160, color: '#f0eee7' },
+  { kind: 'niche', shape: 'x-niche', label: 'Niche murale', group: 'Structure', lot: 'Plâtrerie', w: 0.6, d: 0.14, h: 0.4, elevation: 1.2, mount: 'wall', note: '60×40', cost: 140, color: '#f0eee7' },
+  { kind: 'platform', shape: 'x-block', label: 'Estrade', group: 'Structure', lot: 'Plâtrerie', w: 2, d: 1.5, h: 0.17, note: '200×150', cost: 480, color: '#c9a877' },
+  { kind: 'free-block', shape: 'x-block', label: 'Bloc libre', group: 'Structure', w: 1, d: 0.5, h: 1, free: true, note: 'Toutes cotes', cost: 0, color: '#d8d4ca' },
+  { kind: 'free-round', shape: 'x-round', label: 'Cylindre libre', group: 'Structure', w: 0.6, d: 0.6, h: 1, free: true, note: 'Toutes cotes', cost: 0, color: '#d8d4ca' },
+  { kind: 'free-wedge', shape: 'x-wedge', label: 'Pente libre', group: 'Structure', w: 1.2, d: 0.6, h: 0.8, free: true, note: 'Toutes cotes', cost: 0, color: '#d8d4ca' },
   ...CATALOG_GARDEN,
 ];
 
@@ -121,7 +136,7 @@ export const catalogFinishes = (kind: string): Finish[] => {
 };
 export const isElectrical = (kind: string) => kind.startsWith('elec-') || kind === 'panel';
 export const itemElevation = (it: { kind: string; elevation?: number }) => it.elevation ?? catalogEntry(it.kind).elevation ?? 0;
-export const CATALOG_GROUPS = ['Mes meubles', 'Séjour', 'Cuisine', 'Chambre', 'Bain', 'Bureau', 'Électricité', 'Technique', 'Jardin'] as const;
+export const CATALOG_GROUPS = ['Mes meubles', 'Séjour', 'Cuisine', 'Chambre', 'Bain', 'Bureau', 'Électricité', 'Technique', 'Structure', 'Jardin'] as const;
 
 export const OPENING_DEFAULTS: Record<OpeningKind, Pick<Opening, 'width' | 'height' | 'sill'> & { label: string }> = {
   door: { label: 'Porte', width: 0.83, height: 2.04, sill: 0 },

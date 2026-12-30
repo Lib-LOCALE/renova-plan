@@ -1,6 +1,7 @@
 import { catalogEntry, isGateKind, isGlazedKind, isOutdoorWall, MATERIALS, OUTDOOR_SURFACES } from './catalog';
 import { roomCoverAreas, textureOf, WALL_COVERS } from './covers';
 import { lerp, polygonArea, polygonPerimeter, projectOnWall, wallLength } from './geometry';
+import { areaUnder, carrezArea as carrezOf, ceilingPans, roofArea, roofOver, roofPlanes, roomSlopes } from './roof';
 import type { Funding, OutdoorSurface, Prices, Project, Room } from './types';
 
 export interface EstimateLine {
@@ -55,8 +56,9 @@ export function roomWorks(r: Room) {
 /** Murs à peindre d'une pièce, portes et fenêtres déduites. */
 export function roomWallArea(p: Project, r: Room): number {
   const ceiling = r.ceiling ?? levelHeight(p, r.level);
-  let area = polygonPerimeter(r.points) * ceiling;
   const edges = r.points.map((a, i) => ({ a, b: r.points[(i + 1) % r.points.length] }));
+  const slopes = roomSlopes(p, r, ceiling);
+  let area = slopes.length ? edges.reduce((s, e) => s + areaUnder(slopes, e.a, e.b, 0, ceiling), 0) : polygonPerimeter(r.points) * ceiling;
   for (const o of p.openings) {
     if (o.status === 'demolish') continue;
     const w = p.walls.find((x) => x.id === o.wall);
@@ -109,7 +111,7 @@ export function computeEstimate(p: Project): Estimate {
     const area = polygonArea(r.points);
     const ceiling = r.ceiling ?? levelHeight(p, r.level);
     floorArea += area;
-    if (ceiling >= 1.8) carrezArea += area;
+    carrezArea += carrezOf(p, r, ceiling);
     const todo = roomWorks(r);
     const floorTex = r.floorTexture && p.textures?.find((x) => x.id === r.floorTexture);
     if (todo.floor) floorTex ? addTo(textures, floorTex.id, area) : addTo(floors, r.material, area);
@@ -121,7 +123,7 @@ export function computeEstimate(p: Project): Estimate {
         else addTo(wallCovers, key, a);
       }
     }
-    if (todo.ceiling) ceilingArea += area;
+    if (todo.ceiling) ceilingArea += ceilingPans(p, r, ceiling).reduce((s, x) => s + polygonArea(x.points) * Math.hypot(1, x.plane.a, x.plane.b), 0);
   }
   let demolishLength = 0;
   let demolishArea = 0;
@@ -145,7 +147,8 @@ export function computeEstimate(p: Project): Estimate {
     const height = w.height ?? levelHeight(p, w.level);
     const other = w.status === 'demolish' ? 'new' : 'demolish';
     const holes = p.openings.filter((o) => o.wall === w.id && o.status !== other);
-    const area = Math.max(0, len * height - holes.reduce((s, o) => s + o.width * Math.max(0, Math.min(o.height, height - o.sill)), 0));
+    const roof = roofOver(p, w.level, [w.a, w.b]);
+    const area = Math.max(0, areaUnder(roof ? roofPlanes(p, roof) : [], w.a, w.b, 0, height) - holes.reduce((s, o) => s + o.width * Math.max(0, Math.min(o.height, height - o.sill)), 0));
     if (w.status === 'demolish') {
       demolishLength += len;
       demolishArea += area;
@@ -169,6 +172,7 @@ export function computeEstimate(p: Project): Estimate {
   const windows = p.openings.filter((o) => o.status === 'new' && isGlazedKind(o.kind)).length;
   push('door', 'Menuiseries', 'Portes neuves', doors, 'u', p.prices.door);
   push('window', 'Menuiseries', 'Fenêtres neuves', windows, 'u', p.prices.window);
+  push('roofing', 'Toiture', 'Couverture à refaire', p.roofs.filter((r) => r.redo).reduce((s, r) => s + roofArea(p, r), 0) * waste, 'm²', p.prices.roofing);
   push('lowWall', 'Extérieurs', 'Murettes neuves', lowWallLength, 'ml', p.prices.lowWall);
   push('fence', 'Extérieurs', 'Clôtures neuves', fenceLength, 'ml', p.prices.fence);
   push('hedge', 'Extérieurs', 'Haies plantées', hedgeLength, 'ml', p.prices.hedge);
@@ -188,7 +192,7 @@ export function computeEstimate(p: Project): Estimate {
   }
   for (const s of OUTDOOR_SURFACES) push(`outdoor:${s.id}`, 'Extérieurs', s.label, outdoorBySurface.get(s.id) ?? 0, 'm²', p.prices.outdoor[s.id]);
   const plotArea = p.plot ? polygonArea(p.plot.points) : 0;
-  const bought = new Map<string, { label: string; price: number; count: number }>();
+  const bought = new Map<string, { label: string; price: number; count: number; lot: string }>();
   for (const i of p.items) {
     const e = catalogEntry(i.kind);
     const price = i.cost ?? e.cost;
@@ -197,9 +201,9 @@ export function computeEstimate(p: Project): Estimate {
     const key = `${label}|${price}`;
     const line = bought.get(key);
     if (line) line.count++;
-    else bought.set(key, { label, price, count: 1 });
+    else bought.set(key, { label, price, count: 1, lot: e.lot ?? 'Équipement' });
   }
-  for (const b of bought.values()) push(`item:${b.label}|${b.price}`, 'Équipement', b.label, b.count, 'u', b.price);
+  for (const b of bought.values()) push(`item:${b.label}|${b.price}`, b.lot, b.label, b.count, 'u', b.price);
   const metered = lines.reduce((s, l) => s + l.total, 0);
   const byFunding: Record<Funding, number> = { 'eco-ptz': 0, bank: 0, cash: 0, aid: 0, none: 0 };
   const planned = p.works.length && !p.budget.plan ? 0 : lines.reduce((s, l) => s + (l.covered ? 0 : l.total), 0);

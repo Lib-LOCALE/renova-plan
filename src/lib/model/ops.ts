@@ -17,6 +17,7 @@ import {
 import type { FloorMaterial, Item, Opening, OpeningKind, OutdoorSurface, OutdoorZone, Phase, Plot, Project, Pt, Ref, Room, Stair, Status, Wall, WallKind } from './types';
 import { uid } from './types';
 import { findFreeOpeningOffset } from './physics';
+import { alignRoofWindow } from './roof';
 
 const JOINT = 0.025;
 const roundPt = (p: Pt): Pt => ({ x: round(p.x), y: round(p.y) });
@@ -432,7 +433,11 @@ export function moveRef(p: Project, ref: Ref, delta: Pt, phase: Phase = 'after')
   else if (ref.kind === 'room') moveRoom(p, ref.id, delta);
   else if (ref.kind === 'plot') movePlot(p, delta);
   else if (ref.kind === 'zone') moveZone(p, ref.id, delta);
-  else if (ref.kind === 'item') box(p.items.find((e) => e.id === ref.id)!);
+  else if (ref.kind === 'item') {
+    const it = p.items.find((e) => e.id === ref.id)!;
+    box(it);
+    alignRoofWindow(p, it);
+  }
   else if (ref.kind === 'stair') box(p.stairs.find((e) => e.id === ref.id)!);
   else if (ref.kind === 'note') box(p.notes.find((e) => e.id === ref.id)!);
   else if (ref.kind === 'dim') {
