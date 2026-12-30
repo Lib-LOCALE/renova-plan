@@ -551,3 +551,26 @@ test('toits : quatre formes, combles sous rampants, trémie et garde-corps', asy
   await shot('toit-structure');
   expect(errors).toEqual([]);
 });
+
+test('planches : élévations, façades, coupes et PDF à l’échelle', async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openSampleFlat(page);
+  await page.locator('header [aria-label="Menu"]').click();
+  await page.getByRole('button', { name: 'Plans à l’échelle' }).click();
+  const dialog = page.locator('dialog.sheets');
+  await expect(dialog.locator('.pages')).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
+  const pages = dialog.locator('.page > svg');
+  expect(await pages.count()).toBeGreaterThan(4);
+  if (process.env.CAPTURES) for (let i = 0; i < (await pages.count()); i++) await pages.nth(i).screenshot({ path: info.outputPath(`planche-${i}.png`) });
+  const wait = page.waitForEvent('download', { timeout: 60_000 });
+  await dialog.getByRole('button', { name: 'Enregistrer en PDF' }).click();
+  const file = await (await wait).path();
+  const pdf = await readFile(file);
+  if (process.env.CAPTURES) await (await wait).saveAs(info.outputPath('planches.pdf'));
+  // A3 paysage : 420 × 297 mm, soit 1190,55 × 841,89 points.
+  expect(pdf.toString('latin1')).toMatch(/MediaBox \[0 0 1190\.5\d* 841\.8\d*\]/);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});

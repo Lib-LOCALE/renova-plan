@@ -15,8 +15,9 @@
   let printing = $state(false);
   $effect(() => {
     if (!box) return;
-    if (app.dialog && !box.open) box.showModal();
-    if (!app.dialog && box.open) box.close();
+    const mine = app.dialog && app.dialog !== 'sheets';
+    if (mine && !box.open) box.showModal();
+    if (!mine && box.open) box.close();
     if (app.dialog === 'report') shot = app.shot?.() ?? null;
   });
   const close = () => (app.dialog = null);
@@ -42,7 +43,7 @@
 
 <dialog bind:this={box} oncancel={(e) => { e.preventDefault(); close(); }} aria-label={app.dialog === 'news' ? t('Nouveautés') : t('Fenêtre')}>
   {#if app.dialog === 'news'}<WhatsNew />
-  {:else if app.dialog}
+  {:else if app.dialog && app.dialog !== 'sheets'}
     <div class="dlg">
       <div class="rowb hd">
         <h2>{app.dialog === 'new' ? t('Nouveau projet') : app.dialog === 'help' ? t('Raccourcis') : t('Dossier pour artisans')}</h2>
@@ -64,6 +65,8 @@
     </div>
   {/if}
 </dialog>
+
+{#if app.dialog === 'sheets'}{#await import('./SheetsDialog.svelte') then { default: Sheets }}<Sheets />{/await}{/if}
 
 {#if app.dialog === 'report' || printing}
   <div id="print-root">

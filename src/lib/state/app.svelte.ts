@@ -94,7 +94,7 @@ class AppState {
   showLabels = $state(true);
   showDims = $state(false);
   theme = $state<Theme>('light');
-  dialog = $state<null | 'new' | 'help' | 'report' | 'news'>(null);
+  dialog = $state<null | 'new' | 'help' | 'report' | 'news' | 'sheets'>(null);
   toast = $state<{ text: string; kind: 'ok' | 'err' } | null>(null);
   filePath = $state<string | null>(null);
   dirty = $state(false);

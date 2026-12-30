@@ -107,10 +107,8 @@ export function ceilingPans(p: Project, r: Pick<Room, 'level' | 'points'>, ceili
   return splitByPlanes(r.points, [...roomSlopes(p, r, ceiling), { a: 0, b: 0, c: ceiling }]);
 }
 
-/** Surface de mur entre deux hauteurs, le long de [a, b], sous les pans donnés. */
-export function areaUnder(planes: Plane[], a: Pt, b: Pt, y0: number, y1: number): number {
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  if (y1 <= y0 || len < 1e-6) return 0;
+/** Hauteur sous les pans le long de [a, b] : couples (part du trajet, hauteur) à chaque cassure. */
+export function heightLine(planes: Plane[], a: Pt, b: Pt, y0: number, y1: number): [number, number][] {
   const lines = [...planes.map((f) => [planeAt(f, a), planeAt(f, b)]), [y1, y1]];
   const cuts = new Set([0, 1]);
   const cross = (u: number[], v: number[]) => {
@@ -123,7 +121,15 @@ export function areaUnder(planes: Plane[], a: Pt, b: Pt, y0: number, y1: number)
   });
   const at = [...cuts].sort((u, v) => u - v);
   const h = (k: number) => Math.max(0, Math.min(...lines.map(([u, v]) => u + (v - u) * k)) - y0);
-  return at.slice(1).reduce((s, k, i) => s + ((h(at[i]) + h(k)) / 2) * (k - at[i]) * len, 0);
+  return at.map((k) => [k, y0 + h(k)]);
+}
+
+/** Surface de mur entre deux hauteurs, le long de [a, b], sous les pans donnés. */
+export function areaUnder(planes: Plane[], a: Pt, b: Pt, y0: number, y1: number): number {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (y1 <= y0 || len < 1e-6) return 0;
+  const line = heightLine(planes, a, b, y0, y1);
+  return line.slice(1).reduce((s, [k, h], i) => s + ((line[i][1] + h) / 2 - y0) * (k - line[i][0]) * len, 0);
 }
 
 /** Contour d'un escalier sur le plan. */

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -10,6 +11,8 @@ export default defineConfig(({ mode }) => ({
   clearScreen: false,
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [svelte(), ...(mode === 'single' ? [viteSingleFile()] : [])],
+  resolve: { alias: Object.fromEntries(['html2canvas', 'canvg', 'dompurify'].map((id) => [id, fileURLToPath(new URL('./src/lib/plan/unused.ts', import.meta.url))])) },
+  optimizeDeps: { include: ['jspdf', 'svg2pdf.js'] },
   server: { port: 1420, strictPort: true, host: '127.0.0.1' },
   build: {
     target: 'es2022',

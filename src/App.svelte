@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, SaveAll, X, Palette, Megaphone } from '@lucide/svelte';
+  import { Check, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, SaveAll, X, Palette, Megaphone, Ruler } from '@lucide/svelte';
   import logo from '../icons/icon-static.svg?url';
   import { computeEstimate, fmtArea, fmtEur } from './lib/model/estimate';
   import type { Phase } from './lib/model/types';
@@ -189,6 +189,7 @@
               <button onclick={() => closeAnd(() => app.exportSvg())}><Download size={17} />{t('Exporter le plan')}</button>
               <button onclick={() => closeAnd(() => app.exportPng())}><Download size={17} />{t('Exporter une image 3D')}</button>
               <button onclick={() => closeAnd(() => app.exportCsv())}><Download size={17} />{t('Exporter le budget')}</button>
+              <button onclick={() => closeAnd(() => (app.dialog = 'sheets'))}><Ruler size={17} />{t('Plans à l’échelle')}</button>
               <button onclick={() => closeAnd(() => (app.dialog = 'report'))}><FileText size={17} />{t('Dossier pour artisans')}</button>
               <hr />
               <div class="themes"><Palette size={17} />{#each THEMES as th}<button aria-pressed={app.theme === th.id} onclick={() => { app.theme = th.id; app.savePrefs(); }}>{t(th.label)}</button>{/each}</div>
