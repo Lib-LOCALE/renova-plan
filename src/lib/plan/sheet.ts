@@ -6,7 +6,6 @@ import { FAR_SCALE, PLAN_CSS, PLAN_DEFS, planBounds, planMarkup, SHEET_VARS } fr
 
 /** Planches à l'échelle : une unité du dessin vaut un millimètre de papier. */
 export type Paper = 'a4' | 'a3';
-export type SheetLook = 'atelier' | 'technique' | 'suisse';
 export const PAPERS: Record<Paper, { w: number; h: number }> = { a4: { w: 297, h: 210 }, a3: { w: 420, h: 297 } };
 export const SCALES = [20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000];
 
@@ -14,7 +13,6 @@ export interface SheetOptions {
   paper: Paper;
   /** Échelle voulue ; une vue trop grande passe à la suivante qui tient. */
   scale: number | 'auto';
-  look: SheetLook;
   draw: DrawStyle;
   plans: Phase[];
   rooms: string[];
@@ -88,8 +86,6 @@ interface Drawing {
   body: (x: number, y: number) => string;
 }
 
-const accent = (look: SheetLook) => (look === 'suisse' ? CLAY : look === 'atelier' ? BLUE : INK);
-
 function sizeOf(v: View, scale: number) {
   const k = 1000 / scale;
   const left = 5;
@@ -110,12 +106,12 @@ function viewDrawing(v: View, scale: number, o: SheetOptions, unit: 'm' | 'cm', 
       const px = (u: number) => x + u * k;
       const py = (u: number) => y + (v.y1 - u) * k;
       const pts = (list: Pt[]) => list.map((q) => `${n(px(q.x))},${n(py(q.y))}`).join(' ');
-      const color = accent(o.look);
+      const color = BLUE;
       let out = '';
       if (v.outline.length) out += `<polygon points="${pts(v.outline)}" fill="${o.draw === 'line' ? '#ffffff' : '#fbf9f5'}"/>`;
       out += `<image x="${n(x)}" y="${n(y)}" width="${n(W)}" height="${n(H)}" preserveAspectRatio="none" href="${image}"/>`;
       if (v.outline.length) out += `<polygon points="${pts(v.outline)}" fill="none" stroke="${INK}" stroke-width=".35" stroke-linejoin="round"/>`;
-      for (const c of v.cut) out += `<polygon points="${pts(c)}" fill="${o.look === 'atelier' ? BLUE : INK}"/>`;
+      for (const c of v.cut) out += `<polygon points="${pts(c)}" fill="${BLUE}"/>`;
       const ground = v.kind === 'section' ? 0 : v.y0;
       const over = v.kind === 'wall' ? 0 : 4;
       out += line(px(0) - over, py(ground), px(v.width) + over, py(ground), 0.6);
@@ -176,10 +172,8 @@ function keyPlan(r: Room, x: number, y: number, w: number, h: number, color: str
 interface Plate { title: string; phase: Phase; scale: number; reduced: boolean; plan: boolean; room?: Room; drawings: Drawing[] }
 
 /** Zone de dessin laissée par le cartouche. */
-export function drawArea(paper: Paper, look: SheetLook) {
+export function drawArea(paper: Paper) {
   const { w, h } = PAPERS[paper];
-  if (look === 'technique') return { x: 11, y: 11, w: w - 22 - 50, h: h - 22 };
-  if (look === 'suisse') return { x: 12, y: 27, w: w - 24, h: h - 27 - 13 };
   return { x: 10, y: 8, w: w - 20, h: h - 16 - 21 };
 }
 
@@ -190,43 +184,20 @@ function frame(p: Project, s: Plate, no: string, o: SheetOptions): string {
   const t = o.tr;
   const phase = t(PHASE_NAME[s.phase]);
   const dims = p.dimUnit === 'cm' ? t('Cotes en cm') : t('Cotes en m');
-  const color = accent(o.look);
-  const legend = (x: number, y: number, vertical: boolean) => {
+  const legend = (x: number, y: number) => {
     if (!s.plan || s.phase !== 'site') return '';
     return ([['Existant', '#1f272e'], ['À créer', '#157a55'], ['À démolir', '#c4322b']] as const)
-      .map(([label, c], i) => (vertical ? box(x, y + i * 4.2 - 2, 4, 2, c) + text(x + 5.5, y + i * 4.2, t(label), { size: 2.4 }) : box(x + i * 21, y - 2, 4, 2, c) + text(x + i * 21 + 5.5, y, t(label), { size: 2.4 }))).join('');
+      .map(([label, c], i) => box(x + i * 21, y - 2, 4, 2, c) + text(x + i * 21 + 5.5, y, t(label), { size: 2.4 })).join('');
   };
   let out = '';
-  if (o.look === 'technique') {
-    const x = w - 11 - 48;
-    const row = (y: number, label: string, value: string, size = 3.4) => line(x, y, w - 8, y, 0.18) + text(x + 3, y + 4, label, { size: 2.1, color: SOFT }) + text(x + 3, y + 4 + size + 1, fit(value, size, 44), { size, bold: true });
-    out += `<rect x="8" y="8" width="${w - 16}" height="${h - 16}" fill="none" stroke="${INK}" stroke-width=".5"/>` + line(x, 8, x, h - 8, 0.35);
-    out += s.room ? keyPlan(s.room, x + 3, 12, 45, 45, INK) : s.plan ? northArrow(x + 25.5, 34, 10, p.north, INK) : '';
-    out += legend(x + 3, 70, true);
-    const y = h - 8 - 90;
-    out += row(y, t('Projet'), p.name) + row(y + 15, t('Planche'), s.title) + row(y + 30, t('État'), phase) + row(y + 45, t('Date'), o.date);
-    out += line(x, y + 60, w - 8, y + 60, 0.18) + scaleBar(x + 5, y + 67, s.scale, INK, 36) + text(x + 3, y + 73, dims, { size: 2.1, color: SOFT });
-    out += line(x, y + 75, w - 8, y + 75, 0.35) + line(x + 25.5, y + 75, x + 25.5, h - 8, 0.18) + text(x + 3, y + 79, t('Échelle'), { size: 2.1, color: SOFT }) + text(x + 3, y + 86.5, `1:${s.scale}`, { size: 5.4, bold: true }) + text(x + 28.5, y + 79, t('Planche'), { size: 2.1, color: SOFT }) + text(x + 28.5, y + 86.5, no, { size: 5.4, bold: true });
-    return out;
-  }
-  if (o.look === 'suisse') {
-    out += text(12, 18, fit(s.title, 8.5, w - 130), { size: 8.5, bold: true, color: BLUE }) + box(12, 22, 24, 1, CLAY);
-    out += text(w - 12, 18, no, { size: 8.5, bold: true, color: CLAY, anchor: 'end' });
-    out += text(w - 34, 13, `${t('Échelle')} 1:${s.scale}`, { size: 3, bold: true, color: BLUE, anchor: 'end' }) + text(w - 34, 18, phase, { size: 3, color: SOFT, anchor: 'end' });
-    out += line(12, h - 11.5, w - 12, h - 11.5, 0.18, BLUE) + text(12, h - 6.5, fit(p.name, 3, 90), { size: 3, bold: true, color: BLUE }) + text(110, h - 6.5, o.date, { size: 2.6, color: SOFT }) + text(145, h - 6.5, dims, { size: 2.6, color: SOFT });
-    out += legend(180, h - 6.5, false) + scaleBar(w - 62, h - 7, s.scale, BLUE, 40);
-    if (s.plan) out += northArrow(w - 18, 40, 5, p.north, CLAY);
-    if (s.room) out += keyPlan(s.room, w - 112, 1.5, 30, 24, CLAY);
-    return out;
-  }
   const y = h - 8 - 20;
   const mid = w - 10 - 118;
   out += box(10, y, w - 20, 20, PLASTER) + box(10, y, 26, 20, BLUE) + text(23, y + 13.2, no, { size: 9, bold: true, color: '#ffffff', anchor: 'middle' });
   out += text(41, y + 8.6, fit(s.title, 5.2, mid - 45), { size: 5.2, bold: true, color: BLUE }) + text(41, y + 14.8, fit(`${p.name}  ·  ${phase}`, 3, mid - 45), { size: 3, color: INK });
   out += line(mid, y + 4, mid, y + 16, 0.2, BLUE) + text(mid + 5, y + 7.4, t('Échelle'), { size: 2.2, color: SOFT }) + text(mid + 5, y + 14.6, `1:${s.scale}`, { size: 6, bold: true, color: CLAY });
   out += scaleBar(mid + 32, y + 8.4, s.scale, BLUE, 38) + text(mid + 32, y + 15, `${o.date}  ·  ${dims}`, { size: 2.3, color: SOFT });
-  out += s.room ? keyPlan(s.room, w - 10 - 34, y - 0.5, 32, 21, color) : s.plan ? northArrow(w - 10 - 14, y + 11.2, 5.6, p.north, BLUE) : '';
-  return out + legend(41, y + 18.4, false);
+  out += s.room ? keyPlan(s.room, w - 10 - 34, y - 0.5, 32, 21, BLUE) : s.plan ? northArrow(w - 10 - 14, y + 11.2, 5.6, p.north, BLUE) : '';
+  return out + legend(41, y + 18.4);
 }
 
 /** Range des vues par lignes ; rend null si l'une déborde. */
@@ -289,7 +260,7 @@ function place(area: { x: number; y: number; w: number; h: number }, rows: Drawi
 
 /** Toutes les planches demandées, dans l'ordre du dossier. */
 export function buildSheets(p: Project, o: SheetOptions): Sheet[] {
-  const area = drawArea(o.paper, o.look);
+  const area = drawArea(o.paper);
   const plates: (Plate & { rows: Drawing[][] })[] = [];
   const several = p.levels.length > 1;
   for (const phase of o.plans)
@@ -368,10 +339,16 @@ export function bakeSheet(svg: string, host: HTMLElement, id: string): string {
       el.removeAttribute('class');
       for (const [key, v] of Object.entries(set)) el.setAttribute(key, v);
       if (el.tagName === 'text' && set.stroke !== 'none') {
-        // Contour blanc sous le texte : une copie dessous, lisible par tout lecteur PDF.
-        const halo = el.cloneNode(true) as SVGElement;
-        halo.setAttribute('fill', set.stroke);
-        el.before(halo);
+        // Contour blanc sous le texte : des copies décalées, car le PDF ignore l'épaisseur du trait d'un texte.
+        const d = Number(set['stroke-width']) * 0.45;
+        for (let i = 0; i < 8; i++) {
+          const halo = el.cloneNode(true) as SVGElement;
+          halo.setAttribute('fill', set.stroke);
+          halo.setAttribute('stroke', 'none');
+          halo.setAttribute('x', String(n5(Number(el.getAttribute('x') ?? 0) + Math.cos((i * Math.PI) / 4) * d)));
+          halo.setAttribute('y', String(n5(Number(set.y) + Math.sin((i * Math.PI) / 4) * d)));
+          el.before(halo);
+        }
         el.setAttribute('stroke', 'none');
       }
     }

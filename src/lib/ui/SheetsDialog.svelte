@@ -1,12 +1,11 @@
 <script lang="ts" module>
-  import type { Paper, SheetLook } from '../plan/sheet';
+  import type { Paper } from '../plan/sheet';
   import type { DrawStyle } from '../three/scene';
 
   /** Gardés d'une ouverture à l'autre. */
   const kept = $state({
     paper: 'a3' as Paper,
     scale: 'auto' as number | 'auto',
-    look: 'atelier' as SheetLook,
     draw: 'color' as DrawStyle,
     before: true,
     site: false,
@@ -63,7 +62,6 @@
     const made = buildSheets($state.snapshot(app.project) as typeof app.project, {
       paper: kept.paper,
       scale: kept.scale,
-      look: kept.look,
       draw: kept.draw,
       plans,
       rooms: rooms.filter(picked).map((r) => r.id),

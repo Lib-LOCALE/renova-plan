@@ -273,7 +273,7 @@ export function section(p: Project, axis: 'x' | 'y', at: number | null, phase: P
       const roof = roofOver(p, l.id, [w.a, w.b]);
       const spot = add(origin, mul(right, mid));
       const under = roof ? Math.min(...roofPlanes(p, roof).map((f: Plane) => f.a * spot.x + f.b * spot.y + f.c)) : Infinity;
-      for (const [y0, y1] of cutWall(p, w, l, t, phase, under)) rect(mid - half, mid + half, l.elevation + y0, l.elevation + y1);
+      for (const [y0, y1] of cutWall(p, w, l, t, phase, under)) rect(mid - half, mid + half, l.elevation + (y0 ? y0 : -l.slab), l.elevation + y1);
       facesX.push(mid - half, mid + half);
     }
     // Planchers : là où le trait traverse une pièce, sauf dans une trémie.

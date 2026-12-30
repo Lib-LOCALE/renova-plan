@@ -19,6 +19,26 @@ async function openSampleFlat(page: Page) {
   await expect(dialog).toBeHidden();
 }
 
+/** Un étage de combles au-dessus de l'appartement, et un escalier qui y monte. */
+async function addAttic(page: Page) {
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('renovaplan.autosave.v2') ?? 'null')?.rooms.length)).toBeGreaterThan(2);
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!);
+    const base = p.levels[0];
+    const outer = p.walls.filter((w: any) => w.level === base.id && w.kind === 'exterior');
+    const xs = outer.flatMap((w: any) => [w.a.x, w.b.x]);
+    const ys = outer.flatMap((w: any) => [w.a.y, w.b.y]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    p.levels.push({ ...base, id: 'l1', name: 'Combles', elevation: base.elevation + base.height + base.slab });
+    p.walls.push(...outer.map((w: any, i: number) => ({ ...w, id: `up${i}`, level: 'l1' })));
+    const t = outer[0].thickness / 2;
+    p.rooms.push({ ...p.rooms[0], id: 'attic', name: 'Combles', level: 'l1', points: [{ x: x0 + t, y: y0 + t }, { x: x1 - t, y: y0 + t }, { x: x1 - t, y: y1 - t }, { x: x0 + t, y: y1 - t }] });
+    p.stairs.push({ id: 'st1', level: base.id, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: 3, d: 0.9, rotation: 0, shape: 'straight', steps: 14, status: 'create', view: 'both' });
+    localStorage.setItem('renovaplan.autosave.v2', JSON.stringify(p));
+  });
+  await page.reload();
+}
+
 test('plan 2D vierge, glisser-déposer d’une pièce, annuler et rétablir', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
@@ -313,8 +333,10 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
     localStorage.removeItem('renovaplan.nouveautes');
   });
   await page.reload();
-  await expect(news).toContainText('Des toits et des combles');
+  await expect(news).toContainText('Des plans à l’échelle pour vos artisans');
   await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Des toits et des combles');
   await news.getByRole('button', { name: 'Suivant' }).click();
   await expect(news).toContainText('Chaque mur a sa finition');
   await news.getByRole('button', { name: 'Suivant' }).click();
@@ -479,23 +501,7 @@ test('toits : quatre formes, combles sous rampants, trémie et garde-corps', asy
     await page.waitForTimeout(900);
     await page.screenshot({ path: `test-results/${name}.png` });
   };
-  // Un étage de combles au-dessus de l'appartement, et un escalier qui y monte.
-  await expect.poll(async () => (await read())?.rooms.length).toBeGreaterThan(2);
-  await page.evaluate(() => {
-    const p = JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!);
-    const base = p.levels[0];
-    const outer = p.walls.filter((w: any) => w.level === base.id && w.kind === 'exterior');
-    const xs = outer.flatMap((w: any) => [w.a.x, w.b.x]);
-    const ys = outer.flatMap((w: any) => [w.a.y, w.b.y]);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    p.levels.push({ ...base, id: 'l1', name: 'Combles', elevation: base.elevation + base.height + base.slab });
-    p.walls.push(...outer.map((w: any, i: number) => ({ ...w, id: `up${i}`, level: 'l1' })));
-    const t = outer[0].thickness / 2;
-    p.rooms.push({ ...p.rooms[0], id: 'attic', name: 'Combles', level: 'l1', points: [{ x: x0 + t, y: y0 + t }, { x: x1 - t, y: y0 + t }, { x: x1 - t, y: y1 - t }, { x: x0 + t, y: y1 - t }] });
-    p.stairs.push({ id: 'st1', level: base.id, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: 3, d: 0.9, rotation: 0, shape: 'straight', steps: 14, status: 'create', view: 'both' });
-    localStorage.setItem('renovaplan.autosave.v2', JSON.stringify(p));
-  });
-  await page.reload();
+  await addAttic(page);
   await page.locator('[aria-label="Affichage"]').getByRole('button', { name: 'Les deux' }).click();
   await page.getByRole('tab', { name: 'Toits', exact: true }).click();
   await page.locator('button.tile', { hasText: 'Toit 4 pans' }).click();
@@ -572,5 +578,24 @@ test('planches : élévations, façades, coupes et PDF à l’échelle', async (
   expect(pdf.toString('latin1')).toMatch(/MediaBox \[0 0 1190\.5\d* 841\.8\d*\]/);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('planches : maison à combles, façades et coupes avec toit', async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openSampleFlat(page);
+  await addAttic(page);
+  await page.getByRole('tab', { name: 'Toits', exact: true }).click();
+  await page.locator('button.tile', { hasText: 'Toit 2 pans' }).click();
+  await page.locator('header [aria-label="Menu"]').click();
+  await page.getByRole('button', { name: 'Plans à l’échelle' }).click();
+  const dialog = page.locator('dialog.sheets');
+  for (const name of ['Avant travaux', 'Après travaux']) await dialog.getByLabel(name).uncheck();
+  await expect(dialog.locator('.pages')).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 });
+  const captions = dialog.locator('figcaption');
+  await expect(captions.filter({ hasText: 'Façades' }).first()).toBeVisible();
+  await expect(captions.filter({ hasText: 'Coupes' }).first()).toBeVisible();
+  if (process.env.CAPTURES) for (let i = 0; i < (await captions.count()); i++) await dialog.locator('.page > svg').nth(i).screenshot({ path: info.outputPath(`maison-${i}.png`) });
   expect(errors).toEqual([]);
 });
