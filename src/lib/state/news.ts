@@ -8,6 +8,7 @@ export interface News {
 
 /** Nouveautés présentées, de la plus récente à la plus ancienne. Seulement ce qui change pour l'utilisateur. */
 export const NEWS: News[] = [
+  { version: '26.12.22', art: 'dims', title: 'Des plans à l’échelle pour vos artisans', text: 'Sortez les murs de la cuisine ou du bain vus de face, les façades et deux coupes, cotés et à l’échelle sur A4 ou A3. Couleur, lavis ou trait, puis un PDF net à imprimer.', where: 'Menu, puis Plans à l’échelle' },
   { version: '26.12.21', art: 'screen', title: 'Des toits et des combles', text: 'Posez un toit 2 pans, 4 pans ou monopente et ses fenêtres. Baissez son pied : les rampants coupent les murs et le Carrez suit. Chaque escalier perce le plancher du dessus, avec son garde-corps.', where: 'Tiroir Pièces, onglets Toits et Structure' },
   { version: '26.12.20', art: 'screen', title: 'Chaque mur a sa finition', text: 'Peignez ou carrelez un mur, une crédence ou toute une pièce. Tournez les lames du parquet et posez vos propres motifs à partir d’une photo. Le budget suit.', where: 'Tiroir Couleurs, onglet Murs' },
   { version: '26.12.19', art: 'screen', title: 'Le budget suit la rénovation', text: 'Cochez ce qui est à refaire dans une pièce : sol, murs ou plafond. Changez chaque prix, puis transformez une ligne en devis. La TVA est détaillée.', where: 'Bouton du montant, en haut à droite' },

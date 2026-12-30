@@ -67,3 +67,9 @@ La maquette d'abord. Le plan ou la 3D occupe toute la fenêtre, posé sur un fon
 
 - Faire : réutiliser les variables, garder les chiffres alignés, nommer les actions par leur effet.
 - Ne pas faire : colorer les contrôles inactifs, ajouter des cartes hors nuancier, coder une couleur d'interface en dur.
+
+<!-- basilou-studio:debut -->
+## Règles visuelles validées (Basilou Studio)
+
+- **[layout]** Planches à l'échelle : habillage « bandeau d'atelier » (cartouche en bandeau, bleu de travail), rendu couleur, lavis ou trait au choix.
+<!-- basilou-studio:fin -->

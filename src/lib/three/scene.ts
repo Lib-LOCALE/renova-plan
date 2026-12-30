@@ -14,6 +14,9 @@ import { textureOf, wallParts, type WallPart } from '../model/covers';
 
 export type ViewMode = 'model' | 'exploded' | 'level' | 'exterior' | 'top' | 'walk';
 
+/** Rendu d'une élévation : couleurs réelles, lavis clair ou trait seul. */
+export type DrawStyle = 'color' | 'wash' | 'line';
+
 export interface SceneOptions {
   phase: Phase;
   mode: ViewMode;
@@ -24,6 +27,8 @@ export interface SceneOptions {
   furniture: boolean;
   electrical?: boolean;
   tint: boolean;
+  /** Portes fermées : une porte entrouverte cacherait le mur dessiné. */
+  shut?: boolean;
 }
 
 export interface SceneLabel {
@@ -265,6 +270,66 @@ export class HouseScene {
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
     return this.renderer.domElement.toDataURL('image/png');
+  }
+
+  /** Vue droite et à l'échelle d'un mur, d'une façade ou d'une coupe : fond transparent, traits des arêtes. */
+  elevation(p: Project, o: SceneOptions, v: { origin: Pt; right: Pt; look: Pt; width: number; y0: number; y1: number; front: number; back: number }, ppm: number, style: DrawStyle): string {
+    this.update(p, o);
+    const root = this.root!;
+    root.children[root.children.length - 1].visible = false;
+    const old = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+    const edges: THREE.LineSegments[] = [];
+    const ink = new THREE.LineBasicMaterial({ color: 0x2b2620 });
+    const flat = new Map<string, THREE.Material>();
+    for (const mesh of [...root.children] as THREE.Mesh[]) {
+      if (!mesh.visible || !mesh.geometry) continue;
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      {
+        const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 24), ink);
+        lines.frustumCulled = false;
+        edges.push(lines);
+      }
+      if (style === 'color') {
+        mat.polygonOffset = !mat.transparent;
+        mat.polygonOffsetFactor = mat.polygonOffsetUnits = 1.5;
+        continue;
+      }
+      old.set(mesh, mat);
+      const tint = style === 'wash' ? mat.color.clone().lerp(new THREE.Color(0xffffff), 0.55) : new THREE.Color(0xffffff);
+      const m = new THREE.MeshBasicMaterial({ color: mat.transparent ? 0xd5e6ec : tint, map: style === 'wash' && !mat.transparent ? mat.map : null, side: mat.side, toneMapped: false, transparent: mat.transparent, opacity: mat.transparent ? 0.55 : 1, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 });
+      flat.set(mesh.uuid, m);
+      mesh.material = m;
+    }
+    if (edges.length) root.add(...edges);
+    const W = Math.min(4096, Math.max(16, Math.round(v.width * ppm)));
+    const H = Math.min(4096, Math.max(16, Math.round((v.y1 - v.y0) * ppm)));
+    const cam = new THREE.OrthographicCamera(0, v.width, v.y1, v.y0, 0.001, v.front + v.back);
+    cam.position.set(v.origin.x - v.look.x * v.front, 0, v.origin.y - v.look.y * v.front);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(v.origin.x, 0, v.origin.y);
+    cam.updateMatrixWorld();
+    // Lumière de dessin : devant, en haut à gauche, quelle que soit l'heure choisie.
+    const c = this.center;
+    const from = new THREE.Vector3(-v.look.x * 1 - v.right.x * 0.45, 0.85, -v.look.y * 1 - v.right.y * 0.45).normalize();
+    this.sun.position.copy(c).addScaledVector(from, this.radius * 3 + 12);
+    this.sun.color.set(0xffffff);
+    this.sun.intensity = 2.7;
+    // Les ombres d'une autre pièce tomberaient sur le mur dessiné.
+    this.sun.castShadow = false;
+    this.scene.environmentIntensity = 1.1;
+    const ratio = this.renderer.getPixelRatio();
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(W, H, false);
+    this.renderer.render(this.scene, cam);
+    const url = this.renderer.domElement.toDataURL('image/png');
+    this.renderer.setPixelRatio(ratio);
+    this.sun.castShadow = true;
+    this.scene.environmentIntensity = 0.42;
+    old.forEach((m, mesh) => (mesh.material = m));
+    flat.forEach((m) => m.dispose());
+    ink.dispose();
+    this.resize();
+    return url;
   }
 
   pickAt(x: number, y: number): Ref | null {
@@ -848,9 +913,10 @@ export class HouseScene {
     const lw = o.width / leaves;
     for (let i = 0; i < leaves; i++) {
       const left = i === 0 ? !o.hinge : false;
-      const hinge = add(add(w.a, mul(d, left ? x0 : x1)), mul(n, side * t));
-      const rot = rotatePoint(left ? d : mul(d, -1), { x: 0, y: 0 }, (left ? 1 : -1) * side * 62);
+      const hinge = add(add(w.a, mul(d, left ? x0 : x1)), mul(n, s.shut ? 0 : side * t));
+      const rot = rotatePoint(left ? d : mul(d, -1), { x: 0, y: 0 }, (left ? 1 : -1) * side * (s.shut ? 0 : 62));
       m.box(hinge, base, rot, 0, lw, 0.01, Math.min(top, o.height), -0.018, 0.018, 'leaf');
+      if (s.shut && top > 1.1) m.box(hinge, base, rot, lw - 0.19, lw - 0.06, 1.03, 1.05, -0.06, 0.06, 'entry');
     }
   }
 
