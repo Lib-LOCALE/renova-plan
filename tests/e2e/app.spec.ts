@@ -335,8 +335,10 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
     localStorage.removeItem('renovaplan.nouveautes');
   });
   await page.reload();
-  await expect(news).toContainText('Vos fichiers entrent et sortent');
+  await expect(news).toContainText('Le soir, vos lampes éclairent');
   await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Vos fichiers entrent et sortent');
   await news.getByRole('button', { name: 'Suivant' }).click();
   await expect(news).toContainText('Des plans à l’échelle pour vos artisans');
   await news.getByRole('button', { name: 'Suivant' }).click();
@@ -681,5 +683,133 @@ test('échanges : plan PDF posé à son échelle', async ({ page }, info) => {
   const { underlays } = await saved(page);
   expect(underlays[0].width).toBeCloseTo(14.85, 2);
   if (process.env.CAPTURES) { await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath('pdf-pose.png') }); }
+  expect(errors).toEqual([]);
+});
+
+test('soir : lampe réglée, angle gardé, photo retrouvée et image 4K', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openSampleFlat(page);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('renovaplan.autosave.v2') ?? 'null')?.rooms.length)).toBeGreaterThan(2);
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!);
+    p.items = p.rooms.slice(0, 2).map((r: any, i: number) => {
+      const mid = (k: 'x' | 'y') => (Math.min(...r.points.map((q: any) => q[k])) + Math.max(...r.points.map((q: any) => q[k]))) / 2;
+      return { id: `lampe${i}`, level: r.level, kind: 'elec-plafonnier', x: mid('x'), y: mid('y'), w: 0.3, d: 0.3, h: 0.08, elevation: 2.42, rotation: 0, status: 'existing' };
+    });
+    localStorage.setItem('renovaplan.autosave.v2', JSON.stringify(p));
+  });
+  await page.reload();
+  await page.keyboard.press('1');
+  await page.locator('.tools [aria-label="Soleil"]').click();
+  const pilot = page.locator('.pilot');
+  await pilot.getByRole('button', { name: 'Nuit', exact: true }).click();
+  await expect(pilot).toContainText('2 lampes allumées');
+
+  // Le même état que l'application : le module servi à la page est partagé.
+  const state = '/src/lib/state/app.svelte.ts';
+  const inspector = page.locator('aside');
+  await page.evaluate(async (m) => {
+    const { app } = await import(m);
+    app.select([{ kind: 'item', id: 'lampe0' }]);
+    app.panel = 'props';
+  }, state);
+  await inspector.getByRole('button', { name: 'Froide' }).click();
+  await inspector.getByLabel('Allumée le soir').uncheck();
+  await expect(pilot).toContainText('1 lampe allumée');
+  if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('lampe.png') });
+  await inspector.getByLabel('Allumée le soir').check();
+
+  // Un angle gardé ramène la caméra, l'heure et la phase.
+  const kept = await page.evaluate(async (m) => {
+    const { app } = await import(m);
+    app.keepView();
+    const v = app.project.views[0];
+    app.hour = 9;
+    app.setPhase('before');
+    app.mode3d = 'exterior';
+    return { eye: v.eye, night: v.night, thumb: v.thumb.length };
+  }, state);
+  expect(kept.night).toBe(true);
+  expect(kept.thumb).toBeGreaterThan(2000);
+  await page.waitForTimeout(500);
+  await page.evaluate(async (m) => {
+    const { app } = await import(m);
+    app.openView(app.project.views[0]);
+  }, state);
+  await expect.poll(() => page.evaluate(async (m) => {
+    const { app } = await import(m);
+    const gap = app.camera.pose().eye.map((x: number, i: number) => Math.abs(x - app.project.views[0].eye[i]));
+    return app.night && app.phase === 'after' && Math.max(...gap) < 0.02;
+  }, state)).toBe(true);
+
+  // Pellicule : l'angle gardé s'y range, se renomme et se rouvre.
+  await page.getByRole('button', { name: 'Vues et photos' }).click();
+  const film = page.locator('.film');
+  await film.getByRole('button', { name: 'Garder cette vue' }).click();
+  await expect(film.locator('.view')).toHaveCount(2);
+  await film.getByLabel('Nom de la vue').fill('Salon le soir');
+  await film.getByLabel('Nom de la vue').press('Enter');
+  await film.locator('.view .shot').first().click();
+  await expect(film.locator('.view').nth(1)).toContainText('Salon le soir');
+
+  // Rideau : l'état d'avant suit la même caméra, et la poignée se déplace.
+  await page.getByRole('button', { name: 'Comparer' }).click();
+  const grip = page.getByRole('slider', { name: 'Rideau Avant / Après' });
+  await expect(grip).toHaveAttribute('aria-valuenow', '50');
+  const line = (await grip.boundingBox())!;
+  await page.mouse.move(line.x + 22, line.y + line.height * 0.46);
+  await page.mouse.down();
+  await page.mouse.move(line.x - 178, line.y + line.height * 0.46, { steps: 5 });
+  await page.mouse.up();
+  expect(Number(await grip.getAttribute('aria-valuenow'))).toBeLessThan(45);
+  await page.waitForTimeout(800);
+  if (process.env.CAPTURES) {
+    await page.screenshot({ path: info.outputPath('comparer.png') });
+    await pilot.getByRole('button', { name: 'Midi', exact: true }).click();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: info.outputPath('comparer-jour.png') });
+    const both = page.waitForEvent('download', { timeout: 60_000 });
+    await page.locator('header [aria-label="Menu"]').click();
+    await page.getByRole('button', { name: 'Exporter une image 3D' }).click();
+    await (await both).saveAs(info.outputPath('comparer4k.png'));
+  }
+  await page.locator('.phases').getByRole('button', { name: 'Après' }).click();
+  await expect(grip).toHaveCount(0);
+
+  // La photo reste hors de la sauvegarde automatique, et revient après un redémarrage.
+  const shot = await page.screenshot();
+  const chooser = page.waitForEvent('filechooser');
+  await film.getByRole('button', { name: 'Ajouter une photo' }).click();
+  await (await chooser).setFiles([{ name: 'cloison.png', mimeType: 'image/png', buffer: shot }]);
+  const photo = page.getByRole('dialog', { name: 'Photo de chantier' });
+  await photo.getByLabel('Note').fill('Rail à reprendre');
+  await photo.getByLabel('Note').blur();
+  if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('photo.png') });
+  await photo.getByRole('button', { name: 'Épingler sur le plan' }).click();
+  await page.keyboard.press('2');
+  const plan = (await page.locator('.plan').first().boundingBox())!;
+  await page.mouse.click(plan.x + plan.width * 0.42, plan.y + plan.height * 0.45);
+  await expect(page.locator('.pin')).toHaveCount(1);
+  if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('pastille.png') });
+  await page.locator('.pin').click();
+  await expect(photo.getByLabel('Note')).toHaveValue('Rail à reprendre');
+  await photo.getByRole('button', { name: 'Fermer' }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!).photos[0].src)).toBeUndefined();
+  await page.reload();
+  await expect.poll(() => page.evaluate(async (m) => {
+    const { app } = await import(m);
+    return app.pictures[app.project.photos?.[0]?.id]?.startsWith('data:image/jpeg') ?? false;
+  }, state)).toBe(true);
+
+  await page.keyboard.press('1');
+  await expect(page.locator('.v3 canvas')).toBeVisible();
+  const download = page.waitForEvent('download', { timeout: 60_000 });
+  await page.locator('header [aria-label="Menu"]').click();
+  await page.getByRole('button', { name: 'Exporter une image 3D' }).click();
+  const png = await readFile((await (await download).path())!);
+  expect(png.readUInt32BE(16)).toBe(3840);
+  if (process.env.CAPTURES) await (await download).saveAs(info.outputPath('image4k.png'));
   expect(errors).toEqual([]);
 });

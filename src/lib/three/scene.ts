@@ -7,12 +7,15 @@ import { ceilingPans, lift, openWells, planeAt, ROOF_WINDOW, roofBase, roofOver,
 import type { Item, Level, Model3d, Opening, OutdoorZone, Phase, Project, Pt, Ref, Roof, Room, Stair, Texture, Wall, WallCover } from '../model/types';
 import { sunAt, type Season } from '../model/sun';
 import { visibleIn } from '../model/types';
+import { DIFFUSERS, isLit, litLamps, TONES, toneOf } from '../model/lamps';
 import { bakeModel } from '../exchange/model3d';
 import { buildItem } from './furniture';
 import { Mesher, type Baked, type Faces } from './mesher';
 import { photoTexture, surfaceTexture, turned } from './textures';
 import { textureOf, wallParts, type WallPart } from '../model/covers';
 
+/** Place de l'œil et point regardé, en mètres. */
+export interface Pose { eye: [number, number, number]; target: [number, number, number] }
 export type ViewMode = 'model' | 'exploded' | 'level' | 'exterior' | 'top' | 'walk';
 
 /** Rendu d'une élévation : couleurs réelles, lavis clair ou trait seul. */
@@ -30,6 +33,8 @@ export interface SceneOptions {
   tint: boolean;
   /** Portes fermées : une porte entrouverte cacherait le mur dessiné. */
   shut?: boolean;
+  /** Nuit tombée : seules les lampes posées éclairent. */
+  night?: boolean;
 }
 
 export interface SceneLabel {
@@ -42,6 +47,10 @@ export interface SceneLabel {
 
 const FLOOR_KEYS: Record<string, string> = { oak: 'oak', tile: 'tile', slate: 'slate', concrete: 'concrete', terracotta: 'terracotta', carpet: 'carpet', vinyl: 'vinyl' };
 const EYE = 1.6;
+/** Au-delà, une carte graphique modeste n'a plus de place pour les ombres et les textures. */
+const MAX_LAMPS = 8;
+/** Lumens ramenés à l'exposition de la maquette : un plafonnier éclaire bien une pièce de 15 m². */
+const CANDELA = 1 / 170;
 
 type Skin = Record<'front' | 'back', WallPart[] | null>;
 
@@ -68,9 +77,15 @@ export class HouseScene {
   private opts: SceneOptions | null = null;
   private photos: Texture[] = [];
   private models: Model3d[] = [];
+  private lamps = new THREE.Group();
+  private halo: THREE.Texture | null = null;
+  private hidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   private shadowOnly: THREE.ShadowMaterial | null = null;
   labels: SceneLabel[] = [];
   onFrame: (() => void) | null = null;
+  /** Même maquette dans un autre état, vue par la même caméra. */
+  twin: HouseScene | null = null;
+  private following = false;
   private overlay = new THREE.Group();
   /** Gardés d'un survol à l'autre : les recréer recompilerait leur shader à chaque fois. */
   private overlayMats = new Map<string, THREE.Material>();
@@ -101,7 +116,7 @@ export class HouseScene {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.025;
     this.sun.shadow.radius = 3;
-    this.scene.add(this.sun, this.sun.target, this.overlay);
+    this.scene.add(this.sun, this.sun.target, this.overlay, this.lamps);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
@@ -127,6 +142,9 @@ export class HouseScene {
     this.clearOverlay();
     this.overlayMats.forEach((m) => m.dispose());
     this.mats.forEach((m) => m.dispose());
+    this.clearLamps();
+    this.halo?.dispose();
+    this.hidden.dispose();
     this.shadowOnly?.dispose();
     this.scene.environment?.dispose();
     this.sun.shadow.dispose();
@@ -365,6 +383,7 @@ export class HouseScene {
     if (key.startsWith('paint:')) m = std({ color: key.slice(6), roughness: 0.62 });
     // Un objet importé peut avoir des faces à l'envers : on dessine les deux côtés.
     else if (key.startsWith('model:')) m = std({ color: key.slice(6), roughness: 0.68, side: THREE.DoubleSide });
+    else if (key.startsWith('glow:')) m = new THREE.MeshBasicMaterial({ color: new THREE.Color(key.slice(5)).lerp(new THREE.Color(0xffffff), 0.45) });
     else if (key.startsWith('chip:')) m = std({ color: key.slice(5), roughness: 0.9 });
     else if (key === 'glass') m = new THREE.MeshPhysicalMaterial({ color: 0xbfe3ee, transparent: true, opacity: 0.28, roughness: 0.04, metalness: 0, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
     else if (key === 'water') m = new THREE.MeshPhysicalMaterial({ color: 0x38b6d4, transparent: true, opacity: 0.56, roughness: 0.08, metalness: 0.05, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false });
@@ -477,6 +496,8 @@ export class HouseScene {
       outdoors ? this.material('grass') : (this.shadowOnly ??= new THREE.ShadowMaterial({ opacity: 0.2 })),
     );
     ground.receiveShadow = true;
+    // La nuit, les ombres des lampes n'ont rien à dessiner sur la planche de présentation.
+    ground.visible = outdoors || !o.night;
     group.add(ground);
     this.root = group;
     this.scene.add(group);
@@ -484,7 +505,9 @@ export class HouseScene {
     this.center.set(cx, top * 0.42, cz);
     this.radius = Math.hypot(b.w, b.h, top) * 0.5 + 0.5;
     this.size = { x: b.w / 2, y: top, z: b.h / 2 };
-    this.placeSun(o, p);
+    this.clearLamps();
+    if (o.night) this.lightNight(p, o, levels);
+    else this.placeSun(o, p);
     this.renderer.shadowMap.needsUpdate = true;
     this.controls.enabled = o.mode !== 'walk';
     if (modeChanged) this.aim(true);
@@ -492,7 +515,66 @@ export class HouseScene {
     this.invalidate();
   }
 
+  private clearLamps() {
+    for (const l of this.lamps.children) {
+      if (l instanceof THREE.PointLight) l.dispose();
+      else if (l instanceof THREE.Sprite) l.material.dispose();
+      else if (l instanceof THREE.Mesh) l.geometry.dispose();
+    }
+    this.lamps.clear();
+  }
+
+  /** Nuit : une lueur froide pour lire les volumes, et chaque lampe allumée avec ses ombres. */
+  private lightNight(p: Project, o: SceneOptions, levels: Level[]) {
+    this.sun.castShadow = false;
+    this.sun.color.setRGB(0.55, 0.68, 1);
+    this.sun.intensity = 0.16;
+    this.sun.position.copy(this.center).add(new THREE.Vector3(-0.4, 1, 0.5).multiplyScalar(this.radius * 3));
+    this.sun.target.position.copy(this.center);
+    this.scene.environmentIntensity = 0.1;
+    const lamps = litLamps(p, o.phase, levels.map((l) => l.id), MAX_LAMPS);
+    for (const lamp of lamps) {
+      const base = this.levelBase(p, p.levels.find((l) => l.id === lamp.level)!, o);
+      const light = new THREE.PointLight(lamp.color, lamp.lumens * CANDELA, 14, 2);
+      light.position.set(lamp.x, base + lamp.z, lamp.y);
+      light.castShadow = true;
+      light.shadow.mapSize.set(512, 512);
+      light.shadow.camera.near = 0.04;
+      light.shadow.bias = -0.002;
+      light.shadow.normalBias = 0.03;
+      light.shadow.radius = 4;
+      this.lamps.add(light);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: (this.halo ??= haloTexture()), color: lamp.color, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.5, depthWrite: false }));
+      halo.position.copy(light.position);
+      halo.scale.setScalar(Math.min(1.1, 0.35 + lamp.lumens / 3000));
+      halo.raycast = () => {};
+      this.lamps.add(halo);
+    }
+    if (!lamps.length || o.mode === 'exterior' || o.mode === 'walk') return;
+    // Murs coupés pour voir dedans : leur partie haute retient quand même la lumière dans la pièce.
+    const m = new Mesher();
+    const full = { ...o, mode: 'walk' as const, shut: false };
+    const collide = this.collide;
+    this.collide = [];
+    for (const l of levels) {
+      const walls = p.walls.filter((w) => w.level === l.id && visibleIn(w.status, o.phase));
+      for (const w of walls) this.buildWall(m, p, w, walls, [], l, this.levelBase(p, l, o), 99, { x: 0, y: 0 }, full);
+    }
+    this.collide = collide;
+    for (const mesh of [...m.build((k) => this.material(k)).children] as THREE.Mesh[]) {
+      if (!mesh.castShadow) {
+        mesh.geometry.dispose();
+        continue;
+      }
+      mesh.material = this.hidden;
+      mesh.receiveShadow = false;
+      this.lamps.add(mesh);
+    }
+  }
+
   private placeSun(o: SceneOptions, p: Project) {
+    this.sun.castShadow = true;
+    this.scene.environmentIntensity = 0.42;
     const { dir: ground, altitude } = sunAt(p, o.season, o.hour);
     const alt = Math.max(0.09, (altitude * Math.PI) / 180);
     const r = this.radius * 3 + 12;
@@ -546,7 +628,9 @@ export class HouseScene {
       const q = room ? centroid(room.points) : { x: c.x, y: c.z };
       const level = p.levels.find((l) => l.id === o.level);
       this.camera.position.set(q.x, (level?.elevation ?? 0) + EYE, q.y);
-      this.walkYaw = Math.PI;
+      // Regard vers le coin le plus éloigné : jamais le nez contre un mur.
+      const far = room?.points.reduce((a, b) => (dist(b, q) > dist(a, q) ? b : a));
+      this.walkYaw = far ? Math.atan2(q.x - far.x, q.y - far.y) : Math.PI;
       this.walkPitch = -0.05;
       this.applyWalkLook();
       return;
@@ -621,7 +705,8 @@ export class HouseScene {
   }
 
   private bakeItem(it: Item, base: number, previous: Map<string, Baked>): Baked {
-    const key = [it.id, it.kind, it.x, it.y, it.w, it.d, it.h, it.elevation, it.rotation, it.color, it.model, base].join('|');
+    const lit = this.opts?.night && isLit(it) ? `glow:${TONES[toneOf(it)].color}` : '';
+    const key = [it.id, it.kind, it.x, it.y, it.w, it.d, it.h, it.elevation, it.rotation, it.color, it.model, base, lit].join('|');
     let baked = previous.get(key);
     if (!baked) {
       const model = it.model && this.models.find((x) => x.id === it.model);
@@ -630,6 +715,7 @@ export class HouseScene {
         const solo = new Mesher();
         buildItem(solo, it, base);
         baked = solo.bake(`item|${it.id}`);
+        if (lit) for (const c of baked) if (DIFFUSERS.has(c.key)) c.key = lit;
       }
     }
     this.baked.set(key, baked);
@@ -1086,6 +1172,11 @@ export class HouseScene {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, (t - this.lastT) / 1000 || 0);
     this.lastT = t;
+    if (this.following) {
+      if (this.dirty) this.renderer.render(this.scene, this.camera);
+      this.dirty = false;
+      return;
+    }
     if (this.opts?.mode === 'walk') this.walkStep(dt);
     else this.controls.update();
     const dx = this.shiftTo.x - this.shift.x;
@@ -1099,8 +1190,16 @@ export class HouseScene {
     if (!this.dirty) return;
     this.dirty = false;
     this.renderer.render(this.scene, this.camera);
+    this.twin?.follow(this);
     this.onFrame?.();
   };
+
+  private follow(leader: HouseScene) {
+    this.following = true;
+    this.camera.copy(leader.camera, false);
+    this.renderer.render(this.scene, this.camera);
+    this.dirty = false;
+  }
 
   project(v: THREE.Vector3) {
     this.camera.updateMatrixWorld();
@@ -1108,7 +1207,6 @@ export class HouseScene {
     return { x: ((p.x + 1) / 2) * this.host.clientWidth, y: ((1 - p.y) / 2) * this.host.clientHeight, visible: p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 };
   }
 
-  /** Cadre à nouveau toute la maquette. */
   /** Maison seule, sans le sol de présentation, une fois ses motifs chargés. */
   async house(p: Project, phase: Phase): Promise<THREE.Group> {
     this.update(p, { phase, mode: 'exterior', level: p.levels[0].id, cut: 1, hour: 12, season: 'summer', furniture: true, electrical: true, tint: false });
@@ -1119,6 +1217,61 @@ export class HouseScene {
     return group;
   }
 
+  /** Angle courant, à garder. */
+  pose(): Pose {
+    const eye = this.camera.position;
+    const target = this.opts?.mode === 'walk' ? eye.clone().add(this.camera.getWorldDirection(new THREE.Vector3())) : this.controls.target;
+    const cm = (v: THREE.Vector3) => v.toArray().map((x) => Math.round(x * 1000) / 1000) as Pose['eye'];
+    return { eye: cm(eye), target: cm(target) };
+  }
+
+  /** Revient à un angle gardé, une fois la maquette à jour. */
+  place({ eye, target }: Pose) {
+    this.camera.position.set(...eye);
+    if (this.opts?.mode === 'walk') {
+      const d = new THREE.Vector3(...target).sub(this.camera.position).normalize();
+      this.walkYaw = Math.atan2(-d.x, -d.z);
+      this.walkPitch = Math.asin(Math.max(-1, Math.min(1, d.y)));
+      this.applyWalkLook();
+      return;
+    }
+    this.controls.target.set(...target);
+    this.controls.update();
+    this.invalidate();
+  }
+
+  /** Décalage de la maquette à l'écran pour laisser la place aux panneaux, en part de la largeur. */
+  get offset() {
+    return this.shift.x / (this.host.clientWidth || 1);
+  }
+
+  /** Photo de la vue à la taille voulue, avec son fond, sans repères ni place réservée aux panneaux. */
+  picture(width: number, height = Math.round((width * (this.host.clientHeight || 1)) / (this.host.clientWidth || 1))): HTMLCanvasElement {
+    const ratio = this.renderer.getPixelRatio();
+    const out = document.createElement('canvas');
+    [out.width, out.height] = [width, height];
+    const g = out.getContext('2d')!;
+    const night = !!this.opts?.night;
+    const fade = g.createRadialGradient(width / 2, height * (night ? 0.2 : 0.44), 0, width / 2, height * (night ? 0.2 : 0.44), Math.max(width, height) * 0.8);
+    const tones = night ? ['#2b3650', '#1b2439', '#12182a'] : ['#faf5ec', '#f0e8da', '#e4d8c5'];
+    tones.forEach((c, i) => fade.addColorStop([0, 0.55, 1][i], c));
+    g.fillStyle = fade;
+    g.fillRect(0, 0, width, height);
+    this.overlay.visible = false;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.camera.clearViewOffset();
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+    g.drawImage(this.renderer.domElement, 0, 0, width, height);
+    this.overlay.visible = true;
+    this.renderer.setPixelRatio(ratio);
+    this.resize();
+    return out;
+  }
+
+  /** Cadre à nouveau toute la maquette. */
   fit(p: Project) {
     if (this.opts) this.frame(this.opts, p);
     this.invalidate();
@@ -1132,4 +1285,19 @@ export class HouseScene {
     this.applyShift();
     return url;
   }
+}
+
+/** Lueur douce autour d'une ampoule. */
+function haloTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  fade.addColorStop(0, 'rgba(255,255,255,1)');
+  fade.addColorStop(0.18, 'rgba(255,255,255,0.42)');
+  fade.addColorStop(0.5, 'rgba(255,255,255,0.1)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
 }

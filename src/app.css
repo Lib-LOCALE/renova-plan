@@ -31,6 +31,7 @@
   --grid-2: #e8dfd0;
   --room-alpha: 0.46;
   --view3d: radial-gradient(90% 75% at 50% 44%, #faf5ec 0, #f0e8da 58%, #e4d8c5 100%);
+  --view3d-night: radial-gradient(120% 90% at 50% 20%, #2b3650, #12182a 75%);
   --shadow: 0 10px 28px rgb(80 58 30 / 0.17);
   color-scheme: light;
 }

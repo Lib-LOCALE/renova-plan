@@ -1,6 +1,7 @@
 import { catalogEntry, ROOM_CHIPS } from './catalog';
 import { rectPoints } from './geometry';
 import type { FloorMaterial, OpeningKind, Project, Status, WallKind } from './types';
+import { cleanViews } from './views';
 import { DEFAULT_BUDGET, DEFAULT_PRICES, emptyProject } from './types';
 
 type Legacy = Record<string, any>;
@@ -123,7 +124,7 @@ export function parseProject(text: string): Project {
       }
     }
     if (data.levels?.length === 0) throw new Error('Le projet doit contenir un niveau.');
-    return {
+    return cleanViews({
       ...base, ...data,
       zones: data.zones ?? [],
       // Avant 26.12.19, les devis saisis remplaçaient tout le métré : ces projets gardent leur total.
@@ -135,7 +136,7 @@ export function parseProject(text: string): Project {
         outdoor: { ...DEFAULT_PRICES.outdoor, ...data.prices?.outdoor },
         walls: { ...DEFAULT_PRICES.walls, ...data.prices?.walls },
       },
-    } as Project;
+    } as Project);
   }
   if (Array.isArray(data?.walls) && 'title_fr' in data) return fromLegacy(data);
   throw new Error("Ce fichier ne ressemble pas à un projet RenovaPlan.");

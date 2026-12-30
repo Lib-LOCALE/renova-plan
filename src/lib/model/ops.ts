@@ -577,6 +577,8 @@ export function removeLevel(p: Project, id: string) {
   p.notes = kept(p.notes);
   p.roofs = kept(p.roofs);
   p.underlays = kept(p.underlays);
+  p.views = p.views && kept(p.views);
+  p.photos = p.photos && kept(p.photos);
 }
 
 /** Échange un étage avec son voisin du dessus (1) ou du dessous (-1). */

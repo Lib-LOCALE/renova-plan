@@ -108,6 +108,15 @@ export interface Room {
   referenceArea?: number;
 }
 
+export type LampTone = 'warm' | 'neutral' | 'cool';
+
+/** Réglages d'une lampe ; absents, elle est allumée avec la puissance de son modèle. */
+export interface Light {
+  off?: boolean;
+  lumens?: number;
+  tone?: LampTone;
+}
+
 export interface Item {
   id: string;
   level: string;
@@ -126,6 +135,7 @@ export interface Item {
   cost?: number;
   /** Objet 3D importé qui remplace la forme du catalogue. */
   model?: string;
+  light?: Light;
 }
 
 /** Objet 3D importé (GLB, OBJ, Sweet Home 3D), réduit à l'essentiel et gardé dans le projet. */
@@ -278,6 +288,38 @@ export interface Prices {
   roofing: number;
 }
 
+/** Angle 3D gardé, avec la lumière et l'état du chantier du moment. */
+export interface View {
+  id: string;
+  name: string;
+  mode: 'level' | 'model' | 'exploded' | 'exterior' | 'top' | 'walk';
+  level: string;
+  phase: Phase;
+  cut: number;
+  hour: number;
+  season: 'winter' | 'mid' | 'summer';
+  night?: boolean;
+  eye: [number, number, number];
+  target: [number, number, number];
+  thumb: string;
+}
+
+/** Photo de chantier, posée à l'endroit où elle a été prise. */
+export interface Photo {
+  id: string;
+  name: string;
+  /** Jour de la prise de vue, AAAA-MM-JJ. */
+  date: string;
+  level: string;
+  /** Endroit sur le plan ; absent tant que la photo n'est pas épinglée. */
+  at?: Pt;
+  note?: string;
+  aspect: number;
+  thumb: string;
+  /** Pleine taille : présente seulement dans le fichier enregistré. */
+  src?: string;
+}
+
 export interface Project {
   format: 'renovaplan';
   version: 2;
@@ -301,6 +343,8 @@ export interface Project {
   underlays: Underlay[];
   textures?: Texture[];
   models?: Model3d[];
+  views?: View[];
+  photos?: Photo[];
   works: WorkItem[];
   prices: Prices;
   budget: Budget;

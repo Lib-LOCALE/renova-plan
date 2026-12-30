@@ -72,8 +72,7 @@ function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-/** `side` : plus grand côté gardé, pour une image qui sert de motif et non de plan. */
-export async function readImage(f: File, side?: number): Promise<{ src: string; aspect: number; name: string }> {
+async function loadImage(f: File): Promise<{ src: string; image: HTMLImageElement; name: string }> {
   const src = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
@@ -86,8 +85,22 @@ export async function readImage(f: File, side?: number): Promise<{ src: string; 
     i.onerror = () => reject(new Error("Ce format d'image n'est pas pris en charge."));
     i.src = src;
   });
+  return { src, image, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) };
+}
+
+/** `side` : plus grand côté gardé, pour une image qui sert de motif et non de plan. */
+export async function readImage(f: File, side?: number): Promise<{ src: string; aspect: number; name: string }> {
+  const { src, image, name } = await loadImage(f);
   const { naturalWidth: w, naturalHeight: h } = image;
-  return { src: side ? resize(image, side) : shrink(image, w, h, src), aspect: w / h, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) };
+  return { src: side ? resize(image, side) : shrink(image, w, h, src), aspect: w / h, name };
+}
+
+/** Photo de chantier : pleine taille raisonnable, vignette et jour de la prise de vue. */
+export async function readPhoto(f: File) {
+  const { image, name } = await loadImage(f);
+  const day = new Date(f.lastModified);
+  const date = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  return { src: resize(image, 1600), thumb: resize(image, 320), aspect: image.naturalWidth / image.naturalHeight, name, date };
 }
 
 function resize(image: HTMLImageElement, side: number): string {

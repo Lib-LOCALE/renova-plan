@@ -40,6 +40,8 @@ La maquette d'abord. Le plan ou la 3D occupe toute la fenêtre, posé sur un fon
 - Haut gauche : projet, version, annuler, rétablir. Haut centre : 3D, Plan, Les deux. Haut droite : surface (ouvre Pièces), montant (ouvre Budget), enregistrer, menu, puis les phases.
 - Bas gauche : niveaux. Bas droite : cadrage, soleil, œil (ce qui est affiché), se promener.
 - Tiroir du bas : sept familles, des onglets, puis des vignettes à glisser. Recliquer la famille ouverte replie le tiroir.
+- Vues et photos : le bouton appareil photo remplace le tiroir du bas par la pellicule. Vues gardées à gauche, photos de chantier par date à droite. Une photo épinglée est une pastille ronde sur le plan et la 3D, visible tant que la pellicule est ouverte.
+- Comparer : quatrième bouton des phases. Un trait blanc à poignée bleu de travail sépare Avant et Après sur toute la 3D.
 - Soleil : le bouton ouvre le cadran autour de la parcelle, le pilote (moment, heure, saison) et le panneau « Terrain et soleil ». Le tiroir se replie, puis revient à la fermeture. Le doré (`--sun`, `--sun-arc`) est réservé au soleil.
 - Barre bleu marine à flèche au-dessus de l'objet sélectionné, icônes seules avec info-bulle.
 - Panneau droit flottant de 340 px, fermé par défaut.
@@ -72,4 +74,5 @@ La maquette d'abord. Le plan ou la 3D occupe toute la fenêtre, posé sur un fon
 ## Règles visuelles validées (Basilou Studio)
 
 - **[layout]** Planches à l'échelle : habillage « bandeau d'atelier » (cartouche en bandeau, bleu de travail), rendu couleur, lavis ou trait au choix.
+- **[layout]** Vues gardées et photos de chantier dans une pellicule en bas, à la place du tiroir ; « Comparer » tire un rideau Avant/Après sur toute la 3D. *(Pourquoi : Piste A « La pellicule » validée au Studio le 2026-12-30)*
 <!-- basilou-studio:fin -->
