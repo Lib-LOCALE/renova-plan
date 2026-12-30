@@ -171,7 +171,7 @@
           <button class="btn" onclick={() => app.setTool('calibrate')}>{t('Régler l’échelle')}</button>
           <button class="btn danger" onclick={() => app.commit((p) => (p.underlays = p.underlays.filter((u) => u.level !== app.level)))}>{t('Retirer')}</button>
         </div>
-      {:else}<p class="muted">{t('Importez une photo de croquis ou un plan, puis redessinez par-dessus.')}</p>{/if}
+      {:else}<p class="muted">{t('Importez une photo, un croquis ou un PDF, puis redessinez par-dessus.')}</p>{/if}
     </section>
     <section class="stack">
       <div class="rowb"><h2>{t('Parcelle')}</h2>{#if app.project.plot}<button class="btn" onclick={() => app.select([{ kind: 'plot', id: 'plot' }])}>{t('Sélectionner')}</button>{:else}<button class="btn" onclick={() => { app.commit((p) => void wrapPlotAroundHouse(p)); app.select([{ kind: 'plot', id: 'plot' }]); }}><Plus size={14} />{t('Créer')}</button>{/if}</div>
@@ -363,7 +363,7 @@
           </div>
         </div>
       {/if}
-      <button class="btn" onclick={() => app.keepArticle(item, item.label || t(meta.label))}><BookmarkPlus size={14} />{t('Garder dans Mes meubles')}</button>
+      {#if !item.model}<button class="btn" onclick={() => app.keepArticle(item, item.label || t(meta.label))}><BookmarkPlus size={14} />{t('Garder dans Mes meubles')}</button>{/if}
     {:else if stair}
       <label class="field"><span>{t('Forme')}</span><select value={stair.shape} onchange={(e) => { const v = e.currentTarget.value as Stair['shape']; setS((s) => (s.shape = v)); }}><option value="straight">{t('Droit')}</option><option value="quarter">{t('Quart tournant')}</option><option value="half">{t('Demi-tournant')}</option></select></label>
       <div class="grid2">

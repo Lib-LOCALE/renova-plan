@@ -3,7 +3,7 @@ import { addBoxedRoom, addItem, addOpening, addStair, addWall, addZone, setPlot 
 import { ANNEX_PRESETS, placeRoom, PLOT_PRESETS, ROOM_PRESETS, ZONE_PRESETS } from '../model/place';
 import { rectPoints } from '../model/geometry';
 import { coverWithRoof, riseFor } from '../model/roof';
-import type { Item, OpeningKind, RoofKind, StairShape } from '../model/types';
+import type { Item, Model3d, OpeningKind, RoofKind, StairShape } from '../model/types';
 import { emptyProject } from '../model/types';
 import { HouseScene, type SceneOptions } from './scene';
 
@@ -21,13 +21,14 @@ let broken = false;
 let idle: ReturnType<typeof setTimeout> | undefined;
 
 /** Cotes d'un article personnel, qui remplacent celles de son modèle. */
-export type ThumbSource = Pick<Item, 'kind' | 'w' | 'd' | 'h' | 'elevation' | 'color'>;
+export type ThumbSource = Pick<Item, 'kind' | 'w' | 'd' | 'h' | 'elevation' | 'color'> & { mesh?: Model3d };
 
 function itemThumb(s: HouseScene, source: ThumbSource): string {
   const e = catalogEntry(source.kind);
   const p = emptyProject();
-  const { kind, w, d, h, elevation, color } = source;
-  addItem(p, 'l0', kind, 0, 0, 'existing', { w, d, h, elevation, color });
+  const { kind, w, d, h, elevation, color, mesh } = source;
+  if (mesh) p.models = [mesh];
+  addItem(p, 'l0', kind, 0, 0, 'existing', { w, d, h, elevation, color, model: mesh?.id });
   const height = Math.min(h, 2.4);
   const y = itemElevation(source) + height / 2;
   const smallWall = e.mount === 'wall' && w < 0.35;

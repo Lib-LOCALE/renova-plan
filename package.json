@@ -1,7 +1,7 @@
 {
   "name": "renova-plan",
   "private": true,
-  "version": "26.12.22",
+  "version": "26.12.23",
   "type": "module",
   "description": "Plans 2D, maquette 3D et chiffrage de rénovation, hors ligne",
   "license": "MIT",
@@ -20,7 +20,9 @@
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-fs": "^2.7.1",
+    "fflate": "^0.8.4",
     "jspdf": "^4.2.1",
+    "pdfjs-dist": "^6.5.438",
     "svg2pdf.js": "^2.10.0",
     "three": "^0.187.0"
   },

@@ -12,7 +12,7 @@ import { uid } from '../model/types';
 import { standaloneSvg } from '../plan/markup';
 import type { ViewMode } from '../three/scene';
 import { t } from './i18n.svelte';
-import { dataUrlBytes, exportFile, openProjectFile, pickImage, saveProjectFile } from './platform';
+import { dataUrlBytes, exportFile, fileBytes, openProjectFile, pickFiles, readImage, saveProjectFile } from './platform';
 
 export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'split' | 'dim' | 'note' | 'measure' | 'calibrate' | 'plot' | 'zone';
 export type ViewLayout = 'plan' | 'split' | '3d';
@@ -29,13 +29,13 @@ const SEEN = 'renovaplan.nouveautes';
 const MAX_HISTORY = 120;
 
 /** Article personnel : un modèle du catalogue avec ses propres cotes, nom et prix. */
-export type MyArticle = Pick<Item, 'kind' | 'w' | 'd' | 'h' | 'elevation' | 'color' | 'cost'> & { id: string; label: string };
+export type MyArticle = Pick<Item, 'kind' | 'w' | 'd' | 'h' | 'elevation' | 'color' | 'cost' | 'model'> & { id: string; label: string };
 
 /** Copie de travail : les photos de plan, lourdes et jamais modifiées, restent partagées. */
 function cloneProject(p: Project): Project {
   // Les images sont partagées entre les versions : les recopier à chaque geste coûterait cher.
-  const { underlays, textures, ...rest } = p;
-  return { ...structuredClone(rest), underlays: underlays.map((u) => ({ ...u })), textures: textures?.map((x) => ({ ...x })) };
+  const { underlays, textures, models, ...rest } = p;
+  return { ...structuredClone(rest), underlays: underlays.map((u) => ({ ...u })), textures: textures?.map((x) => ({ ...x })), models: models && [...models] };
 }
 
 function loadArticles(): MyArticle[] {
@@ -94,7 +94,9 @@ class AppState {
   showLabels = $state(true);
   showDims = $state(false);
   theme = $state<Theme>('light');
-  dialog = $state<null | 'new' | 'help' | 'report' | 'news' | 'sheets'>(null);
+  dialog = $state<null | 'new' | 'help' | 'report' | 'news' | 'sheets' | 'pdf'>(null);
+  /** Plan PDF choisi, en attente de sa page et de son échelle. */
+  pdf = $state.raw<{ name: string; data: Uint8Array } | null>(null);
   toast = $state<{ text: string; kind: 'ok' | 'err' } | null>(null);
   filePath = $state<string | null>(null);
   dirty = $state(false);
@@ -182,29 +184,88 @@ class AppState {
     this.hour = clampHour(this.project, season, this.hour);
   }
 
-  /** Photo ou scan de plan posé sous le niveau courant, puis mise à l'échelle. */
-  async importPlan() {
+  /** Pose une image de plan sous le niveau courant ; sans largeur connue, l'échelle reste à régler. */
+  layPlan(img: { src: string; aspect: number }, width?: number) {
+    const pts = levelBounds(this.project, this.level);
+    const b = pts.length ? bounds(pts) : { minX: 0, minY: 0, w: 8 };
+    this.commit((p) => {
+      p.underlays = p.underlays.filter((u) => u.level !== this.level);
+      p.underlays.push({ level: this.level, src: img.src, x: b.minX, y: b.minY, width: width ?? Math.max(b.w, 8), aspect: img.aspect, opacity: 0.5, visible: true });
+    });
+    if (this.layout === '3d') this.layout = 'plan';
+    this.fitTick++;
+    if (width) return this.notify(t('Plan posé à l’échelle.'));
+    this.setTool('calibrate');
+    this.notify(t('Glissez sur une longueur connue pour régler l’échelle.'));
+  }
+
+  /** Photo, scan ou PDF d'un plan. */
+  importPlan() {
+    return this.importFile('image/*,.pdf');
+  }
+
+  /** Reconnaît le fichier choisi à son extension. Rend l'identifiant d'un objet 3D prêt à poser. */
+  async importFile(accept = '.sh3d,.pdf,.glb,.gltf,.obj,.mtl,.bin,image/*'): Promise<string | null> {
     try {
-      const img = await pickImage();
-      if (!img) return;
-      const pts = levelBounds(this.project, this.level);
-      const b = pts.length ? bounds(pts) : { minX: 0, minY: 0, w: 8 };
-      this.commit((p) => {
-        p.underlays = p.underlays.filter((u) => u.level !== this.level);
-        p.underlays.push({ level: this.level, src: img.src, x: b.minX, y: b.minY, width: Math.max(b.w, 8), aspect: img.aspect, opacity: 0.5, visible: true });
-      });
-      this.setTool('calibrate');
-      this.notify(t('Glissez sur une longueur connue pour régler l’échelle.'));
+      const files = await pickFiles(accept, /obj/.test(accept));
+      if (!files.length) return null;
+      const find = (re: RegExp) => files.find((f) => re.test(f.name));
+      const house = find(/\.sh3d$/i);
+      if (house) return await this.importSh3d(house);
+      const pdf = find(/\.pdf$/i);
+      if (pdf) {
+        this.pdf = { name: pdf.name, data: await fileBytes(pdf) };
+        this.dialog = 'pdf';
+        return null;
+      }
+      if (find(/\.(glb|gltf|obj)$/i)) {
+        this.notify(t('Lecture du fichier…'));
+        const { readMeshFiles } = await import('../exchange/mesh');
+        const model = await readMeshFiles(await Promise.all(files.map(async (f) => ({ name: f.name, data: await fileBytes(f) }))));
+        this.commit((p) => void (p.models ??= []).push(model));
+        return model.id;
+      }
+      const image = files.find((f) => f.type.startsWith('image/'));
+      if (!image) throw new Error('Ce format de fichier n’est pas pris en charge.');
+      this.layPlan(await readImage(image));
     } catch (e) {
-      this.notify(e instanceof Error ? e.message : String(e), 'err');
+      this.notify(t(e instanceof Error ? e.message : String(e)), 'err');
     }
+    return null;
+  }
+
+  private async importSh3d(file: File): Promise<null> {
+    if (!(await this.canReplaceProject())) return null;
+    this.notify(t('Lecture du fichier…'));
+    const [{ readSh3d }, { sh3dModel }] = await Promise.all([import('../exchange/sh3d'), import('../exchange/mesh')]);
+    const { project, skipped } = await readSh3d(await fileBytes(file), file.name.replace(/\.[^.]+$/, ''), sh3dModel);
+    this.adopt(project);
+    this.phase = 'after';
+    this.tool = 'select';
+    // Le projet n'existe encore dans aucun fichier RenovaPlan.
+    this.markChanged();
+    if (this.autosaveFailed) return null;
+    const lost = skipped ? ` · ${skipped} ${t('éléments non repris')}` : '';
+    this.notify(`${project.walls.length} ${t('murs')}, ${project.rooms.length} ${t('pièces')}, ${project.items.length} ${t('meubles')}${lost}`);
+    return null;
+  }
+
+  /** Retire un objet importé et ses exemplaires posés. */
+  removeModel(id: string) {
+    this.commit((p) => {
+      p.models = p.models?.filter((m) => m.id !== id);
+      p.items = p.items.filter((i) => i.model !== id);
+    });
+    this.dropMissing();
+    this.notify(t('Objet retiré, Ctrl+Z pour revenir'));
   }
 
   /** Photo d'un carrelage, d'un papier peint ou d'un parquet, prête à poser. Renvoie son identifiant. */
   async importTexture(): Promise<string | null> {
     try {
-      const img = await pickImage(1024);
-      if (!img) return null;
+      const [file] = await pickFiles('image/*');
+      if (!file) return null;
+      const img = await readImage(file, 1024);
       const id = uid('x');
       this.commit((p) => void (p.textures ??= []).push({ id, name: img.name || t('Mon motif'), src: img.src, aspect: img.aspect, width: 1, price: 60 }));
       return id;
@@ -448,6 +509,22 @@ class AppState {
 
   exportCsv() {
     return this.exported(() => exportFile(`${this.safeName} - chiffrage.csv`, estimateCsv(this.project), 'text/csv'));
+  }
+
+  exportDxf() {
+    return this.exported(async () => {
+      const { cp1252, projectDxf } = await import('../exchange/dxf');
+      const text = projectDxf(this.project, { phase: this.phase, tr: t, furniture: this.showFurniture, electrical: this.showElectrical });
+      return exportFile(`${this.safeName}.dxf`, cp1252(text), 'image/vnd.dxf');
+    });
+  }
+
+  exportGlb() {
+    this.notify(t('Préparation du fichier…'));
+    return this.exported(async () => {
+      const { projectGlb } = await import('../exchange/glb');
+      return exportFile(`${this.safeName}.glb`, await projectGlb(this.project, this.phase), 'model/gltf-binary');
+    });
   }
 
   exportPng() {

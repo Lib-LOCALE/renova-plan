@@ -10,16 +10,19 @@ export interface Picked {
 const PROJECT_FILTER = [{ name: 'Projet RenovaPlan', extensions: ['renova', 'json'] }];
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
-function pickBrowserFile(accept: string): Promise<File | null> {
+/** Fichiers choisis à la main ; plusieurs à la fois pour un objet et ses images. */
+export function pickFiles(accept: string, multiple = false): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
-    input.onchange = () => resolve(input.files?.[0] ?? null);
-    input.oncancel = () => resolve(null);
+    input.multiple = multiple;
+    input.onchange = () => resolve([...(input.files ?? [])]);
+    input.oncancel = () => resolve([]);
     input.click();
   });
 }
+export const fileBytes = async (f: File) => new Uint8Array(await f.arrayBuffer());
 
 export async function openProjectFile(): Promise<Picked | null> {
   if (isTauri()) {
@@ -29,7 +32,7 @@ export async function openProjectFile(): Promise<Picked | null> {
     if (typeof path !== 'string') return null;
     return { name: base(path), path, text: await readTextFile(path) };
   }
-  const f = await pickBrowserFile('.renova,.json');
+  const [f] = await pickFiles('.renova,.json');
   return f ? { name: f.name, path: null, text: await f.text() } : null;
 }
 
@@ -70,9 +73,7 @@ function download(name: string, blob: Blob) {
 }
 
 /** `side` : plus grand côté gardé, pour une image qui sert de motif et non de plan. */
-export async function pickImage(side?: number): Promise<{ src: string; aspect: number; name: string } | null> {
-  const f = await pickBrowserFile('image/*');
-  if (!f) return null;
+export async function readImage(f: File, side?: number): Promise<{ src: string; aspect: number; name: string }> {
   const src = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
@@ -86,7 +87,7 @@ export async function pickImage(side?: number): Promise<{ src: string; aspect: n
     i.src = src;
   });
   const { naturalWidth: w, naturalHeight: h } = image;
-  return { src: side ? resize(image, side) : shrink(image, src), aspect: w / h, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) };
+  return { src: side ? resize(image, side) : shrink(image, w, h, src), aspect: w / h, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) };
 }
 
 function resize(image: HTMLImageElement, side: number): string {
@@ -106,8 +107,7 @@ const MAX_SIDE = 2400;
 const MAX_CHARS = 1_500_000;
 
 /** Réduit une photo trop lourde : une image de 12 Mpx dépasserait la place de la sauvegarde automatique. */
-function shrink(image: HTMLImageElement, src: string): string {
-  const { naturalWidth: w, naturalHeight: h } = image;
+export function shrink(image: CanvasImageSource, w: number, h: number, src: string): string {
   if (src.length <= MAX_CHARS) return src;
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');

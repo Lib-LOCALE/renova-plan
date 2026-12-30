@@ -4,9 +4,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { catalogEntry, isElectrical, isGateKind, isGlazedKind, isOutdoorWall } from '../model/catalog';
 import { add, bounds, centroid, dist, mul, pointInPolygon, projectOnWall, signedArea, solidSpans, subtractConvex, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
 import { ceilingPans, lift, openWells, planeAt, ROOF_WINDOW, roofBase, roofOver, roofPans, roofPlanes, roofRect, roofWindow, splitByPlanes, stairRect, wellRails, wellsOf } from '../model/roof';
-import type { Item, Level, Opening, OutdoorZone, Phase, Project, Pt, Ref, Roof, Room, Stair, Texture, Wall, WallCover } from '../model/types';
+import type { Item, Level, Model3d, Opening, OutdoorZone, Phase, Project, Pt, Ref, Roof, Room, Stair, Texture, Wall, WallCover } from '../model/types';
 import { sunAt, type Season } from '../model/sun';
 import { visibleIn } from '../model/types';
+import { bakeModel } from '../exchange/model3d';
 import { buildItem } from './furniture';
 import { Mesher, type Baked, type Faces } from './mesher';
 import { photoTexture, surfaceTexture, turned } from './textures';
@@ -66,6 +67,7 @@ export class HouseScene {
   private size = { x: 4, y: 2.5, z: 3 };
   private opts: SceneOptions | null = null;
   private photos: Texture[] = [];
+  private models: Model3d[] = [];
   private shadowOnly: THREE.ShadowMaterial | null = null;
   labels: SceneLabel[] = [];
   onFrame: (() => void) | null = null;
@@ -361,6 +363,8 @@ export class HouseScene {
     if (m) return m;
     const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...o });
     if (key.startsWith('paint:')) m = std({ color: key.slice(6), roughness: 0.62 });
+    // Un objet importé peut avoir des faces à l'envers : on dessine les deux côtés.
+    else if (key.startsWith('model:')) m = std({ color: key.slice(6), roughness: 0.68, side: THREE.DoubleSide });
     else if (key.startsWith('chip:')) m = std({ color: key.slice(5), roughness: 0.9 });
     else if (key === 'glass') m = new THREE.MeshPhysicalMaterial({ color: 0xbfe3ee, transparent: true, opacity: 0.28, roughness: 0.04, metalness: 0, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
     else if (key === 'water') m = new THREE.MeshPhysicalMaterial({ color: 0x38b6d4, transparent: true, opacity: 0.56, roughness: 0.08, metalness: 0.05, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false });
@@ -417,6 +421,7 @@ export class HouseScene {
     this.lastLevel = o.level;
     this.opts = o;
     this.photos = p.textures ?? [];
+    this.models = p.models ?? [];
     this.clearRoot();
     const m = new Mesher();
     this.labels = [];
@@ -616,12 +621,16 @@ export class HouseScene {
   }
 
   private bakeItem(it: Item, base: number, previous: Map<string, Baked>): Baked {
-    const key = [it.id, it.kind, it.x, it.y, it.w, it.d, it.h, it.elevation, it.rotation, it.color, base].join('|');
+    const key = [it.id, it.kind, it.x, it.y, it.w, it.d, it.h, it.elevation, it.rotation, it.color, it.model, base].join('|');
     let baked = previous.get(key);
     if (!baked) {
-      const solo = new Mesher();
-      buildItem(solo, it, base);
-      baked = solo.bake(`item|${it.id}`);
+      const model = it.model && this.models.find((x) => x.id === it.model);
+      if (model) baked = bakeModel(model, it, base, `item|${it.id}`);
+      else {
+        const solo = new Mesher();
+        buildItem(solo, it, base);
+        baked = solo.bake(`item|${it.id}`);
+      }
     }
     this.baked.set(key, baked);
     return baked;
@@ -1100,6 +1109,16 @@ export class HouseScene {
   }
 
   /** Cadre à nouveau toute la maquette. */
+  /** Maison seule, sans le sol de présentation, une fois ses motifs chargés. */
+  async house(p: Project, phase: Phase): Promise<THREE.Group> {
+    this.update(p, { phase, mode: 'exterior', level: p.levels[0].id, cut: 1, hour: 12, season: 'summer', furniture: true, electrical: true, tint: false });
+    const group = this.root!;
+    group.children.at(-1)!.visible = false;
+    await Promise.all((p.textures ?? []).map((x) => Object.assign(new Image(), { src: x.src }).decode().catch(() => {})));
+    await new Promise((done) => setTimeout(done, 50));
+    return group;
+  }
+
   fit(p: Project) {
     if (this.opts) this.frame(this.opts, p);
     this.invalidate();

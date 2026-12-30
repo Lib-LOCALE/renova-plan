@@ -15,11 +15,13 @@
   let printing = $state(false);
   $effect(() => {
     if (!box) return;
-    const mine = app.dialog && app.dialog !== 'sheets';
+    const mine = app.dialog && !own.has(app.dialog);
     if (mine && !box.open) box.showModal();
     if (!mine && box.open) box.close();
     if (app.dialog === 'report') shot = app.shot?.() ?? null;
   });
+  /** Fenêtres chargées à la demande, avec leur propre cadre. */
+  const own = new Set<string>(['sheets', 'pdf']);
   const close = () => (app.dialog = null);
   const est = $derived(computeEstimate(app.project));
   const shopping = $derived(est.lines.filter((l) => l.lot === 'Équipement'));
@@ -43,7 +45,7 @@
 
 <dialog bind:this={box} oncancel={(e) => { e.preventDefault(); close(); }} aria-label={app.dialog === 'news' ? t('Nouveautés') : t('Fenêtre')}>
   {#if app.dialog === 'news'}<WhatsNew />
-  {:else if app.dialog && app.dialog !== 'sheets'}
+  {:else if app.dialog && !own.has(app.dialog)}
     <div class="dlg">
       <div class="rowb hd">
         <h2>{app.dialog === 'new' ? t('Nouveau projet') : app.dialog === 'help' ? t('Raccourcis') : t('Dossier pour artisans')}</h2>
@@ -67,6 +69,8 @@
 </dialog>
 
 {#if app.dialog === 'sheets'}{#await import('./SheetsDialog.svelte') then { default: Sheets }}<Sheets />{/await}{/if}
+
+{#if app.dialog === 'pdf'}{#await import('./PdfDialog.svelte') then { default: Pdf }}<Pdf />{/await}{/if}
 
 {#if app.dialog === 'report' || printing}
   <div id="print-root">

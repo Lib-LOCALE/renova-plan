@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Download, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, SaveAll, X, Palette, Megaphone, Ruler } from '@lucide/svelte';
+  import { Check, Download, FileInput, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, SaveAll, X, Palette, Megaphone, Ruler } from '@lucide/svelte';
   import logo from '../icons/icon-static.svg?url';
   import { computeEstimate, fmtArea, fmtEur } from './lib/model/estimate';
   import type { Phase } from './lib/model/types';
@@ -184,10 +184,13 @@
             <div class="menu pop" role="menu" onclick={(e) => e.stopPropagation()} onkeydown={() => {}} tabindex="-1">
               <button onclick={() => closeAnd(() => (app.dialog = 'new'))}><FilePlus2 size={17} />{t('Nouveau projet')}</button>
               <button onclick={() => closeAnd(() => app.open())}><FolderOpen size={17} />{t('Ouvrir un projet')}</button>
+              <button title="Sweet Home 3D, PDF, GLB, OBJ, image" onclick={() => closeAnd(() => void editor.importFile())}><FileInput size={17} />{t('Importer un fichier')}</button>
               <button title="Ctrl+Maj+S" onclick={() => closeAnd(() => app.save(true))}><SaveAll size={17} />{t('Enregistrer sous…')}</button>
               <hr />
               <button onclick={() => closeAnd(() => app.exportSvg())}><Download size={17} />{t('Exporter le plan')}</button>
               <button onclick={() => closeAnd(() => app.exportPng())}><Download size={17} />{t('Exporter une image 3D')}</button>
+              <button onclick={() => closeAnd(() => app.exportDxf())}><Download size={17} />{t('Exporter en DXF')}</button>
+              <button onclick={() => closeAnd(() => app.exportGlb())}><Download size={17} />{t('Exporter la 3D en GLB')}</button>
               <button onclick={() => closeAnd(() => app.exportCsv())}><Download size={17} />{t('Exporter le budget')}</button>
               <button onclick={() => closeAnd(() => (app.dialog = 'sheets'))}><Ruler size={17} />{t('Plans à l’échelle')}</button>
               <button onclick={() => closeAnd(() => (app.dialog = 'report'))}><FileText size={17} />{t('Dossier pour artisans')}</button>
