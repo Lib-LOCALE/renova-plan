@@ -19,7 +19,7 @@ import {
   wallPolygon,
 } from '../model/geometry';
 import { CARREZ_HEIGHT, headroom, openWells, stairRect, wellRails } from '../model/roof';
-import type { Dimension, Item, Opening, Phase, Project, Pt, Wall } from '../model/types';
+import type { Dimension, DimUnit, Item, Opening, Phase, Project, Pt, Wall } from '../model/types';
 import { visibleIn } from '../model/types';
 import { dimPoints, levelWalls } from './hit';
 import { itemSymbol, stairSymbol } from './symbols';
@@ -202,7 +202,7 @@ export function openingMarkup(o: Opening, w: Wall, center: Pt, site: boolean): s
 
 const crossSign = (nrm: Pt, d: Pt, s: number) => ((nrm.x * d.y - nrm.y * d.x) * s > 0 ? 1 : 0);
 
-export function dimMarkup(d: Dimension, unit: 'm' | 'cm'): string {
+export function dimMarkup(d: Dimension, unit: DimUnit): string {
   const { a, b } = dimPoints(d);
   const nrm = wallNormal(d);
   const dir = wallDir(d);
@@ -227,7 +227,7 @@ function hasManualDimForWall(w: Wall, dims: Dimension[]): boolean {
   );
 }
 
-function wallDimMarkup(w: Wall, center: Pt, rooms: { points: Pt[] }[], unit: 'm' | 'cm'): string {
+function wallDimMarkup(w: Wall, center: Pt, rooms: { points: Pt[] }[], unit: DimUnit): string {
   const len = wallLength(w);
   if (len < 0.15) return '';
   const dir = wallDir(w);

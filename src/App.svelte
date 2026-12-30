@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Download, FileInput, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, SaveAll, X, Palette, Megaphone, Ruler } from '@lucide/svelte';
+  import { Check, Download, FileInput, FilePlus2, FileText, FolderOpen, Languages, CircleHelp, LocateFixed, Minus, RefreshCw, SaveAll, X, Palette, Megaphone, Ruler, Settings2 } from '@lucide/svelte';
   import logo from '../icons/icon-static.svg?url';
   import { computeEstimate, fmtArea, fmtEur } from './lib/model/estimate';
   import type { Phase } from './lib/model/types';
@@ -197,6 +197,7 @@
               <button onclick={() => closeAnd(() => (app.dialog = 'sheets'))}><Ruler size={17} />{t('Plans à l’échelle')}</button>
               <button onclick={() => closeAnd(() => (app.dialog = 'report'))}><FileText size={17} />{t('Dossier pour artisans')}</button>
               <hr />
+              <button onclick={() => closeAnd(() => { app.selection = []; app.panel = 'props'; })}><Settings2 size={17} />{t('Réglages')}</button>
               <div class="themes"><Palette size={17} />{#each THEMES as th}<button aria-pressed={app.theme === th.id} onclick={() => { app.theme = th.id; app.savePrefs(); }}>{t(th.label)}</button>{/each}</div>
               <button onclick={() => i18n.toggle()}><Languages size={17} />{i18n.lang === 'fr' ? 'English' : 'Français'}</button>
               <button onclick={() => closeAnd(() => app.showNews())}><Megaphone size={17} />{t('Nouveautés')}</button>

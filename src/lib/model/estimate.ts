@@ -2,7 +2,7 @@ import { catalogEntry, isGateKind, isGlazedKind, isOutdoorWall, MATERIALS, OUTDO
 import { roomCoverAreas, textureOf, WALL_COVERS } from './covers';
 import { lerp, polygonArea, polygonPerimeter, projectOnWall, wallLength } from './geometry';
 import { areaUnder, carrezArea as carrezOf, ceilingPans, roofArea, roofOver, roofPlanes, roomSlopes } from './roof';
-import type { Funding, OutdoorSurface, Prices, Project, Room } from './types';
+import type { DimUnit, Funding, OutdoorSurface, Prices, Project, Room } from './types';
 
 export interface EstimateLine {
   /** Identifie la ligne pour changer son prix ou la remplacer par un devis. */
@@ -247,7 +247,28 @@ export function computeEstimate(p: Project): Estimate {
 const num = (v: number, digits: number) => v.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const fmtEur = (v: number) => `${Math.round(v).toLocaleString('fr-FR')} €`;
 export const fmtArea = (v: number) => `${num(v, 1)} m²`;
-export const fmtLen = (v: number, unit: 'm' | 'cm' = 'm') => (unit === 'cm' ? `${Math.round(v * 100)}` : `${num(v, 2)} m`);
+export const fmtLen = (v: number, unit: DimUnit = 'm') => (unit === 'ft' ? fmtFeet(v) : unit === 'cm' ? `${Math.round(v * 100)}` : `${num(v, 2)} m`);
+
+/** Mètres en pieds et pouces, au demi-pouce : 3,2 m → 10' 6". */
+export function fmtFeet(v: number): string {
+  const half = Math.round((Math.abs(v) / 0.0254) * 2);
+  const feet = Math.floor(half / 24);
+  const inches = Math.floor((half % 24) / 2);
+  return `${v < 0 && half ? '-' : ''}${feet ? `${feet}' ` : ''}${inches}${half % 2 ? '½' : ''}"`;
+}
+
+/** Longueur tapée au clavier, en mètres : « 3,2 » selon l'unité, ou 10'6, 10' 6 1/2", 6". Rien si ce n'est pas une longueur. */
+export function parseLen(text: string, unit: DimUnit = 'm'): number | undefined {
+  const s = text.trim().replaceAll(',', '.').replace('½', ' 1/2').replaceAll('’', "'").replaceAll('″', '"').replaceAll('′', "'");
+  if (unit !== 'ft') {
+    const v = Number(s);
+    return s && Number.isFinite(v) ? (unit === 'cm' ? v / 100 : v) : undefined;
+  }
+  const m = s.match(/^(-)?\s*(?:(\d+(?:\.\d+)?|\.\d+)\s*(?:'|$))?\s*(?:(\d+(?:\.\d+)?)(?!\s*\/))?\s*(?:(\d+)\s*\/\s*(\d+))?\s*"?$/);
+  if (!m || (!m[2] && !m[3] && !m[4]) || m[5] === '0') return undefined;
+  const inches = +(m[2] ?? 0) * 12 + +(m[3] ?? 0) + (m[4] ? +m[4] / +m[5] : 0);
+  return (m[1] ? -1 : 1) * inches * 0.0254;
+}
 
 export function estimateCsv(p: Project): string {
   const e = computeEstimate(p);

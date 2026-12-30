@@ -8,6 +8,7 @@ export interface News {
 
 /** Nouveautés présentées, de la plus récente à la plus ancienne. Seulement ce qui change pour l'utilisateur. */
 export const NEWS: News[] = [
+  { version: '26.12.25', art: 'dims', title: 'Sur Mac, et en pieds et pouces', text: 'RenovaPlan s’installe aussi sur Mac. Les cotes se lisent et se tapent en pieds et pouces : écrivez 10\' 6 et le mur prend sa longueur.', where: 'Menu, puis Réglages' },
   { version: '26.12.24', art: 'sun', title: 'Le soir, vos lampes éclairent', text: 'Passez à la nuit : chaque lampe posée éclaire sa pièce. Gardez vos angles, tirez le rideau Avant / Après et épinglez vos photos de chantier là où elles ont été prises.', where: 'Bouton appareil photo, en bas à droite' },
   { version: '26.12.23', art: 'screen', title: 'Vos fichiers entrent et sortent', text: 'Reprenez un projet Sweet Home 3D avec ses murs et ses meubles, calez un plan PDF à son échelle ou posez un objet 3D. Repartez avec un DXF pour l’architecte ou la maison en GLB.', where: 'Menu, puis Importer un fichier' },
   { version: '26.12.22', art: 'dims', title: 'Des plans à l’échelle pour vos artisans', text: 'Sortez les murs de la cuisine ou du bain vus de face, les façades et deux coupes, cotés et à l’échelle sur A4 ou A3. Couleur, lavis ou trait, puis un PDF net à imprimer.', where: 'Menu, puis Plans à l’échelle' },

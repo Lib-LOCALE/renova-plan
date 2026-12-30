@@ -136,6 +136,8 @@ export interface Item {
   /** Objet 3D importé qui remplace la forme du catalogue. */
   model?: string;
   light?: Light;
+  /** Lampes commandées par cet interrupteur ; absent, celles de sa pièce. */
+  controls?: string[];
 }
 
 /** Objet 3D importé (GLB, OBJ, Sweet Home 3D), réduit à l'essentiel et gardé dans le projet. */
@@ -320,6 +322,9 @@ export interface Photo {
   src?: string;
 }
 
+/** Unité des cotes ; les longueurs restent en mètres dans le projet. */
+export type DimUnit = 'm' | 'cm' | 'ft';
+
 export interface Project {
   format: 'renovaplan';
   version: 2;
@@ -328,7 +333,7 @@ export interface Project {
   north: number;
   /** Latitude du terrain, connue après la recherche d'une parcelle. */
   latitude?: number;
-  dimUnit: 'm' | 'cm';
+  dimUnit: DimUnit;
   levels: Level[];
   walls: Wall[];
   openings: Opening[];
