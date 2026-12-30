@@ -1,5 +1,6 @@
-import { isElectrical, isGateKind, isGlazedKind, itemElevation, outdoorSurfaceInfo } from '../model/catalog';
+import { isElectrical, isGateKind, isGlazedKind, isOutdoorWall, itemElevation, outdoorSurfaceInfo } from '../model/catalog';
 import { fmtArea, fmtLen } from '../model/estimate';
+import { coverColor, wallParts } from '../model/covers';
 import {
   add,
   bounds,
@@ -372,6 +373,24 @@ export function planPieces(p: Project, level: string, phase: Phase, opts: Markup
             add(add(pc, mul(d, -pr)), mul(nm, -pr)),
           ];
           s += `<polygon class="post" points="${poly(q)}"/>`;
+        }
+      }
+    }
+  }
+  // Liseré de couleur au pied des faces peintes ou carrelées.
+  for (const w of walls) {
+    if (isOutdoorWall(w.kind)) continue;
+    const spans = solidSpans(wallLength(w), wallOpenings(p, w.id, phase));
+    for (const side of [1, -1] as const) {
+      for (const part of wallParts(w, side, rooms)) {
+        const key = part.cover?.key ?? part.rest;
+        if (!key || key === 'plaster') continue;
+        for (const [from, to] of spans) {
+          const a = Math.max(from, part.from);
+          const b = Math.min(to, part.to);
+          if (b - a < 0.02) continue;
+          const at = (t: number, k: number) => add(add(w.a, mul(wallDir(w), t)), mul(wallNormal(w), side * (w.thickness / 2 + k)));
+          s += `<polygon class="cv" fill="${esc(coverColor(key))}" points="${poly([at(a, 0), at(b, 0), at(b, 0.05), at(a, 0.05)])}"/>`;
         }
       }
     }

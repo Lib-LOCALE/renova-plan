@@ -57,6 +57,7 @@
     if (p?.type === 'room') return 'Cliquez pour poser la pièce · elle s’accroche aux murs voisins';
     if (p?.type === 'plot') return 'Cliquez pour poser la parcelle · R pour tourner · Échap pour annuler';
     if (p?.type === 'zone') return 'Cliquez pour poser la zone · R pour tourner · Échap pour annuler';
+    if (p?.type === 'cover') return 'Cliquez sur un mur, ou dans une pièce pour tous ses murs · Échap pour terminer';
     if (p?.type === 'floor' || p?.type === 'color') return 'Cliquez sur les pièces à changer · Échap pour terminer';
     if (p?.type === 'outdoor-surface') return 'Cliquez dans la parcelle ou sur une zone extérieure · Échap pour terminer';
     if (p) return 'Cliquez pour poser · R pour tourner · Échap pour annuler';

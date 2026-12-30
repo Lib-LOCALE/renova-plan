@@ -133,6 +133,7 @@ export function parseProject(text: string): Project {
         ...data.prices,
         flooring: { ...DEFAULT_PRICES.flooring, ...data.prices?.flooring },
         outdoor: { ...DEFAULT_PRICES.outdoor, ...data.prices?.outdoor },
+        walls: { ...DEFAULT_PRICES.walls, ...data.prices?.walls },
       },
     } as Project;
   }

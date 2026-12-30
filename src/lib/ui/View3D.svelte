@@ -47,6 +47,7 @@
       const b = scene.project(scene.worldPoint(app.project, { x: at.x + 1, y: at.y }));
       return Math.max(4, Math.hypot(a.x - b.x, a.y - b.y));
     },
+    face: (x, y) => scene?.facePoint(x, y) ?? null,
     pick(x, y) {
       const r = scene?.pickAt(x, y) ?? null;
       return r && levelOf(r) === app.level ? r : null;

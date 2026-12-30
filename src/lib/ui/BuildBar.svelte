@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { BrickWall, ChevronLeft, ChevronRight, Fence, Hammer, Layers, MoveHorizontal, Pencil, Ruler, Scan, ScanSearch, Scissors, Shrub, Square, SquareDashed, StickyNote, X } from '@lucide/svelte';
+  import { BrickWall, ChevronLeft, ChevronRight, Fence, Hammer, ImagePlus, Layers, MoveHorizontal, Pencil, Ruler, Scan, ScanSearch, Scissors, Shrub, Square, SquareDashed, StickyNote, X } from '@lucide/svelte';
   import { CATALOG, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
+  import { WALL_COVERS, WALL_PAINTS } from '../model/covers';
   import { fencePlotPerimeter, wrapPlotAroundHouse } from '../model/ops';
   import { ANNEX_PRESETS, PLOT_PRESETS, ROOM_PRESETS, ZONE_PRESETS } from '../model/place';
   import type { OpeningKind, OutdoorSurface, WallKind } from '../model/types';
@@ -14,7 +15,7 @@
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
 
-  type Tile = { source?: ThumbSource; mine?: boolean; id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Square; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; zoneSurface?: OutdoorSurface; run?: () => void };
+  type Tile = { source?: ThumbSource; mine?: boolean; drop?: () => void; id: string; label: string; note?: string; sub?: string; brand?: string; thumb?: string; icon?: typeof Square; swatch?: string; place?: Placement; tool?: Tool; wall?: WallKind; zoneSurface?: OutdoorSurface; run?: () => void };
   const items = (g: CatalogEntry['group']): Tile[] =>
     CATALOG.filter((c) => c.group === g).map((c) => ({
       id: c.kind,
@@ -29,6 +30,7 @@
     app.articles.map((a) => ({
       id: a.id,
       mine: true,
+      drop: () => app.removeArticle(a.id),
       label: a.label,
       note: `${Math.round(a.w * 100)}×${Math.round(a.d * 100)}`,
       thumb: `mine:${[a.kind, a.w, a.d, a.h, a.color].join('_')}`,
@@ -43,6 +45,11 @@
       return '';
     }
   };
+  /** Motifs photographiés, posés au sol ou au mur, et la vignette qui en ajoute un. */
+  const photos = (place: (id: string) => Placement): Tile[] => [
+    ...(app.project.textures ?? []).map((x): Tile => ({ id: x.id, label: x.name, swatch: `url(${x.src})`, place: place(x.id), drop: () => { editor.cancel(); app.removeTexture(x.id); } })),
+    { id: 'add-photo', label: 'Mon motif', note: 'Photo', icon: ImagePlus, run: async () => { const id = await app.importTexture(); if (id) editor.startPlacing(place(id)); } },
+  ];
   type Tab = { id: string; label: string; tiles: () => Tile[] };
   const FAMILIES: { id: IconName; label: string; tabs: Tab[] }[] = [
     {
@@ -118,8 +125,15 @@
       id: 'colors', label: 'Couleurs', tabs: [
         { id: 'floors', label: 'Sols', tiles: () => [
           ...MATERIALS.map((m): Tile => ({ id: m.id, label: m.label, swatch: `url(${material(m.id)})`, place: { type: 'floor', material: m.id } })),
+          ...photos((id) => ({ type: 'floor', texture: id })),
         ] },
-        { id: 'paints', label: 'Teintes', tiles: () => [
+        { id: 'walls-covers', label: 'Murs', tiles: () => [
+          { id: 'cover-none', label: 'Enduit blanc', swatch: '#f3f1eb', place: { type: 'cover', key: '' } },
+          ...WALL_PAINTS.map((c): Tile => ({ id: c.color, label: c.label, swatch: c.color, place: { type: 'cover', key: `paint:${c.color}` } })),
+          ...WALL_COVERS.map((m): Tile => ({ id: `wall-${m.id}`, label: m.label, swatch: `url(${material(m.id)})`, place: { type: 'cover', key: m.id } })),
+          ...photos((id) => ({ type: 'cover', key: `tex:${id}` })),
+        ] },
+        { id: 'paints', label: 'Teintes du plan', tiles: () => [
           ...ROOM_CHIPS.map((c): Tile => ({ id: c.code, label: c.name, swatch: c.color, place: { type: 'color', color: c.color } })),
         ] },
         { id: 'outdoor', label: 'Extérieur', tiles: () => [
@@ -299,7 +313,7 @@
               <b>{t(tile.label)}</b>
               {#if tile.note}<small>{t(tile.note)}</small>{/if}
             </button>
-            {#if tile.mine}<button class="drop" title={t('Retirer de Mes meubles')} aria-label={`${t('Retirer de Mes meubles')} : ${tile.label}`} onclick={() => app.removeArticle(tile.id)}><X size={12} /></button>{/if}
+            {#if tile.drop}{@const what = t(tile.mine ? 'Retirer de Mes meubles' : 'Retirer ce motif')}<button class="drop" title={what} aria-label={`${what} : ${tile.label}`} onclick={tile.drop}><X size={12} /></button>{/if}
           </div>
         {/each}
       </div>

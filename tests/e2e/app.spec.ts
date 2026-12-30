@@ -313,8 +313,10 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
     localStorage.removeItem('renovaplan.nouveautes');
   });
   await page.reload();
-  await expect(news).toContainText('Le budget suit la rénovation');
+  await expect(news).toContainText('Chaque mur a sa finition');
   await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Le budget suit la rénovation');
   await news.getByRole('button', { name: 'Suivant' }).click();
   await expect(news).toContainText('Le soleil sur votre terrain');
   await news.getByRole('button', { name: 'Suivant' }).click();
@@ -399,5 +401,68 @@ test('murs : couper un mur, annuler un étage, vue de dessus', async ({ page }) 
   await page.locator('[aria-label="Affichage"]').getByRole('button', { name: 'Plan' }).click();
   await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
   if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/oeil.png' });
+  expect(errors).toEqual([]);
+});
+
+test('couleurs : peindre un mur en 3D, une pièce en plan, motif importé et sens de pose', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await openSampleFlat(page);
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!));
+  const cell = await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('renovaplan.autosave.v2')!);
+    const m = (document.querySelector('svg.pl') as SVGSVGElement).getScreenCTM()!;
+    const r = p.rooms.find((x: any) => x.name === 'Chambre');
+    const xs = r.points.map((q: any) => q.x);
+    const ys = r.points.map((q: any) => q.y);
+    const q = new DOMPoint(Math.min(...xs) + 0.4, Math.max(...ys) - 0.5).matrixTransform(m);
+    return { x: q.x, y: q.y };
+  });
+  await page.locator('.families button[title="Couleurs"]').click();
+  await page.getByRole('tab', { name: 'Murs', exact: true }).click();
+  await page.locator('button.tile', { hasText: 'Bleu canard' }).click();
+  await page.mouse.click(cell.x, cell.y);
+  await expect.poll(async () => (await read()).rooms.find((r: any) => r.name === 'Chambre').wall).toBe('paint:#3d6078');
+  await expect(page.locator('svg.pl .cv').first()).toBeAttached();
+  if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/couleurs-plan.png' });
+  await page.keyboard.press('Escape');
+
+  // Un petit damier sert de photo de carrelage.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP4z8DwH4QZGP6DEQMAPeoG+gKb5EQAAAAASUVORK5CYII=';
+  await page.getByRole('tab', { name: 'Sols', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('button.tile', { hasText: 'Mon motif' }).click();
+  await (await chooser).setFiles({ name: 'damier.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await expect(page.locator('button.tile', { hasText: 'damier' })).toBeVisible();
+  await page.mouse.click(cell.x, cell.y);
+  await expect.poll(async () => (await read()).rooms.find((r: any) => r.name === 'Chambre').floorTexture).toBeTruthy();
+  await page.keyboard.press('Escape');
+
+  await page.locator('[aria-label="Affichage"]').getByRole('button', { name: '3D' }).click();
+  await page.waitForTimeout(1200);
+  await page.getByRole('tab', { name: 'Murs', exact: true }).click();
+  await page.locator('button.tile', { hasText: 'Carreaux métro' }).click();
+  const box = (await page.locator('.v3').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.42, box.y + box.height * 0.2);
+  // Balaye la maquette jusqu'à viser une face de mur.
+  for (let i = 0; i < 14; i++) {
+    await page.mouse.click(box.x + box.width * 0.42, box.y + box.height * (0.14 + i * 0.02));
+    const p = await read();
+    if (p.walls.some((w: any) => w.covers) || p.rooms.some((r: any) => Object.values(r.covers ?? {}).some((c: any) => c.key === 'metro'))) break;
+  }
+  const p = await read();
+  expect(p.walls.some((w: any) => w.covers) || p.rooms.some((r: any) => Object.values(r.covers ?? {}).some((c: any) => c.key === 'metro'))).toBe(true);
+  await page.keyboard.press('Escape');
+  if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/couleurs-3d.png' });
+
+  await page.locator('header button[title="Pièces"]').click();
+  await page.locator('aside .chip', { hasText: 'Pièce de vie' }).click();
+  await page.getByRole('button', { name: 'Détails' }).click();
+  await page.locator('aside').getByLabel(/Sens de pose/).fill('45');
+  await page.locator('aside').getByLabel(/Sens de pose/).press('Tab');
+  await expect.poll(async () => (await read()).rooms.find((r: any) => r.name === 'Pièce de vie').floorAngle).toBe(45);
+  await page.locator('aside label', { hasText: 'Tous les murs' }).locator('select').selectOption({ label: 'Sauge' });
+  await page.waitForTimeout(600);
+  if (process.env.CAPTURES) await page.screenshot({ path: 'test-results/couleurs-piece.png' });
   expect(errors).toEqual([]);
 });

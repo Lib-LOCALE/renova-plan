@@ -1,11 +1,12 @@
 <script lang="ts">
   import { ArrowDown, ArrowUp, BookmarkPlus, Check, Copy, Fence, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
-  import { CATALOG, CATALOG_GROUPS, CATALOG_RETIRED, catalogEntry, catalogFinishes, chipFor, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
+  import { CATALOG, CATALOG_GROUPS, CATALOG_RETIRED, catalogEntry, catalogFinishes, chipFor, isOutdoorWall, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
+  import { isPaint, setCover, textureOf, WALL_COVERS, WALL_PAINTS, wallParts, type WallPart } from '../model/covers';
   import { fmtArea, fmtLen, roomWorks } from '../model/estimate';
   import { add, bounds, centroid, dist, mul, polygonArea, polygonPerimeter, round, wallDir, wallLength } from '../model/geometry';
   import { builtPoints, clampOffset, fencePlotPerimeter, insertPlotVertex, moveWallEnd, shiftLevel, wrapPlotAroundHouse } from '../model/ops';
-  import type { Dimension, Item, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, Room, Stair, Status, Wall, WallKind } from '../model/types';
-  import { uid } from '../model/types';
+  import type { Dimension, Item, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, Room, Stair, Status, Texture, Wall, WallCover, WallKind } from '../model/types';
+  import { uid, visibleIn } from '../model/types';
   import { app } from '../state/app.svelte';
   import { editor } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
@@ -73,8 +74,44 @@
     app.commit((p) => void p.roofs.push({ id: uid('t'), level: app.level, x: b.minX, y: b.minY, w: b.w, d: b.h, kind: 'gable', ridge: b.w >= b.h ? 'x' : 'y', rise: 1.8, overhang: 0.3, color: '#a8583c' }));
   }
   const roofs = $derived(app.project.roofs.filter((r) => r.level === app.level));
+  /** Faces du mur choisi, une par pièce touchée. */
+  const faces = $derived.by(() => {
+    if (!wall || isOutdoorWall(wall.kind)) return [];
+    const rooms = app.project.rooms.filter((r) => r.level === wall.level && visibleIn(r.status, app.phase));
+    return ([1, -1] as const).flatMap((side) => wallParts(wall, side, rooms).map((part) => ({ side, part })));
+  });
+  function setFace(side: 1 | -1, part: WallPart, cover: WallCover | null) {
+    app.commit((p) => setCover(p.walls.find((w) => w.id === wall!.id)!, side, part.room && p.rooms.find((r) => r.id === part.room!.id), cover));
+  }
+  const setT = (id: string, f: (x: Texture) => void) => app.commit((p) => f(p.textures!.find((x) => x.id === id)!));
   const areaGap = $derived(room?.referenceArea ? polygonArea(room.points) - room.referenceArea : 0);
 </script>
+
+{#snippet coverPick(label: string, key: string, onpick: (key: string) => void)}
+  <div class="cover">
+    <label class="field"><span>{label}</span>
+      <select value={isPaint(key) && !WALL_PAINTS.some((c) => `paint:${c.color}` === key) ? 'custom' : key} onchange={(e) => { const v = e.currentTarget.value; onpick(v === 'custom' ? 'paint:#c8b7a0' : v); }}>
+        <option value="">{t('Enduit blanc')}</option>
+        <optgroup label={t('Peinture')}>
+          {#each WALL_PAINTS as c}<option value={`paint:${c.color}`}>{t(c.label)}</option>{/each}
+          <option value="custom">{t('Autre couleur…')}</option>
+        </optgroup>
+        <optgroup label={t('Revêtement')}>
+          {#each WALL_COVERS as c}<option value={c.id}>{t(c.label)}</option>{/each}
+          {#each app.project.textures ?? [] as x}<option value={`tex:${x.id}`}>{x.name}</option>{/each}
+        </optgroup>
+      </select>
+    </label>
+    {#if isPaint(key)}<input class="clr" type="color" aria-label={`${label} : ${t('Couleur')}`} value={key.slice(6)} onchange={(e) => onpick(`paint:${e.currentTarget.value}`)} />{/if}
+  </div>
+{/snippet}
+{#snippet motif(x: Texture)}
+  <label class="field"><span>{t('Nom du motif')}</span><input type="text" value={x.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) setT(x.id, (y) => (y.name = v)); }} /></label>
+  <div class="grid2">
+    <Num label={t('Largeur du motif')} min={0.02} value={x.width} onchange={(v) => setT(x.id, (y) => (y.width = v))} />
+    <Num label={t('Prix au m²')} mode="raw" unit="€" value={x.price} onchange={(v) => setT(x.id, (y) => (y.price = v))} />
+  </div>
+{/snippet}
 
 <div class="insp stack">
   {#if !app.selection.length}
@@ -165,6 +202,21 @@
         <Num label={t('Épaisseur')} value={wall.thickness} onchange={(v) => setW((w) => (w.thickness = v))} />
         <Num label={t('Hauteur')} value={wall.height ?? level.height} onchange={(v) => setW((w) => (w.height = v))} />
       </div>
+      {#each faces as { side, part }}
+        {@const cover = part.cover}
+        {@const key = cover?.key ?? part.rest ?? ''}
+        {@const top = part.room?.ceiling ?? wall.height ?? level.height}
+        <div class="stack face">
+          {@render coverPick(part.room ? part.room.name : t('Extérieur'), key === 'plaster' ? '' : key, (k) => setFace(side, part, k ? { ...cover, key: k } : null))}
+          {#if cover && cover.key !== 'plaster'}
+            <div class="grid2">
+              <Num label={t('Depuis')} min={0} value={cover.bottom ?? 0} onchange={(v) => setFace(side, part, { ...cover, bottom: v || undefined })} />
+              <Num label={t('Jusqu’à')} min={0} value={cover.top ?? top} onchange={(v) => setFace(side, part, { ...cover, top: v >= top ? undefined : v })} />
+            </div>
+          {/if}
+          {#if textureOf(app.project, key)}{@render motif(textureOf(app.project, key)!)}{/if}
+        </div>
+      {/each}
     {:else if opening}
       <label class="field"><span>{t('Type')}</span><select value={opening.kind} onchange={(e) => { const v = e.currentTarget.value as OpeningKind; const d = OPENING_DEFAULTS[v]; setO((o) => { o.kind = v; o.width = d.width; o.height = d.height; o.sill = d.sill; }); }}>{#each Object.entries(OPENING_DEFAULTS) as [id, d]}<option value={id}>{t(d.label)}</option>{/each}</select></label>
       <div class="grid2">
@@ -197,8 +249,12 @@
         <div class="chips">{#each ROOM_CHIPS as c}<button style={`background:${c.color}`} title={`${c.code} ${c.name}`} aria-label={c.name} aria-pressed={room.color === c.color} onclick={() => setR((r) => (r.color = c.color))}></button>{/each}</div>
       </div>
       <div class="field"><span>{t('Sol')}</span>
-        <div class="deck">{#each MATERIALS as m}<button aria-pressed={room.material === m.id} onclick={() => setR((r) => (r.material = m.id))}><i style={`background:${m.color}`}></i><b>{t(m.label)}</b><small>{m.code}</small></button>{/each}</div>
+        <div class="deck">{#each MATERIALS as m}<button aria-pressed={!room.floorTexture && room.material === m.id} onclick={() => setR((r) => { r.material = m.id; r.floorTexture = undefined; })}><i style={`background:${m.color}`}></i><b>{t(m.label)}</b><small>{m.code}</small></button>{/each}
+          {#each app.project.textures ?? [] as x}<button aria-pressed={room.floorTexture === x.id} onclick={() => setR((r) => (r.floorTexture = x.id))}><i style={`background:url(${x.src}) center/cover`}></i><b>{x.name}</b><small>{t('Motif')}</small></button>{/each}</div>
       </div>
+      {#if room.floorTexture && textureOf(app.project, `tex:${room.floorTexture}`)}{@render motif(textureOf(app.project, `tex:${room.floorTexture}`)!)}{/if}
+      <Num label={t('Sens de pose')} mode="raw" unit="°" min={-360} step={15} value={room.floorAngle ?? 0} onchange={(v) => setR((r) => (r.floorAngle = v % 180 || undefined))} />
+      {@render coverPick(t('Tous les murs'), room.wall ?? '', (k) => setR((r) => { r.wall = k || undefined; r.covers = undefined; }))}
     {:else if plot}
       {@const area = polygonArea(plot.points)}
       <label class="field"><span>{t('Nom / référence')}</span><input type="text" placeholder={t('Parcelle')} value={plot.name ?? ''} onchange={(e) => { const v = e.currentTarget.value.trim(); setPlotProp((pl) => (pl.name = v || undefined)); }} /></label>
@@ -309,4 +365,8 @@
   .deck b { font-size: 12px; font-weight: 550; line-height: 1.1; }
   .deck small { font-size: 10.5px; }
   .clr { padding: 2px !important; }
+  .cover { display: flex; align-items: end; gap: 8px; }
+  .cover .field { flex: 1; min-width: 0; }
+  .cover > .clr { flex: 0 0 44px; }
+  .face + .face { padding-top: 10px; border-top: 1px solid var(--rule); }
 </style>
