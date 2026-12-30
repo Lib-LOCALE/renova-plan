@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { BrickWall, ChevronLeft, ChevronRight, Fence, Hammer, ImagePlus, Layers, MoveHorizontal, Pencil, Ruler, Scan, ScanSearch, Scissors, Shrub, Square, SquareDashed, StickyNote, X } from '@lucide/svelte';
+  import { BrickWall, ChevronLeft, ChevronRight, Fence, Hammer, ImagePlus, Layers, MoveHorizontal, PackagePlus, Pencil, Ruler, Scan, ScanSearch, Scissors, Shrub, Square, SquareDashed, StickyNote, X } from '@lucide/svelte';
   import { CATALOG, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, type CatalogEntry } from '../model/catalog';
   import { WALL_COVERS, WALL_PAINTS } from '../model/covers';
   import { fencePlotPerimeter, wrapPlotAroundHouse } from '../model/ops';
@@ -39,6 +39,14 @@
       source: a,
       place: { type: 'item', kind: a.kind, article: a },
     }));
+  /** Objets 3D importés dans ce projet, et la vignette qui en ajoute un. */
+  const models = (): Tile[] => [
+    { id: 'add-model', label: 'Mon objet 3D', note: 'GLB, OBJ', icon: PackagePlus, run: () => editor.importFile('.glb,.gltf,.obj,.mtl,.bin,image/*') },
+    ...(app.project.models ?? []).map((m): Tile => ({
+      id: m.id, mine: true, label: m.name, note: `${Math.round(m.w * 100)}×${Math.round(m.d * 100)}`, thumb: `model:${m.id}`,
+      source: { kind: 'custom', w: m.w, d: m.d, h: m.h, elevation: 0, mesh: m }, place: editor.modelPlacement(m), drop: () => { editor.cancel(); app.removeModel(m.id); },
+    })),
+  ];
   const openings = (kinds: OpeningKind[]): Tile[] => kinds.map((k) => ({ id: k, label: OPENING_DEFAULTS[k].label, note: `${Math.round(OPENING_DEFAULTS[k].width * 100)} cm`, thumb: `opening:${k}`, place: { type: 'opening', kind: k } }));
   const material = (id: string) => {
     try {
@@ -92,7 +100,7 @@
         { id: 'bath', label: 'Bain', tiles: () => items('Bain') },
         { id: 'office', label: 'Bureau', tiles: () => items('Bureau') },
         { id: 'tech', label: 'Technique', tiles: () => items('Technique') },
-        { id: 'mine', label: 'Mes meubles', tiles: () => [...mine(), ...items('Mes meubles')] },
+        { id: 'mine', label: 'Mes meubles', tiles: () => [...mine(), ...models(), ...items('Mes meubles')] },
       ],
     },
     {

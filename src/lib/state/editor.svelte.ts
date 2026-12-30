@@ -5,7 +5,7 @@ import { addBoxedRoom, addWall, addZone, movePlotEdge, movePlotVertex, moveRef, 
 import { applyCover } from '../model/covers';
 import { checkItemCollision, resolveWalls, restOnSupport, snapToItems } from '../model/physics';
 import { eraseRef, placeItem, placeOpening, placePlot, placeRoom, placeStair, placeZone, roomAt, roomOverlaps, rotateRefs, snapRoomRect, zoneAt, type PlotPreset, type RoomPreset, type ZonePreset } from '../model/place';
-import type { FloorMaterial, Item, OpeningKind, OutdoorSurface, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
+import type { Model3d, FloorMaterial, Item, OpeningKind, OutdoorSurface, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
 import { uid, visibleIn } from '../model/types';
 import { fmtLen } from '../model/estimate';
 import { bounds } from '../model/geometry';
@@ -119,6 +119,18 @@ class Editor {
   }
 
   // ---------- Pose depuis le catalogue ----------
+  /** Objet importé, prêt à poser à ses vraies cotes. */
+  modelPlacement(m: Model3d): Placement {
+    return { type: 'item', kind: 'custom', article: { id: m.id, label: m.name, kind: 'custom', w: m.w, d: m.d, h: m.h, elevation: 0, model: m.id } };
+  }
+
+  /** Fichier choisi dans le menu ou le tiroir : un objet 3D se pose aussitôt. */
+  async importFile(accept?: string) {
+    const id = await app.importFile(accept);
+    const model = app.project.models?.find((m) => m.id === id);
+    if (model) this.startPlacing(this.modelPlacement(model));
+  }
+
   startPlacing(p: Placement, e?: PointerEvent) {
     this.cancel();
     app.tool = 'select';

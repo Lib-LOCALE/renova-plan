@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { jsPDF } from 'jspdf';
+import { tinySh3d } from '../fixtures';
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -333,8 +335,10 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
     localStorage.removeItem('renovaplan.nouveautes');
   });
   await page.reload();
-  await expect(news).toContainText('Des plans à l’échelle pour vos artisans');
+  await expect(news).toContainText('Vos fichiers entrent et sortent');
   await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Des plans à l’échelle pour vos artisans');
   await news.getByRole('button', { name: 'Suivant' }).click();
   await expect(news).toContainText('Des toits et des combles');
   await news.getByRole('button', { name: 'Suivant' }).click();
@@ -597,5 +601,85 @@ test('planches : maison à combles, façades et coupes avec toit', async ({ page
   await expect(captions.filter({ hasText: 'Façades' }).first()).toBeVisible();
   await expect(captions.filter({ hasText: 'Coupes' }).first()).toBeVisible();
   if (process.env.CAPTURES) for (let i = 0; i < (await captions.count()); i++) await dialog.locator('.page > svg').nth(i).screenshot({ path: info.outputPath(`maison-${i}.png`) });
+  expect(errors).toEqual([]);
+});
+
+async function importFile(page: Page, file: { name: string; buffer: Buffer }) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('header [aria-label="Menu"]').click();
+  await page.getByRole('button', { name: 'Importer un fichier' }).click();
+  await (await chooser).setFiles({ mimeType: 'application/octet-stream', ...file });
+}
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('renovaplan.autosave.v2') ?? '{}'));
+
+test('échanges : Sweet Home 3D, DXF, puis la maison en GLB reposée comme objet', async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await importFile(page, { name: 'Studio.sh3d', buffer: Buffer.from(tinySh3d()) });
+  await expect(page.locator('.toast')).toContainText('4 murs, 1 pièces, 2 meubles');
+  const p = await saved(page);
+  expect([p.name, p.openings.length, p.models.length]).toEqual(['Studio', 1, 1]);
+  expect(p.items.find((i: any) => i.model).label).toBe('Totem');
+
+  const get = async (name: string) => {
+    const wait = page.waitForEvent('download', { timeout: 40_000 });
+    await page.locator('header [aria-label="Menu"]').click();
+    await page.getByRole('button', { name }).click();
+    return readFile(await (await wait).path());
+  };
+  const dxf = (await get('Exporter en DXF')).toString('latin1');
+  expect(dxf).toContain('MURS EXISTANTS');
+  expect(dxf.trimEnd().endsWith('EOF')).toBe(true);
+  const glb = await get('Exporter la 3D en GLB');
+  expect(glb.toString('latin1', 0, 4)).toBe('glTF');
+  expect(glb.readUInt32LE(8)).toBe(glb.length);
+
+  await importFile(page, { name: 'maquette.glb', buffer: glb });
+  const box = (await page.locator('svg.pl').boundingBox())!;
+  await expect.poll(async () => (await saved(page)).models.length).toBe(2);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3, { steps: 4 });
+  // La maquette recouvre les murs : Alt force la pose.
+  await page.keyboard.down('Alt');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3);
+  await page.keyboard.up('Alt');
+  await expect.poll(async () => (await saved(page)).items.length).toBe(3);
+  await page.keyboard.press('Escape');
+  const { models } = await saved(page);
+  // La maison fait 5,2 × 4,2 m hors tout, murs compris.
+  expect(models[1].w).toBeCloseTo(5.2, 0);
+  expect(models[1].d).toBeCloseTo(4.2, 0);
+  await page.getByRole('button', { name: 'Meubles', exact: true }).click();
+  await page.getByRole('tab', { name: 'Mes meubles' }).click();
+  await expect(page.locator('button.tile', { hasText: 'maquette' }).locator('img')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Les deux' }).click();
+  if (process.env.CAPTURES) { await page.waitForTimeout(1500); await page.screenshot({ path: info.outputPath('objets.png') }); }
+  await page.getByRole('button', { name: 'Retirer de Mes meubles : maquette' }).click();
+  await expect.poll(async () => (await saved(page)).items.length).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('échanges : plan PDF posé à son échelle', async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  const pdf = new jsPDF({ orientation: 'landscape', format: 'a4' });
+  pdf.text('Page de garde', 20, 20);
+  pdf.addPage('a4', 'landscape');
+  pdf.setLineWidth(3).rect(40, 40, 200, 120);
+  pdf.text('Rez-de-chaussée, échelle 1/50', 40, 180);
+  await importFile(page, { name: 'plan.pdf', buffer: Buffer.from(pdf.output('arraybuffer')) });
+  const dialog = page.getByRole('dialog', { name: 'Importer un plan PDF' });
+  await expect(dialog).toContainText('Page 1 / 2', { timeout: 20_000 });
+  await expect(dialog.getByRole('combobox')).toHaveValue('0');
+  await dialog.getByRole('button', { name: 'Page suivante' }).click();
+  await expect(dialog.getByRole('img', { name: 'Page 2' })).toBeVisible();
+  // 297 mm à 1:50 font 14,85 m.
+  await expect(dialog.locator('select option:checked')).toHaveText('1:50');
+  await expect(dialog).toContainText(/14,[89] m × 10,5 m/);
+  if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('pdf.png') });
+  await dialog.getByRole('button', { name: 'Poser sous le plan' }).click();
+  await expect(dialog).toBeHidden();
+  const { underlays } = await saved(page);
+  expect(underlays[0].width).toBeCloseTo(14.85, 2);
+  if (process.env.CAPTURES) { await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath('pdf-pose.png') }); }
   expect(errors).toEqual([]);
 });

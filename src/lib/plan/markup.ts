@@ -19,7 +19,7 @@ import {
   wallPolygon,
 } from '../model/geometry';
 import { CARREZ_HEIGHT, headroom, openWells, stairRect, wellRails } from '../model/roof';
-import type { Dimension, Opening, Phase, Project, Pt, Wall } from '../model/types';
+import type { Dimension, Item, Opening, Phase, Project, Pt, Wall } from '../model/types';
 import { visibleIn } from '../model/types';
 import { dimPoints, levelWalls } from './hit';
 import { itemSymbol, stairSymbol } from './symbols';
@@ -118,7 +118,7 @@ function outwardSign(w: Wall, center: Pt): number {
   return (m.x - center.x) * nrm.x + (m.y - center.y) * nrm.y >= 0 ? 1 : -1;
 }
 
-function openingMarkup(o: Opening, w: Wall, center: Pt, site: boolean): string {
+export function openingMarkup(o: Opening, w: Wall, center: Pt, site: boolean): string {
   const d = wallDir(w);
   const nrm = wallNormal(w);
   const t = w.thickness / 2;
@@ -259,6 +259,14 @@ function wallDimMarkup(w: Wall, center: Pt, rooms: { points: Pt[] }[], unit: 'm'
   return `<text class="dt auto${w.kind === 'fence' ? '' : ' in'}" transform="translate(${P(m)}) rotate(${n(deg)})">${esc(label)}</text>`;
 }
 
+/** Symbole d'un meuble, ou contour vu de dessus d'un objet importé. */
+export function drawnItem(p: Project, i: Item): string {
+  const model = i.model && p.models?.find((m) => m.id === i.model);
+  if (!model) return itemSymbol(i.kind, i.w, i.d);
+  const loop = (l: Pt[]) => `M${l.map((q) => `${n(q.x * i.w)} ${n(q.y * i.d)}`).join('L')}Z`;
+  return `<path class="fu" fill-rule="evenodd" d="${model.outline.map(loop).join('')}"/>`;
+}
+
 /** Contenu vectoriel du plan : partagé par l'éditeur, les exports et le dossier imprimé. */
 export function planMarkup(p: Project, level: string, phase: Phase, opts: MarkupOptions): string {
   return planPieces(p, level, phase, opts).join('');
@@ -356,7 +364,7 @@ export function planPieces(p: Project, level: string, phase: Phase, opts: Markup
       .filter((i) => i.level === level && visibleIn(i.status, phase) && !isElectrical(i.kind))
       .sort((a, b) => itemElevation(a) - itemElevation(b));
     for (const i of items) {
-      pieces.push(`<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${itemSymbol(i.kind, i.w, i.d)}</g>`);
+      pieces.push(`<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${drawnItem(p, i)}</g>`);
     }
   }
   for (const w of walls) {
@@ -419,7 +427,7 @@ export function planPieces(p: Project, level: string, phase: Phase, opts: Markup
   if (opts.electrical !== false) {
     for (const i of p.items) {
       if (i.level === level && visibleIn(i.status, phase) && isElectrical(i.kind)) {
-        s += `<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${itemSymbol(i.kind, i.w, i.d)}</g>`;
+        s += `<g data-id="${esc(i.id)}" class="fg${mark(i.status)}" transform="translate(${n(i.x)} ${n(i.y)}) rotate(${n(i.rotation)})">${drawnItem(p, i)}</g>`;
       }
     }
   }
@@ -466,7 +474,10 @@ export function planBounds(p: Project, level: string, phase: Phase) {
   }
   for (const i of p.items) if (i.level === level) pts.push({ x: i.x, y: i.y });
   for (const d of p.dims) if (d.level === level) pts.push(...Object.values(dimPoints(d)));
-  return pts.length ? bounds(pts) : bounds(rectPoints(0, 0, 8, 6));
+  if (pts.length) return bounds(pts);
+  // Rien n'est encore dessiné : on montre le plan importé.
+  const u = p.underlays.find((x) => x.level === level && x.visible);
+  return bounds(u ? rectPoints(u.x, u.y, u.width, u.width / u.aspect) : rectPoints(0, 0, 8, 6));
 }
 
 /** Couleurs du plan sur papier. */

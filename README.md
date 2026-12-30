@@ -60,8 +60,10 @@ It is a native desktop app: no account, no subscription, no telemetry. Your proj
 - Your own work items with trade, contractor, quote status and funding source.
 - Built for the French renovation context (RGE contractors, Éco-PTZ zero-rate loan), usable anywhere.
 
-**Export and share**
-- Plan as SVG, 3D view as PNG, budget as CSV.
+**Import and export**
+- Open Sweet Home 3D projects (`.sh3d`) with their walls, rooms, doors and furniture.
+- Fit a PDF plan to its printed scale, or place your own GLB, glTF or OBJ objects.
+- Plan as DXF or SVG, 3D house as GLB, 3D view as PNG, budget as CSV, scale drawings as PDF.
 - A printable contractor pack with plans before and after, room areas and the list of works.
 
 **Comfortable**

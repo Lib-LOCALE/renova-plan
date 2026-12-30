@@ -124,6 +124,21 @@ export interface Item {
   color?: string;
   label?: string;
   cost?: number;
+  /** Objet 3D importé qui remplace la forme du catalogue. */
+  model?: string;
+}
+
+/** Objet 3D importé (GLB, OBJ, Sweet Home 3D), réduit à l'essentiel et gardé dans le projet. */
+export interface Model3d {
+  id: string;
+  name: string;
+  w: number;
+  d: number;
+  h: number;
+  /** Une partie par couleur, la plus étendue d'abord : triangles sur 16 bits dans un cube de côté 1, en base64. */
+  parts: { color: string; glass?: boolean; data: string }[];
+  /** Contours vus de dessus, dans un carré de côté 1 centré sur zéro. */
+  outline: Pt[][];
 }
 
 export interface Stair {
@@ -285,6 +300,7 @@ export interface Project {
   roofs: Roof[];
   underlays: Underlay[];
   textures?: Texture[];
+  models?: Model3d[];
   works: WorkItem[];
   prices: Prices;
   budget: Budget;
