@@ -1,4 +1,5 @@
 import { catalogEntry, isGateKind, isGlazedKind, isOutdoorWall, MATERIALS, OUTDOOR_SURFACES } from './catalog';
+import { roomCoverAreas, textureOf, WALL_COVERS } from './covers';
 import { lerp, polygonArea, polygonPerimeter, projectOnWall, wallLength } from './geometry';
 import type { Funding, OutdoorSurface, Prices, Project, Room } from './types';
 
@@ -73,7 +74,11 @@ export function setLinePrice(p: Project, line: Pick<EstimateLine, 'key' | 'label
   else if (group === 'outdoor') p.prices.outdoor[id as OutdoorSurface] = price;
   else if (group === 'item') {
     for (const i of p.items) if (i.status === 'new' && itemLabel(i) === line.label && (i.cost ?? catalogEntry(i.kind).cost) === line.price) i.cost = price;
-  } else p.prices[group as Exclude<keyof Prices, 'flooring' | 'outdoor'>] = price;
+  } else if (group === 'wall') p.prices.walls[id] = price;
+  else if (group === 'tex') {
+    const x = p.textures?.find((e) => e.id === id);
+    if (x) x.price = price;
+  } else p.prices[group as Exclude<keyof Prices, 'flooring' | 'outdoor' | 'walls'>] = price;
 }
 
 function itemLabel(i: Project['items'][number]) {
@@ -96,6 +101,9 @@ export function computeEstimate(p: Project): Estimate {
   let paintArea = 0;
   let ceilingArea = 0;
   const floors = new Map<string, number>();
+  const wallCovers = new Map<string, number>();
+  const textures = new Map<string, number>();
+  const addTo = (m: Map<string, number>, key: string, area: number) => m.set(key, (m.get(key) ?? 0) + area);
   for (const r of p.rooms) {
     if (r.status === 'demolish') continue;
     const area = polygonArea(r.points);
@@ -103,8 +111,16 @@ export function computeEstimate(p: Project): Estimate {
     floorArea += area;
     if (ceiling >= 1.8) carrezArea += area;
     const todo = roomWorks(r);
-    if (todo.floor) floors.set(r.material, (floors.get(r.material) ?? 0) + area);
-    if (todo.walls) paintArea += roomWallArea(p, r);
+    const floorTex = r.floorTexture && p.textures?.find((x) => x.id === r.floorTexture);
+    if (todo.floor) floorTex ? addTo(textures, floorTex.id, area) : addTo(floors, r.material, area);
+    if (todo.walls) {
+      for (const [key, a] of roomCoverAreas(p, r, roomWallArea(p, r), ceiling)) {
+        const tex = textureOf(p, key);
+        if (key === 'paint' || (key.startsWith('tex:') && !tex)) paintArea += a;
+        else if (tex) addTo(textures, tex.id, a);
+        else addTo(wallCovers, key, a);
+      }
+    }
     if (todo.ceiling) ceilingArea += area;
   }
   let demolishLength = 0;
@@ -144,6 +160,9 @@ export function computeEstimate(p: Project): Estimate {
   push('newBearing', 'Gros œuvre', 'Murs neufs', newBearingArea, 'm²', p.prices.newBearing);
   push('newPartition', 'Plâtrerie', 'Cloisons neuves', newWallArea - newBearingArea, 'm²', p.prices.newPartition);
   for (const m of MATERIALS) push(`floor:${m.id}`, 'Sols', m.label, (floors.get(m.id) ?? 0) * (1 + p.budget.waste / 100), 'm²', p.prices.flooring[m.id]);
+  const waste = 1 + p.budget.waste / 100;
+  for (const c of WALL_COVERS) push(`wall:${c.id}`, 'Revêtements muraux', c.label, (wallCovers.get(c.id) ?? 0) * waste, 'm²', p.prices.walls[c.id]);
+  for (const x of p.textures ?? []) push(`tex:${x.id}`, 'Revêtements personnels', x.name, (textures.get(x.id) ?? 0) * waste, 'm²', x.price);
   push('paint', 'Peinture', 'Peinture des murs', paintArea, 'm²', p.prices.paint);
   push('ceiling', 'Peinture', 'Peinture des plafonds', ceilingArea, 'm²', p.prices.ceiling);
   const doors = p.openings.filter((o) => o.status === 'new' && !isGlazedKind(o.kind) && !isGateKind(o.kind)).length;

@@ -32,8 +32,9 @@ export type MyArticle = Pick<Item, 'kind' | 'w' | 'd' | 'h' | 'elevation' | 'col
 
 /** Copie de travail : les photos de plan, lourdes et jamais modifiées, restent partagées. */
 function cloneProject(p: Project): Project {
-  const { underlays, ...rest } = p;
-  return { ...structuredClone(rest), underlays: underlays.map((u) => ({ ...u })) };
+  // Les images sont partagées entre les versions : les recopier à chaque geste coûterait cher.
+  const { underlays, textures, ...rest } = p;
+  return { ...structuredClone(rest), underlays: underlays.map((u) => ({ ...u })), textures: textures?.map((x) => ({ ...x })) };
 }
 
 function loadArticles(): MyArticle[] {
@@ -196,6 +197,33 @@ class AppState {
     } catch (e) {
       this.notify(e instanceof Error ? e.message : String(e), 'err');
     }
+  }
+
+  /** Photo d'un carrelage, d'un papier peint ou d'un parquet, prête à poser. Renvoie son identifiant. */
+  async importTexture(): Promise<string | null> {
+    try {
+      const img = await pickImage(1024);
+      if (!img) return null;
+      const id = uid('x');
+      this.commit((p) => void (p.textures ??= []).push({ id, name: img.name || t('Mon motif'), src: img.src, aspect: img.aspect, width: 1, price: 60 }));
+      return id;
+    } catch (e) {
+      this.notify(e instanceof Error ? e.message : String(e), 'err');
+      return null;
+    }
+  }
+
+  removeTexture(id: string) {
+    this.commit((p) => {
+      p.textures = p.textures?.filter((x) => x.id !== id);
+      const gone = (c?: { key: string }) => c?.key === `tex:${id}`;
+      for (const r of p.rooms) {
+        if (r.floorTexture === id) r.floorTexture = undefined;
+        if (r.wall === `tex:${id}`) r.wall = undefined;
+        if (r.covers) r.covers = Object.fromEntries(Object.entries(r.covers).filter(([, c]) => !gone(c)));
+      }
+      for (const w of p.walls) if (w.covers) w.covers = { front: gone(w.covers.front) ? undefined : w.covers.front, back: gone(w.covers.back) ? undefined : w.covers.back };
+    });
   }
 
   savePrefs() {

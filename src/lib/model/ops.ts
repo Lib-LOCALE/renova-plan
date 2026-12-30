@@ -546,6 +546,7 @@ export function splitWall(p: Project, id: string, at: Pt): Wall | null {
   const second: Wall = { ...structuredClone(w), id: uid('w'), a: mid, b: w.b };
   w.b = { ...mid };
   p.walls.splice(p.walls.indexOf(w) + 1, 0, second);
+  for (const r of p.rooms) if (r.covers?.[id]) r.covers[second.id] = { ...r.covers[id] };
   for (const o of holes) {
     if (o.offset < cut) continue;
     o.wall = second.id;

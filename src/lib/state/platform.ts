@@ -69,7 +69,8 @@ function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-export async function pickImage(): Promise<{ src: string; aspect: number } | null> {
+/** `side` : plus grand côté gardé, pour une image qui sert de motif et non de plan. */
+export async function pickImage(side?: number): Promise<{ src: string; aspect: number; name: string } | null> {
   const f = await pickBrowserFile('image/*');
   if (!f) return null;
   const src = await new Promise<string>((resolve, reject) => {
@@ -85,7 +86,20 @@ export async function pickImage(): Promise<{ src: string; aspect: number } | nul
     i.src = src;
   });
   const { naturalWidth: w, naturalHeight: h } = image;
-  return { src: shrink(image, src), aspect: w / h };
+  return { src: side ? resize(image, side) : shrink(image, src), aspect: w / h, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) };
+}
+
+function resize(image: HTMLImageElement, side: number): string {
+  const canvas = document.createElement('canvas');
+  const k = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight));
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * k));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * k));
+  const g = canvas.getContext('2d');
+  if (!g) throw new Error("Impossible de lire l'image.");
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.82);
 }
 
 const MAX_SIDE = 2400;

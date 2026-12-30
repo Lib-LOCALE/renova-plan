@@ -3,12 +3,13 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { catalogEntry, isElectrical, isGateKind, isGlazedKind, isOutdoorWall } from '../model/catalog';
 import { add, bounds, centroid, dist, mul, pointInPolygon, projectOnWall, signedArea, solidSpans, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
-import type { Item, Level, Opening, OutdoorZone, Phase, Project, Pt, Ref, Stair, Wall } from '../model/types';
+import type { Item, Level, Opening, OutdoorZone, Phase, Project, Pt, Ref, Room, Stair, Texture, Wall, WallCover } from '../model/types';
 import { sunAt, type Season } from '../model/sun';
 import { visibleIn } from '../model/types';
 import { buildItem } from './furniture';
 import { Mesher, type Baked, type Faces } from './mesher';
-import { surfaceTexture } from './textures';
+import { photoTexture, surfaceTexture, turned } from './textures';
+import { textureOf, wallParts, type WallPart } from '../model/covers';
 
 export type ViewMode = 'model' | 'exploded' | 'level' | 'exterior' | 'top' | 'walk';
 
@@ -35,6 +36,8 @@ export interface SceneLabel {
 const FLOOR_KEYS: Record<string, string> = { oak: 'oak', tile: 'tile', slate: 'slate', concrete: 'concrete', terracotta: 'terracotta', carpet: 'carpet', vinyl: 'vinyl' };
 const EYE = 1.6;
 
+type Skin = Record<'front' | 'back', WallPart[] | null>;
+
 export class HouseScene {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -56,6 +59,7 @@ export class HouseScene {
   /** Demi-dimensions de la maquette, et sa hauteur. */
   private size = { x: 4, y: 2.5, z: 3 };
   private opts: SceneOptions | null = null;
+  private photos: Texture[] = [];
   private shadowOnly: THREE.ShadowMaterial | null = null;
   labels: SceneLabel[] = [];
   onFrame: (() => void) | null = null;
@@ -276,6 +280,16 @@ export class HouseScene {
     return null;
   }
 
+  /** Point du plan juste devant la face de mur visée, pour savoir quel côté est cliqué. */
+  facePoint(x: number, y: number): Pt | null {
+    if (!this.root) return null;
+    const hit = this.ray(x, y).intersectObjects(this.root.children, true).find((h) => h.faceIndex != null && (h.object.userData.owners as unknown[] | undefined)?.[h.faceIndex]);
+    if (!hit?.face || Math.abs(hit.face.normal.y) > 0.5) return null;
+    const owner = (hit.object.userData.owners as string[])[hit.faceIndex!];
+    if (!owner.startsWith('wall|')) return null;
+    return { x: hit.point.x + hit.face.normal.x * 0.02, y: hit.point.z + hit.face.normal.z * 0.02 };
+  }
+
   private material(key: string): THREE.Material {
     let m = this.mats.get(key);
     if (m) return m;
@@ -301,7 +315,20 @@ export class HouseScene {
     else if (key === 'flat') m = std({ color: 0x4a5056, roughness: 0.92 });
     else if (key.startsWith('roof:')) {
       m = std({ map: surfaceTexture('roof'), color: key.slice(5), roughness: 0.82, side: THREE.DoubleSide });
-    } else m = std({ map: surfaceTexture(key), roughness: key === 'pool-tile' ? 0.25 : key === 'oak' || key === 'tile' ? 0.5 : key === 'wood-deck' || key === 'stone' ? 0.65 : 0.9 });
+    } else if (key.startsWith('tex:')) {
+      const [, id, width] = key.split('@')[0].split(':');
+      const x = this.photos.find((e) => e.id === id)!;
+      const angle = +(key.split('@')[1] ?? 0);
+      const photo = photoTexture(x.src, +width, x.aspect, () => {
+        photo.needsUpdate = true;
+        this.invalidate();
+      });
+      photo.rotation = (angle * Math.PI) / 180;
+      m = std({ map: photo, roughness: 0.7 });
+    } else if (key.includes('@')) {
+      const [name, angle] = key.split('@');
+      m = std({ map: turned(surfaceTexture(name), +angle), roughness: name === 'oak' || name === 'tile' ? 0.5 : 0.9 });
+    } else m = std({ map: surfaceTexture(key), roughness: key === 'metro' || key === 'zellige' ? 0.22 : key === 'pool-tile' ? 0.25 : key === 'oak' || key === 'tile' ? 0.5 : key === 'wood-deck' || key === 'stone' ? 0.65 : 0.9 });
     this.mats.set(key, m);
     return m;
   }
@@ -323,6 +350,7 @@ export class HouseScene {
     const modeChanged = this.opts?.mode !== o.mode || (o.mode === 'level' && this.lastLevel !== o.level);
     this.lastLevel = o.level;
     this.opts = o;
+    this.photos = p.textures ?? [];
     this.clearRoot();
     const m = new Mesher();
     this.labels = [];
@@ -471,13 +499,16 @@ export class HouseScene {
     for (const r of p.rooms) {
       if (r.level !== l.id || !visibleIn(r.status, o.phase) || (o.phase === 'site' && r.status === 'demolish')) continue;
       m.owner = `room|${r.id}`;
-      const key = o.tint ? `chip:${r.color}` : (FLOOR_KEYS[r.material] ?? 'oak');
+      const photo = r.floorTexture && p.textures?.find((x) => x.id === r.floorTexture);
+      const turn = r.floorAngle ? `@${r.floorAngle}` : '';
+      const key = o.tint ? `chip:${r.color}` : (photo ? `tex:${photo.id}:${photo.width}` : (FLOOR_KEYS[r.material] ?? 'oak')) + turn;
       m.prism(r.points, base - l.slab, base, key, 'slab', 'slab');
       if (o.mode === 'walk') m.prism(r.points, base + l.height, base + l.height + 0.02, 'plaster', null, 'plaster');
       const q = centroid(r.points);
       this.labels.push({ id: r.id, text: r.name, kind: 'room', pos: new THREE.Vector3(q.x, base + 0.05, q.y) });
     }
-    for (const w of walls) this.buildWall(m, p, w, walls, l, base, limit, c, o);
+    const rooms = p.rooms.filter((r) => r.level === l.id && visibleIn(r.status, o.phase) && !(o.phase === 'site' && r.status === 'demolish'));
+    for (const w of walls) this.buildWall(m, p, w, walls, rooms, l, base, limit, c, o);
     for (const s of p.stairs) {
       if (s.level === l.id && s.view !== '2d' && visibleIn(s.status, o.phase)) this.buildStair(m, s, base, l);
     }
@@ -597,7 +628,7 @@ export class HouseScene {
     return pools;
   }
 
-  private buildWall(m: Mesher, p: Project, w: Wall, walls: Wall[], l: Level, base: number, limit: number, c: Pt, o: SceneOptions) {
+  private buildWall(m: Mesher, p: Project, w: Wall, walls: Wall[], rooms: Room[], l: Level, base: number, limit: number, c: Pt, o: SceneOptions) {
     const len = wallLength(w);
     if (len < 0.01) return;
     const isExtWall = isOutdoorWall(w.kind);
@@ -617,6 +648,10 @@ export class HouseScene {
     if (o.phase === 'site' && w.status === 'new') inner = outside = 'new';
     if (o.phase === 'site' && w.status === 'demolish') inner = outside = 'demolish';
     const faces: Faces = { front: outward ? outside : inner, back: outward ? inner : outside, top: H < full - 1e-3 ? 'cap' : inner, ends: inner, bottom: undefined };
+    // Au chantier, la couleur de l'état passe avant celle des finitions.
+    const marked = o.phase === 'site' && w.status !== 'existing';
+    const face = (side: 1 | -1) => (marked || isExtWall ? null : wallParts(w, side, rooms));
+    const skin = { front: face(1), back: face(-1) };
     m.owner = `wall|${w.id}`;
     const ops = wallOpenings(p, w.id, o.phase);
     const spans = solidSpans(len, ops);
@@ -653,10 +688,10 @@ export class HouseScene {
       }
     } else {
       for (const [from, to] of spans) {
-        m.box(w.a, base, d, from < 1e-3 ? -extA : from, to > len - 1e-3 ? len + extB : to, 0, H, -t, t, faces);
+        this.wallBox(m, p, w, base, d, from < 1e-3 ? -extA : from, to > len - 1e-3 ? len + extB : to, 0, H, t, faces, skin);
       }
     }
-    for (const op of ops) this.buildOpening(m, w, op, base, H, limit, faces, d, n, t, o);
+    for (const op of ops) this.buildOpening(m, w, op, base, H, limit, faces, skin, d, n, t, o, p);
     if (o.mode === 'walk') {
       let last = 0;
       for (const [from, to] of spans) {
@@ -667,7 +702,35 @@ export class HouseScene {
     }
   }
 
-  private buildOpening(m: Mesher, w: Wall, o: Opening, base: number, H: number, limit: number, f: Faces, d: Pt, n: Pt, t: number, s: SceneOptions) {
+  /** Clé de matériau d'un revêtement ; un motif supprimé redevient de l'enduit. */
+  private coverKey(p: Project, key: string | undefined, fallback: string): string {
+    if (!key) return fallback;
+    if (!key.startsWith('tex:')) return key;
+    const x = textureOf(p, key);
+    return x ? `tex:${x.id}:${x.width}` : fallback;
+  }
+
+  /** Morceau de mur dont chaque face porte les revêtements des pièces qui la touchent. */
+  private wallBox(m: Mesher, p: Project, w: Wall, base: number, d: Pt, x0: number, x1: number, y0: number, y1: number, t: number, f: Faces, skin: Skin) {
+    m.box(w.a, base, d, x0, x1, y0, y1, -t, t, { ...f, front: skin.front ? undefined : f.front, back: skin.back ? undefined : f.back });
+    for (const side of ['front', 'back'] as const) {
+      const parts = skin[side];
+      parts?.forEach((part, i) => {
+        // Le premier et le dernier morceau couvrent aussi l'angle fermé avec le mur voisin.
+        const a = i ? Math.max(x0, part.from) : x0;
+        const b = i < parts.length - 1 ? Math.min(x1, part.to) : x1;
+        const rest = this.coverKey(p, part.rest, part.room ? 'plaster' : f[side]!);
+        const c: WallCover | undefined = part.cover;
+        const lo = c ? Math.min(y1, Math.max(y0, c.bottom ?? y0)) : y0;
+        const hi = c ? Math.max(lo, Math.min(y1, c.top ?? y1)) : y0;
+        m.box(w.a, base, d, a, b, y0, lo, -t, t, { [side]: rest });
+        if (c) m.box(w.a, base, d, a, b, lo, hi, -t, t, { [side]: this.coverKey(p, c.key, rest) });
+        m.box(w.a, base, d, a, b, hi, y1, -t, t, { [side]: rest });
+      });
+    }
+  }
+
+  private buildOpening(m: Mesher, w: Wall, o: Opening, base: number, H: number, limit: number, f: Faces, skin: Skin, d: Pt, n: Pt, t: number, s: SceneOptions, p: Project) {
     const x0 = o.offset - o.width / 2;
     const x1 = o.offset + o.width / 2;
     if (isGateKind(o.kind)) {
@@ -700,8 +763,8 @@ export class HouseScene {
     }
     const top = Math.min(o.sill + o.height, H);
     m.owner = `wall|${w.id}`;
-    m.box(w.a, base, d, x0, x1, 0, Math.min(o.sill, H), -t, t, { ...f, ends: undefined, top: 'frame' });
-    if (top < H) m.box(w.a, base, d, x0, x1, top, H, -t, t, { ...f, ends: undefined, bottom: 'plaster' });
+    this.wallBox(m, p, w, base, d, x0, x1, 0, Math.min(o.sill, H), t, { ...f, ends: undefined, top: 'frame' }, skin);
+    if (top < H) this.wallBox(m, p, w, base, d, x0, x1, top, H, t, { ...f, ends: undefined, bottom: 'plaster' }, skin);
     if (o.sill >= H) return;
     m.owner = `opening|${o.id}`;
     const y0 = o.sill;

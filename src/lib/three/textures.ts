@@ -119,6 +119,24 @@ const PAINTERS: Record<string, { size: number; paint: Paint }> = {
       speckle(g, s, r, 1200, 0.05);
     },
   },
+  metro: { size: 0.6, paint: (g, s, r) => bricks(g, s, r, 8, 4, [238, 240, 238], '#c3c6c3', 0.03, 3) },
+  zellige: { size: 0.6, paint: (g, s, r) => { tiles(g, s, r, 6, [95, 143, 124], '#8fa79b'); zelligeGloss(g, s, r, 6); } },
+  brick: { size: 0.9, paint: (g, s, r) => { bricks(g, s, r, 12, 4, [169, 96, 74], '#c9bcae', 0.24, 5); speckle(g, s, r, 5000, 0.08, 2.5); } },
+  slats: {
+    size: 0.48,
+    paint(g, s, r) {
+      const n = 12;
+      const w = s / n;
+      for (let x = 0; x < n; x++) {
+        g.fillStyle = '#2f241b';
+        g.fillRect(x * w, 0, w, s);
+        g.fillStyle = shade([188, 141, 90], 0.9 + r() * 0.18);
+        g.fillRect(x * w + w * 0.18, 0, w * 0.68, s);
+        g.fillStyle = 'rgba(255,240,215,.18)';
+        g.fillRect(x * w + w * 0.18, 0, w * 0.1, s);
+      }
+    },
+  },
   roof: {
     size: 0.8,
     paint(g, s, r) {
@@ -262,6 +280,34 @@ const PAINTERS: Record<string, { size: number; paint: Paint }> = {
   },
 };
 
+/** Pose à joints décalés : carreaux métro, briques. */
+function bricks(g: CanvasRenderingContext2D, s: number, r: () => number, rows: number, cols: number, base: [number, number, number], joint: string, spread: number, gap: number) {
+  g.fillStyle = joint;
+  g.fillRect(0, 0, s, s);
+  const h = s / rows;
+  const w = s / cols;
+  for (let y = 0; y < rows; y++) {
+    const off = y % 2 ? w / 2 : 0;
+    const first = shade(base, 1 - spread / 2 + r() * spread);
+    for (let x = off ? -1 : 0; x < cols; x++) {
+      // La brique coupée par le bord garde la même teinte des deux côtés.
+      g.fillStyle = off && (x === -1 || x === cols - 1) ? first : shade(base, 1 - spread / 2 + r() * spread);
+      g.fillRect(x * w + off + gap / 2, y * h + gap / 2, w - gap, h - gap);
+    }
+  }
+}
+
+function zelligeGloss(g: CanvasRenderingContext2D, s: number, r: () => number, n: number) {
+  const c = s / n;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const v = r();
+      g.fillStyle = v > 0.5 ? `rgba(225,245,235,${(v - 0.5) * 0.4})` : `rgba(15,45,35,${(0.5 - v) * 0.5})`;
+      g.fillRect(x * c + 2, y * c + 2, c - 4, c - 4);
+    }
+  }
+}
+
 function tiles(g: CanvasRenderingContext2D, s: number, r: () => number, n: number, base: [number, number, number], joint: string) {
   g.fillStyle = joint;
   g.fillRect(0, 0, s, s);
@@ -291,5 +337,23 @@ export function surfaceTexture(name: string): THREE.Texture {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   cache.set(name, t);
+  return t;
+}
+
+/** Même motif tourné : l'image est partagée, seule la pose change. Angle en degrés. */
+export function turned(t: THREE.Texture, angle: number): THREE.Texture {
+  const c = t.clone();
+  c.rotation = (angle * Math.PI) / 180;
+  c.needsUpdate = true;
+  return c;
+}
+
+/** Motif importé par l'utilisateur ; `ready` prévient quand l'image est lue. */
+export function photoTexture(src: string, width: number, aspect: number, ready: () => void): THREE.Texture {
+  const t = new THREE.TextureLoader().load(src, ready);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / width, aspect / width);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
 }

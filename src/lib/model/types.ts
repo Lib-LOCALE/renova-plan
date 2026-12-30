@@ -35,6 +35,26 @@ export interface Level {
   slab: number;
 }
 
+/** Revêtement d'une face de mur : « paint:#rrggbb », un matériau ou « tex:id ». */
+export interface WallCover {
+  key: string;
+  /** Bande de pose, depuis le sol (crédence, soubassement). Par défaut, toute la hauteur. */
+  bottom?: number;
+  top?: number;
+}
+
+/** Motif photographié par l'utilisateur, répété sur un sol ou un mur. */
+export interface Texture {
+  id: string;
+  name: string;
+  src: string;
+  aspect: number;
+  /** Largeur réelle du motif, en mètres. */
+  width: number;
+  /** Prix au m². */
+  price: number;
+}
+
 export interface Wall {
   id: string;
   level: string;
@@ -45,6 +65,8 @@ export interface Wall {
   kind: WallKind;
   status: Status;
   name?: string;
+  /** Faces qui ne touchent aucune pièce : façades. */
+  covers?: { front?: WallCover; back?: WallCover };
 }
 
 export interface Opening {
@@ -70,6 +92,14 @@ export interface Room {
   points: Pt[];
   material: FloorMaterial;
   color: string;
+  /** Sens de pose du sol, en degrés. */
+  floorAngle?: number;
+  /** Motif personnel posé au sol à la place du matériau. */
+  floorTexture?: string;
+  /** Revêtement de tous les murs de la pièce. */
+  wall?: string;
+  /** Murs traités à part, par identifiant de mur. */
+  covers?: Record<string, WallCover>;
   ceiling?: number;
   status: Status;
   /** Finitions à refaire. Sans précision : tout le sol et les murs d'une pièce créée, rien dans une pièce existante. */
@@ -212,6 +242,8 @@ export interface Prices {
   ceiling: number;
   flooring: Record<FloorMaterial, number>;
   outdoor: Record<OutdoorSurface, number>;
+  /** Revêtements muraux, par matériau. */
+  walls: Record<string, number>;
   lowWall: number;
   fence: number;
   hedge: number;
@@ -243,6 +275,7 @@ export interface Project {
   notes: Note[];
   roofs: Roof[];
   underlays: Underlay[];
+  textures?: Texture[];
   works: WorkItem[];
   prices: Prices;
   budget: Budget;
@@ -262,6 +295,7 @@ export const DEFAULT_PRICES: Prices = {
   ceiling: 26,
   flooring: { oak: 68, tile: 62, slate: 85, concrete: 78, terracotta: 74, carpet: 34, vinyl: 42 },
   outdoor: { grass: 18, 'wood-deck': 145, stone: 130, gravel: 35, asphalt: 65, paving: 95, soil: 25, water: 650 },
+  walls: { metro: 78, zellige: 135, tile: 68, slate: 92, terracotta: 84, brick: 72, slats: 88, concrete: 95 },
   lowWall: 160,
   fence: 110,
   hedge: 45,

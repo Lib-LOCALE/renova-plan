@@ -2,6 +2,7 @@ import { untrack } from 'svelte';
 import { catalogEntry, outdoorSurfaceInfo } from '../model/catalog';
 import { add, boxCorners, detectRoom, dist, mul, pointInPolygon, rectPoints, rotatePoint, sub, wallDir, wallNormal, wallPolygon, wallLength } from '../model/geometry';
 import { addBoxedRoom, addWall, addZone, movePlotEdge, movePlotVertex, moveRef, moveRoomEdge, moveRoomVertex, moveWallEnd, moveZoneEdge, moveZoneVertex, addRoom, setPlot, splitWall } from '../model/ops';
+import { applyCover } from '../model/covers';
 import { checkItemCollision, resolveWalls, restOnSupport, snapToItems } from '../model/physics';
 import { eraseRef, placeItem, placeOpening, placePlot, placeRoom, placeStair, placeZone, roomAt, roomOverlaps, rotateRefs, snapRoomRect, zoneAt, type PlotPreset, type RoomPreset, type ZonePreset } from '../model/place';
 import type { FloorMaterial, Item, OpeningKind, OutdoorSurface, Project, Pt, Ref, StairShape, WallKind } from '../model/types';
@@ -18,6 +19,8 @@ export interface ViewAdapter {
   toScreen(p: Pt, height?: number): { x: number; y: number } | null;
   pxPerMeter(at: Pt): number;
   pick?(x: number, y: number): Ref | null;
+  /** Point juste devant la face de mur sous le pointeur. */
+  face?(x: number, y: number): Pt | null;
 }
 
 export type Placement =
@@ -27,7 +30,8 @@ export type Placement =
   | { type: 'plot'; preset: PlotPreset }
   | { type: 'zone'; preset: ZonePreset }
   | { type: 'stair'; shape: StairShape }
-  | { type: 'floor'; material: FloorMaterial }
+  | { type: 'floor'; material?: FloorMaterial; texture?: string }
+  | { type: 'cover'; key: string }
   | { type: 'outdoor-surface'; surface: OutdoorSurface }
   | { type: 'color'; color: string };
 
@@ -157,11 +161,20 @@ class Editor {
       }
       return null;
     }
+    if (p.type === 'cover') return applyCover(project, levelWalls(project, level, phase), project.rooms.filter((r) => r.level === level && visibleIn(r.status, phase)), q, p.key);
     const room = roomAt(project, level, phase, q);
     if (!room) return null;
-    if (p.type === 'floor') room.material = p.material;
+    if (p.type === 'floor') {
+      room.floorTexture = p.texture;
+      if (p.material) room.material = p.material;
+    }
     else room.color = p.color;
     return { kind: 'room', id: room.id };
+  }
+
+  /** En 3D, un revêtement vise la face du mur et non le sol derrière elle. */
+  private aim(v: ViewAdapter, e: PointerLike): Pt | null {
+    return this.placing?.type === 'cover' ? (v.face?.(e.clientX, e.clientY) ?? null) : null;
   }
 
   private placeAt(q: Pt, free = this.freeKey) {
@@ -200,6 +213,7 @@ class Editor {
     const ref = this.placeAt(q, free);
     if (!ref) {
       if (p.type === 'opening') app.notify(t('Posez-la sur un mur.'), 'err');
+      if (p.type === 'cover') app.notify(t('Cliquez sur un mur ou dans une pièce.'), 'err');
       if (p.type === 'floor' || p.type === 'color') app.notify(t('Cliquez dans une pièce.'), 'err');
       if (p.type === 'outdoor-surface') app.notify(t('Cliquez dans la parcelle ou sur une zone extérieure.'), 'err');
       return;
@@ -215,7 +229,7 @@ class Editor {
     this.blocked = null;
     this.tip = null;
     app.endPreview(this.base!);
-    if (p.type === 'opening' || p.type === 'floor' || p.type === 'color' || p.type === 'outdoor-surface') {
+    if (p.type === 'cover' || p.type === 'opening' || p.type === 'floor' || p.type === 'color' || p.type === 'outdoor-surface') {
       this.base = app.project;
       return;
     }
@@ -238,7 +252,7 @@ class Editor {
     this.active = v;
     if (this.placing) {
       this.freeKey = e.altKey;
-      this.commitPlacement(q, e.altKey);
+      this.commitPlacement(this.aim(v, e) ?? q, e.altKey);
       return true;
     }
     const tool = app.tool;
@@ -606,7 +620,7 @@ class Editor {
       const q = v?.toWorld(e.clientX, e.clientY);
       if (q) {
         this.active = v;
-        this.placeAt(q, e.altKey);
+        this.placeAt((v && this.aim(v, e)) ?? q, e.altKey);
       } else {
         this.restore();
         this.blocked = null;
@@ -655,7 +669,7 @@ class Editor {
       this.press = null;
       const v = this.viewAt(e);
       const w = v?.toWorld(e.clientX, e.clientY);
-      if (moved && w) this.commitPlacement(w, e.altKey);
+      if (moved && v && w) this.commitPlacement(this.aim(v, e) ?? w, e.altKey);
       else if (moved) this.cancel();
       return;
     }
