@@ -110,6 +110,15 @@ export const PLAN_CSS = `
 .pl .wl.fence{fill:var(--plan-wall);stroke:var(--plan-wall);stroke-width:1px}
 .pl .wl.hedge{fill:#6a9955;fill-opacity:.78;stroke:#3f6b32;stroke-width:1.2px;stroke-dasharray:5 2}
 .pl .post{fill:var(--plan-wall);stroke:var(--plan-sheet);stroke-width:.6px}
+.pl .nw{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.pl .nw-elec{stroke:var(--mark);stroke-width:1.4px;stroke-dasharray:5 4;opacity:.6}
+.pl .nw-elec.on{stroke-width:2.3px;opacity:1}
+.pl .nw-dot{fill:var(--mark);stroke:none;pointer-events:none}
+.pl .nw-cold{stroke:#2f7fc4;stroke-width:2.2px}
+.pl .nw-hot{stroke:#c4322b;stroke-width:2.2px}
+.pl .nw-waste{stroke:#8a6a4a;stroke-width:4px;opacity:.75}
+.pl .nw-waste.big{stroke-width:6.5px}
+.pl .nw-focus{fill:color-mix(in srgb,var(--accent) 18%,transparent);stroke:var(--accent);stroke-width:2.4px;pointer-events:none}
 `;
 
 function outwardSign(w: Wall, center: Pt): number {

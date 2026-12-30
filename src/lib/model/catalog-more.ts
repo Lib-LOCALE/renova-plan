@@ -181,4 +181,8 @@ export const CATALOG_MORE: CatalogEntry[] = [
   clim('clim-80', 'heat-pump', 'Clim murale 3,5 kW', 0.804, 0.252, 0.298, 900, wall(2.05)),
   clim('clim-ext-74', 'outdoor-unit', 'Groupe ext. compact', 0.74, 0.343, 0.556, 900),
   clim('clim-ext-92', 'outdoor-unit', 'Groupe ext. 3,5 kW', 0.923, 0.367, 0.61, 1300),
+
+  // ---------- Plomberie ----------
+  { kind: 'eau-arrivee', shape: 'x-round', label: 'Arrivée d’eau', group: 'Technique', sub: 'Plomberie', w: 0.1, d: 0.1, h: 0.4, note: 'Compteur ou colonne', cost: 90, color: '#4f86b8' },
+  { kind: 'eau-chute', shape: 'x-round', label: 'Chute d’eaux usées', group: 'Technique', sub: 'Plomberie', w: 0.12, d: 0.12, h: 2.5, note: 'Ø 100', cost: 160, color: '#9aa1a6' },
 ];
