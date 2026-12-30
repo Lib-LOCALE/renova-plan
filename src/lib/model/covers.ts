@@ -1,5 +1,6 @@
-import { add, mul, pointInPolygon, wallDir, wallLength, wallNormal } from './geometry';
+import { add, lerp, mul, pointInPolygon, wallDir, wallLength, wallNormal } from './geometry';
 import { isOutdoorWall } from './catalog';
+import { areaUnder, roomSlopes } from './roof';
 import type { Project, Pt, Room, Wall, WallCover } from './types';
 
 /** Revêtements de mur vendus au m², pose comprise. La peinture est à part : « paint:#rrggbb ». */
@@ -135,6 +136,7 @@ export function roomCoverAreas(p: Project, r: Room, total: number, ceiling: numb
     out.set(k, (out.get(k) ?? 0) + area);
   };
   let left = total;
+  const slopes = roomSlopes(p, r, ceiling);
   if (r.covers) {
     for (const w of p.walls) {
       const cover = r.covers[w.id];
@@ -144,7 +146,7 @@ export function roomCoverAreas(p: Project, r: Room, total: number, ceiling: numb
       for (const side of [1, -1] as const) {
         for (const part of wallParts(w, side, [r])) {
           if (part.room !== r) continue;
-          let area = (part.to - part.from) * Math.max(0, y1 - y0);
+          let area = areaUnder(slopes, lerp(w.a, w.b, part.from / wallLength(w)), lerp(w.a, w.b, part.to / wallLength(w)), y0, y1);
           for (const o of p.openings) {
             if (o.wall !== w.id || o.status === 'demolish') continue;
             const wide = Math.min(part.to, o.offset + o.width / 2) - Math.max(part.from, o.offset - o.width / 2);

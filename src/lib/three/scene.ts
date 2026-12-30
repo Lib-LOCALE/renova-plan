@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { catalogEntry, isElectrical, isGateKind, isGlazedKind, isOutdoorWall } from '../model/catalog';
-import { add, bounds, centroid, dist, mul, pointInPolygon, projectOnWall, signedArea, solidSpans, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
-import type { Item, Level, Opening, OutdoorZone, Phase, Project, Pt, Ref, Room, Stair, Texture, Wall, WallCover } from '../model/types';
+import { add, bounds, centroid, dist, mul, pointInPolygon, projectOnWall, signedArea, solidSpans, subtractConvex, wallDir, wallLength, wallNormal, wallOpenings, endExtension, rotatePoint } from '../model/geometry';
+import { ceilingPans, lift, openWells, planeAt, ROOF_WINDOW, roofBase, roofOver, roofPans, roofPlanes, roofRect, roofWindow, splitByPlanes, stairRect, wellRails, wellsOf } from '../model/roof';
+import type { Item, Level, Opening, OutdoorZone, Phase, Project, Pt, Ref, Roof, Room, Stair, Texture, Wall, WallCover } from '../model/types';
 import { sunAt, type Season } from '../model/sun';
 import { visibleIn } from '../model/types';
 import { buildItem } from './furniture';
@@ -496,14 +497,28 @@ export class HouseScene {
     all.push(...pts);
     const c = pts.length ? centroid(pts.length > 2 ? [{ x: bounds(pts).minX, y: bounds(pts).minY }, { x: bounds(pts).maxX, y: bounds(pts).minY }, { x: bounds(pts).maxX, y: bounds(pts).maxY }, { x: bounds(pts).minX, y: bounds(pts).maxY }] : pts) : { x: 0, y: 0 };
     const limit = o.mode === 'exterior' || o.mode === 'walk' ? 99 : o.cut * l.height;
+    const without = (points: Pt[], holes: Pt[][]) => holes.reduce((parts, h) => parts.flatMap((x) => subtractConvex(x, h)), [points]);
+    const wells = wellsOf(p, l.id, o.phase).map(stairRect);
+    const above = p.levels[p.levels.indexOf(l) + 1];
+    const upWells = above ? wellsOf(p, above.id, o.phase).map(stairRect) : [];
+    const roofWindows = p.items.filter((it) => it.kind === ROOF_WINDOW && it.level === l.id && visibleIn(it.status, o.phase) && roofWindow(p, it));
     for (const r of p.rooms) {
       if (r.level !== l.id || !visibleIn(r.status, o.phase) || (o.phase === 'site' && r.status === 'demolish')) continue;
       m.owner = `room|${r.id}`;
       const photo = r.floorTexture && p.textures?.find((x) => x.id === r.floorTexture);
       const turn = r.floorAngle ? `@${r.floorAngle}` : '';
       const key = o.tint ? `chip:${r.color}` : (photo ? `tex:${photo.id}:${photo.width}` : (FLOOR_KEYS[r.material] ?? 'oak')) + turn;
-      m.prism(r.points, base - l.slab, base, key, 'slab', 'slab');
-      if (o.mode === 'walk') m.prism(r.points, base + l.height, base + l.height + 0.02, 'plaster', null, 'plaster');
+      for (const part of without(r.points, wells)) m.prism(part, base - l.slab, base, key, 'slab', 'slab');
+      if (o.mode === 'walk') {
+        for (const pan of ceilingPans(p, r, Math.min(l.height, r.ceiling ?? l.height))) {
+          const f = lift(pan.plane, base);
+          const flat = !f.a && !f.b;
+          for (const part of without(pan.points, flat ? upWells : roofWindows.map((it) => roofWindow(p, it)!.points))) {
+            m.slope('plaster', part, f, false);
+            m.slope('plaster', part, lift(f, 0.02));
+          }
+        }
+      }
       const q = centroid(r.points);
       this.labels.push({ id: r.id, text: r.name, kind: 'room', pos: new THREE.Vector3(q.x, base + 0.05, q.y) });
     }
@@ -512,8 +527,21 @@ export class HouseScene {
     for (const s of p.stairs) {
       if (s.level === l.id && s.view !== '2d' && visibleIn(s.status, o.phase)) this.buildStair(m, s, base, l);
     }
+    for (const s of openWells(p, l.id, o.phase)) {
+      m.owner = undefined;
+      for (const e of wellRails(p, l.id, o.phase, s)) {
+        this.buildRail(m, e.a, e.b, base);
+        if (o.mode === 'walk') this.collide.push(e);
+      }
+    }
     for (const it of p.items) {
       if (it.level !== l.id || !visibleIn(it.status, o.phase)) continue;
+      if (roofWindows.includes(it)) {
+        // Vue de l'extérieur, elle se dessine avec le toit ; en visite, dans le rampant.
+        const under = o.mode === 'walk' && p.rooms.find((r) => r.level === l.id && pointInPolygon(it, r.points));
+        if (under && ceilingPans(p, under, l.height).some((x) => (x.plane.a || x.plane.b) && pointInPolygon(it, x.points))) this.buildRoofWindow(m, p, it, base);
+        continue;
+      }
       const elec = isElectrical(it.kind);
       if (elec ? o.electrical === false : !o.furniture) continue;
       if (catalogEntry(it.kind).mount === 'ceiling' && limit < l.height - 0.1) continue;
@@ -635,8 +663,13 @@ export class HouseScene {
     // Les murs de façade montent jusqu'au niveau supérieur : pas de jour au droit des dalles.
     const next = p.levels[p.levels.findIndex((x) => x.id === l.id) + 1];
     const facade = !isExtWall && !w.height && (w.kind === 'exterior' || w.kind === 'party') && o.mode === 'exterior';
-    const full = (w.height ?? l.height) + (facade && next ? next.slab : 0);
+    const roof = isExtWall ? undefined : roofOver(p, l.id, [w.a, w.b]);
+    const top = w.height ?? l.height;
+    // Sous un toit, la façade monte jusqu'aux pans : pignons compris.
+    const gable = roof && o.mode === 'exterior' && (w.kind === 'exterior' || w.kind === 'party') && roofBase(p, roof) <= top + 0.3;
+    const full = gable ? roofBase(p, roof) + roof.rise : top + (facade && next ? next.slab : 0);
     const H = Math.min(full, limit);
+    m.clip = roof && (gable || roofBase(p, roof) < top) ? roofPlanes(p, roof).map((f) => lift(f, base + (o.mode === 'walk' ? 0.01 : -0.03))) : null;
     const d = wallDir(w);
     const n = wallNormal(w);
     const t = w.thickness / 2;
@@ -692,6 +725,13 @@ export class HouseScene {
       }
     }
     for (const op of ops) this.buildOpening(m, w, op, base, H, limit, faces, skin, d, n, t, o, p);
+    if (m.clip) {
+      m.owner = `wall|${w.id}`;
+      const at = (x: number, z: number) => add(add(w.a, mul(d, x)), mul(n, z));
+      const foot = [at(-extA, -t), at(len + extB, -t), at(len + extB, t), at(-extA, t)];
+      for (const pan of splitByPlanes(foot, [...m.clip, { a: 0, b: 0, c: base + H }])) if (pan.plane.a || pan.plane.b) m.slope(faces.top!, pan.points, pan.plane);
+      m.clip = null;
+    }
     if (o.mode === 'walk') {
       let last = 0;
       for (const [from, to] of spans) {
@@ -871,52 +911,85 @@ export class HouseScene {
   }
 
   private buildRoofs(m: Mesher, p: Project, o: SceneOptions) {
-    m.owner = undefined;
     for (const r of p.roofs) {
       const l = p.levels.find((x) => x.id === r.level);
       if (!l) continue;
-      const y0 = this.levelBase(p, l, o) + (r.base ?? l.height);
-      const ox = r.overhang;
-      const key = `roof:${r.color}`;
-      const x0 = r.x - ox;
-      const x1 = r.x + r.w + ox;
-      const z0 = r.y - ox;
-      const z1 = r.y + r.d + ox;
+      m.owner = undefined;
+      const base = this.levelBase(p, l, o);
+      const outline = roofRect(r);
       if (r.kind === 'flat') {
-        m.box({ x: x0, y: z0 }, y0, { x: 1, y: 0 }, 0, x1 - x0, 0, r.rise || 0.18, 0, z1 - z0, 'flat');
+        m.prism(outline, base + roofBase(p, r), base + roofBase(p, r) + (r.rise || 0.18), 'flat', 'flat', 'flat');
         continue;
       }
-      const H = y0 + r.rise;
-      if (r.ridge === 'x') {
-        const zm = (z0 + z1) / 2;
-        const lx = x1 - x0;
-        const sl = Math.hypot(zm - z0, r.rise);
-        m.quad(key, [x0, y0, z0], [x0, H, zm], [x1, H, zm], [x1, y0, z0], [[0, 0], [0, sl], [lx, sl], [lx, 0]]);
-        m.quad(key, [x1, y0, z1], [x1, H, zm], [x0, H, zm], [x0, y0, z1], [[0, 0], [0, sl], [lx, sl], [lx, 0]]);
-        for (const [x, s] of [[r.x, 1], [r.x + r.w, -1]] as [number, number][]) {
-          const k = (r.d / 2 / (zm - z0)) * r.rise;
-          const a: [number, number, number] = [x, y0, r.y];
-          const b: [number, number, number] = [x, y0 + k, zm];
-          const c: [number, number, number] = [x, y0, r.y + r.d];
-          if (s > 0) m.triangle('facade', a, c, b);
-          else m.triangle('facade', a, b, c);
-        }
-      } else {
-        const xm = (x0 + x1) / 2;
-        const lz = z1 - z0;
-        const sl = Math.hypot(xm - x0, r.rise);
-        m.quad(key, [x0, y0, z1], [xm, H, z1], [xm, H, z0], [x0, y0, z0], [[0, 0], [0, sl], [lz, sl], [lz, 0]]);
-        m.quad(key, [x1, y0, z0], [xm, H, z0], [xm, H, z1], [x1, y0, z1], [[0, 0], [0, sl], [lz, sl], [lz, 0]]);
-        const k = (r.w / 2 / (xm - x0)) * r.rise;
-        for (const [z, north] of [[r.y, true], [r.y + r.d, false]] as [number, boolean][]) {
-          const a: [number, number, number] = [r.x, y0, z];
-          const b: [number, number, number] = [xm, y0 + k, z];
-          const c: [number, number, number] = [r.x + r.w, y0, z];
-          if (north) m.triangle('facade', a, b, c);
-          else m.triangle('facade', a, c, b);
-        }
+      const windows = p.items.filter((it) => it.kind === ROOF_WINDOW && it.level === l.id && visibleIn(it.status, o.phase) && roofWindow(p, it)?.roof === r);
+      const holes = windows.map((it) => roofWindow(p, it)!.points);
+      const pans = roofPans(p, r).map((x) => ({ ...x, plane: lift(x.plane, base) }));
+      for (const pan of pans) {
+        for (const part of holes.reduce((parts, h) => parts.flatMap((x) => subtractConvex(x, h)), [pan.points])) m.slope(`roof:${r.color}`, part, pan.plane);
+        // Bandeau de rive, seulement sur le tour du toit.
+        pan.points.forEach((a, i) => {
+          const b = pan.points[(i + 1) % pan.points.length];
+          const edge = outline.some((q, j) => {
+            const e = { a: q, b: outline[(j + 1) % 4] };
+            return projectOnWall(e, a).distance < 1e-3 && projectOnWall(e, b).distance < 1e-3;
+          });
+          if (!edge) return;
+          const at = (q: Pt, y: number): [number, number, number] => [q.x, planeAt(pan.plane, q) + y, q.y];
+          const len = dist(a, b);
+          m.quad('frame', at(a, -0.16), at(a, 0), at(b, 0), at(b, -0.16), [[0, 0], [0, 0.16], [len, 0.16], [len, 0]]);
+        });
       }
+      for (const it of windows) this.buildRoofWindow(m, p, it, base);
+      m.owner = undefined;
+      this.closeGables(m, p, r, l, base, o);
     }
+    m.owner = undefined;
+  }
+
+  /** Ferme sous le toit les côtés qu'aucun mur de façade ne monte jusqu'aux pans. */
+  private closeGables(m: Mesher, p: Project, r: Roof, l: Level, base: number, o: SceneOptions) {
+    const walls = p.walls.filter((w) => w.level === l.id && (w.kind === 'exterior' || w.kind === 'party') && visibleIn(w.status, o.phase) && roofOver(p, l.id, [w.a, w.b]) === r);
+    const rect = roofRect(r, 0);
+    m.clip = roofPlanes(p, r).map((f) => lift(f, base - 0.03));
+    rect.forEach((a, i) => {
+      const b = rect[(i + 1) % 4];
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      if (walls.some((w) => projectOnWall(w, mid).distance < 0.35)) return;
+      const [y0, y1] = [base + roofBase(p, r), base + roofBase(p, r) + r.rise];
+      const len = dist(a, b);
+      m.quad('facade', [a.x, y0, a.y], [a.x, y1, a.y], [b.x, y1, b.y], [b.x, y0, b.y], [[0, y0], [0, y1], [len, y1], [len, y0]]);
+    });
+    m.clip = null;
+  }
+
+  /** Cadre, embrasure et vitrage dans l'épaisseur du toit. */
+  private buildRoofWindow(m: Mesher, p: Project, it: Item, base: number) {
+    const at = roofWindow(p, it);
+    if (!at) return;
+    m.owner = `item|${it.id}`;
+    const f = lift(at.plane, base);
+    const frame = `paint:${it.color ?? '#3b4148'}`;
+    const outer = roofWindow(p, it, 0.05)!.points;
+    const inner = roofWindow(p, it, -0.06)!.points;
+    for (const part of subtractConvex(outer, inner)) {
+      m.slope(frame, part, lift(f, 0.08));
+      m.slope('frame', part, lift(f, -0.01), false);
+    }
+    m.skirt(frame, outer, f, -0.01, 0.08);
+    m.skirt('frame', inner, f, -0.01, 0.08, false);
+    m.slope('glass', inner, lift(f, 0.05));
+  }
+
+  /** Garde-corps : lisse, traverse basse, poteaux et barreaux. */
+  private buildRail(m: Mesher, a: Pt, b: Pt, base: number) {
+    const len = dist(a, b);
+    const d = wallDir({ a, b });
+    m.box(a, base, d, 0, len, 0.96, 1, -0.025, 0.025, 'tread');
+    m.box(a, base, d, 0, len, 0.08, 0.1, -0.01, 0.01, 'fence-post');
+    const posts = Math.max(1, Math.ceil(len / 1.2));
+    for (let i = 0; i <= posts; i++) m.box(a, base, d, (i * len) / posts - 0.02, (i * len) / posts + 0.02, 0, 0.96, -0.02, 0.02, 'fence-post');
+    const bars = Math.ceil(len / 0.11);
+    for (let i = 1; i < bars; i++) m.box(a, base, d, (i * len) / bars - 0.006, (i * len) / bars + 0.006, 0.1, 0.96, -0.006, 0.006, 'fence-post');
   }
 
   private walkStep(dt: number) {

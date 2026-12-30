@@ -15,7 +15,8 @@ export const WALL_CLEARANCE = 0.015;
 export const WALL_SNAP = 0.14;
 export const ITEM_SNAP = 0.07;
 export const ITEM_GAP = 0.01;
-export const FLOOR_FLAT = new Set(['rug', 'ikea-stoense-tapis']);
+/** Une estrade porte les meubles, comme un tapis. */
+export const FLOOR_FLAT = new Set(['rug', 'ikea-stoense-tapis', 'platform']);
 const OVERHEAD = new Set(['heat-pump', 'panel']);
 const overhead = (kind: string) => OVERHEAD.has(shapeOf(kind));
 const isCanopy = (kind: string) => !!catalogEntry(kind).canopy;
@@ -194,6 +195,8 @@ export interface CollisionInfo {
 
 /** Vérifie si un meuble chevauche un mur, bloque une porte ou chevauche un autre meuble. */
 export function checkItemCollision(p: Project, level: string, phase: Phase, item: Item, ignoreIds: string[] = []): CollisionInfo | null {
+  // Un poteau ou un coffrage se fond dans les murs.
+  if (catalogEntry(item.kind).group === 'Structure') return null;
   if (FLOOR_FLAT.has(item.kind) || isElectrical(item.kind) || overhead(item.kind) || isCanopy(item.kind) || catalogEntry(item.kind).mount === 'ceiling') return null;
   const walls = p.walls.filter((w) => w.level === level && visibleIn(w.status, phase));
   for (const w of walls) {

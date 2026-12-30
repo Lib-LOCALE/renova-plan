@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, BookmarkPlus, Check, Copy, Fence, ImagePlus, Plus, Trash2, X } from '@lucide/svelte';
+  import { ArrowDown, ArrowUp, BookmarkPlus, Check, Copy, Fence, ImagePlus, Plus, Scan, Trash2, X } from '@lucide/svelte';
   import { CATALOG, CATALOG_GROUPS, CATALOG_RETIRED, catalogEntry, catalogFinishes, chipFor, isOutdoorWall, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { isPaint, setCover, textureOf, WALL_COVERS, WALL_PAINTS, wallParts, type WallPart } from '../model/covers';
   import { fmtArea, fmtLen, roomWorks } from '../model/estimate';
   import { add, bounds, centroid, dist, mul, polygonArea, polygonPerimeter, round, wallDir, wallLength } from '../model/geometry';
   import { builtPoints, clampOffset, fencePlotPerimeter, insertPlotVertex, moveWallEnd, shiftLevel, wrapPlotAroundHouse } from '../model/ops';
-  import type { Dimension, Item, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, Room, Stair, Status, Texture, Wall, WallCover, WallKind } from '../model/types';
+  import { alignRoofWindows, comfortStair, riseFor, ROOF_KINDS, ROOF_WINDOW, roofArea, roofBase, roofPitch, stairSteps } from '../model/roof';
+  import type { Dimension, Item, Note, Opening, OpeningKind, OutdoorZone, Plot, Project, RoofKind, Room, Stair, Status, Texture, Wall, WallCover, WallKind } from '../model/types';
   import { uid, visibleIn } from '../model/types';
   import { app } from '../state/app.svelte';
   import { editor } from '../state/editor.svelte';
@@ -73,6 +74,21 @@
     const b = bounds(pts);
     app.commit((p) => void p.roofs.push({ id: uid('t'), level: app.level, x: b.minX, y: b.minY, w: b.w, d: b.h, kind: 'gable', ridge: b.w >= b.h ? 'x' : 'y', rise: 1.8, overhang: 0.3, color: '#a8583c' }));
   }
+  function fitRoof(id: string) {
+    app.commit((p) => {
+      const roof = p.roofs.find((x) => x.id === id)!;
+      const o = Math.max(roof.overhang, 0.5);
+      // Les murs d'une annexe sous son propre toit ne comptent pas.
+      const others = p.roofs.filter((x) => x.level === roof.level && x.id !== id);
+      const pts = builtPoints(p, roof.level).filter((q) => !others.some((x) => q.x > x.x - o / 5 && q.x < x.x + x.w + o / 5 && q.y > x.y - o / 5 && q.y < x.y + x.d + o / 5));
+      if (pts.length < 3) return;
+      const b = bounds(pts);
+      Object.assign(roof, { x: b.minX, y: b.minY, w: b.w, d: b.h });
+    });
+  }
+  const levelAbove = $derived(app.project.levels[app.project.levels.findIndex((l) => l.id === stair?.level) + 1]);
+  const steps = $derived(stair && stairSteps(level, stair));
+  const cm = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')} cm`;
   const roofs = $derived(app.project.roofs.filter((r) => r.level === app.level));
   /** Faces du mur choisi, une par pièce touchée. */
   const faces = $derived.by(() => {
@@ -165,16 +181,41 @@
         <p class="muted">{t('Délimitez votre terrain pour aménager jardin, clôtures, allées et piscine.')}</p>
       {/if}
     </section>
-    <section class="stack">
+    <section class="stack" id="toiture">
       <div class="rowb"><h2>{t('Toiture')}</h2><button class="btn" onclick={addRoof}><Plus size={14} />{t('Ajouter')}</button></div>
       {#each roofs as r}
-        {@const set = (f: (e: Project['roofs'][number]) => void) => app.commit((p) => f(p.roofs.find((x) => x.id === r.id)!))}
-        <div class="grid3">
-          <label class="field"><span>{t('Forme')}</span><select value={r.kind} onchange={(e) => { const v = e.currentTarget.value as 'gable' | 'flat'; set((x) => (x.kind = v)); }}><option value="gable">{t('2 pans')}</option><option value="flat">{t('Plate')}</option></select></label>
-          <Num label={t('Faîtage')} value={r.rise} onchange={(v) => set((x) => (x.rise = v))} />
-          <Num label={t('Débord')} value={r.overhang} onchange={(v) => set((x) => (x.overhang = v))} />
+        {@const set = (f: (e: Project['roofs'][number]) => void) => app.commit((p) => { const e = p.roofs.find((x) => x.id === r.id)!; f(e); alignRoofWindows(p, e); })}
+        <div class="stack face">
+          <div class="grid2">
+            <label class="field"><span>{t('Forme')}</span><select value={r.kind} onchange={(e) => { const v = e.currentTarget.value as RoofKind; set((x) => { if (v === 'flat') x.rise = 0.2; else if (x.kind === 'flat') x.rise = riseFor({ ...x, kind: v }, v === 'shed' ? 12 : 30); x.kind = v; }); }}>{#each ROOF_KINDS as k}<option value={k.id}>{t(k.label)}</option>{/each}</select></label>
+            {#if r.kind === 'gable' || r.kind === 'shed'}
+              <label class="field"><span>{t('Sens')}</span><select value={`${r.ridge}${r.kind === 'shed' && r.flip ? '-' : ''}`} onchange={(e) => { const v = e.currentTarget.value; set((x) => { x.ridge = v[0] as 'x' | 'y'; x.flip = v.endsWith('-') || undefined; }); }}>
+                {#if r.kind === 'gable'}<option value="x">{t('Faîtage horizontal')}</option><option value="y">{t('Faîtage vertical')}</option>
+                {:else}<option value="x">{t('Descend vers le bas')}</option><option value="x-">{t('Descend vers le haut')}</option><option value="y">{t('Descend vers la droite')}</option><option value="y-">{t('Descend vers la gauche')}</option>{/if}
+              </select></label>
+            {/if}
+          </div>
+          <div class="grid3">
+            <Num label={r.kind === 'flat' ? t('Épaisseur') : t('Faîtage')} min={0.05} value={r.rise} onchange={(v) => set((x) => (x.rise = v))} />
+            {#if r.kind !== 'flat'}<Num label={t('Pente')} mode="raw" unit="°" min={1} max={75} step={1} value={Math.round(roofPitch(r) * 10) / 10} onchange={(v) => set((x) => (x.rise = round(riseFor(x, v))))} />{/if}
+            <Num label={t('Débord')} min={0} value={r.overhang} onchange={(v) => set((x) => (x.overhang = v))} />
+          </div>
+          <div class="grid3">
+            <Num label={t('Pied du toit')} min={0} value={r.base ?? level.height} onchange={(v) => set((x) => (x.base = v >= level.height && v - level.height < 0.001 ? undefined : v))} />
+            <Num label={t('Longueur')} min={0.5} value={r.w} onchange={(v) => set((x) => (x.w = v))} />
+            <Num label={t('Profondeur')} min={0.5} value={r.d} onchange={(v) => set((x) => (x.d = v))} />
+          </div>
+          {#if r.kind !== 'flat' && roofBase(app.project, r) >= level.height}<p class="muted">{t('Baissez le pied du toit pour des combles sous rampants.')}</p>{/if}
+          <div class="grid2">
+            <label class="field"><span>{t('Couleur')}</span><input class="clr" type="color" value={r.color} onchange={(e) => { const v = e.currentTarget.value; set((x) => (x.color = v)); }} /></label>
+            <dl class="facts"><div><dt>{t('Couverture')}</dt><dd>{fmtArea(roofArea(app.project, r))}</dd></div></dl>
+          </div>
+          <label class="check"><input type="checkbox" checked={!!r.redo} onchange={(e) => { const v = e.currentTarget.checked; set((x) => (x.redo = v || undefined)); }} />{t('Couverture à refaire')}</label>
+          <div class="grid2">
+            <button class="btn" onclick={() => fitRoof(r.id)}><Scan size={14} />{t('Recaler sur les murs')}</button>
+            <button class="btn danger" onclick={() => app.commit((p) => (p.roofs = p.roofs.filter((x) => x.id !== r.id)))}><Trash2 size={14} />{t('Retirer')}</button>
+          </div>
         </div>
-        <button class="btn danger" onclick={() => app.commit((p) => (p.roofs = p.roofs.filter((x) => x.id !== r.id)))}><Trash2 size={14} />{t('Retirer la toiture')}</button>
       {/each}
     </section>
   {:else}
@@ -305,7 +346,7 @@
         <Num label={t('Hauteur')} min={0.01} value={item.h} onchange={(v) => setI((i) => (i.h = v))} />
       </div>
       <div class="grid2">
-        <Num label={t('Hauteur de pose')} value={itemElevation(item)} min={0} onchange={(v) => setI((i) => (i.elevation = v))} />
+        <Num label={t('Hauteur de pose')} disabled={item.kind === ROOF_WINDOW} value={itemElevation(item)} min={0} onchange={(v) => setI((i) => (i.elevation = v))} />
         <Num label={t('Rotation')} mode="raw" unit="°" min={-360} step={15} value={item.rotation} onchange={(v) => setI((i) => (i.rotation = v))} />
       </div>
       <div class="grid2">
@@ -331,7 +372,20 @@
         <Num label={t('Marches')} mode="raw" min={3} value={stair.steps} onchange={(v) => setS((s) => (s.steps = Math.round(v)))} />
         <Num label={t('Rotation')} mode="raw" unit="°" min={-360} step={15} value={stair.rotation} onchange={(v) => setS((s) => (s.rotation = v))} />
       </div>
+      {#if steps}
+        <dl class="facts">
+          <div><dt>{t('Hauteur de marche')}</dt><dd>{cm(steps.rise)}</dd></div>
+          <div><dt>{t('Giron')}</dt><dd>{cm(steps.going)}</dd></div>
+          <div><dt title={t('2 hauteurs + 1 giron, entre 60 et 64 cm')}>Blondel</dt><dd class:warn={!steps.ok}>{cm(steps.blondel)}</dd></div>
+        </dl>
+        {#if !steps.ok}<p class="muted">{t('Escalier inconfortable : visez 2 hauteurs + 1 giron entre 60 et 64 cm.')}</p>{/if}
+        <button class="btn" onclick={() => setS((s) => comfortStair(level, s))}>{t('Régler pour le confort')}</button>
+      {/if}
       <button class="btn" onclick={() => setS((s) => (s.flip = !s.flip))}>{t('Inverser le sens')}</button>
+      {#if levelAbove && stair.view !== '2d'}
+        <label class="check"><input type="checkbox" checked={stair.well !== false} onchange={(e) => { const v = e.currentTarget.checked; setS((s) => (s.well = v ? undefined : false)); }} />{t('Percer le plancher du dessus')}</label>
+        {#if stair.well !== false}<label class="check"><input type="checkbox" checked={stair.guard !== false} onchange={(e) => { const v = e.currentTarget.checked; setS((s) => (s.guard = v ? undefined : false)); }} />{t('Garde-corps autour de la trémie')}</label>{/if}
+      {/if}
     {:else if dim}
       <dl class="facts"><div><dt>{t('Mesure réelle')}</dt><dd>{fmtLen(dist(dim.a, dim.b))}</dd></div></dl>
       <label class="field"><span>{t('Texte affiché')}</span><input type="text" placeholder={t('Automatique')} value={dim.label ?? ''} onchange={(e) => { const v = e.currentTarget.value.trim(); setD((d) => (d.label = v || undefined)); }} /></label>

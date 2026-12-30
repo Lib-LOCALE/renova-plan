@@ -1,4 +1,4 @@
-import { shapeOf } from '../model/catalog';
+import { catalogEntry, shapeOf } from '../model/catalog';
 import { catalogItemSymbol } from './symbols-catalog';
 import { gardenItemSymbol } from './symbols-garden';
 import { ikeaItemSymbol } from './symbols-ikea';
@@ -13,6 +13,8 @@ const line = (a: number, b: number, c: number, d: number) => `<path class="fd" d
 
 export function itemSymbol(id: string, w: number, d: number): string {
   const kind = shapeOf(id);
+  // Au-dessus de la tête : contour en pointillé.
+  if (kind === 'x-block' && catalogEntry(id).mount === 'ceiling') return rect(-w / 2, -d / 2, w, d, 'fu-up');
   const dedicated = gardenItemSymbol(kind, w, d) ?? moreItemSymbol(kind, w, d) ?? catalogItemSymbol(kind, w, d) ?? ikeaItemSymbol(kind, w, d);
   if (dedicated) return dedicated;
   const x = -w / 2;

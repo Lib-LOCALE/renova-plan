@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Plane } from '../model/roof';
 import type { Pt } from '../model/types';
 
 export interface Faces {
@@ -50,6 +51,8 @@ const BLOB = new THREE.IcosahedronGeometry(1, 3);
 export class Mesher {
   buckets = new Map<string, Bucket>();
   owner: string | undefined;
+  /** Pans de toit qui coupent tout ce qui dépasse, en hauteur absolue. */
+  clip: Plane[] | null = null;
   private baked: Baked[] = [];
 
   bake(owner: string): Baked {
@@ -70,16 +73,79 @@ export class Mesher {
   }
 
   quad(key: string, a: V3, b: V3, c: V3, d: V3, uv: [number, number][]) {
-    const m = this.bucket(key);
+    let pts = [a, b, c, d];
     const n = crossN(a, b, c);
+    for (const f of this.clip ?? []) {
+      const over = pts.map((v) => f.a * v[0] + f.b * v[2] + f.c - v[1]);
+      if (over.every((g) => g >= 0)) continue;
+      const src = pts;
+      const map = uv;
+      pts = [];
+      uv = [];
+      src.forEach((v, i) => {
+        const j = (i + 1) % src.length;
+        if (over[i] >= 0) {
+          pts.push(v);
+          uv.push(map[i]);
+        }
+        if (over[i] >= 0 === over[j] >= 0) return;
+        const k = over[i] / (over[i] - over[j]);
+        const mix = (p: number, q: number) => p + (q - p) * k;
+        pts.push([mix(v[0], src[j][0]), mix(v[1], src[j][1]), mix(v[2], src[j][2])]);
+        uv.push([mix(map[i][0], map[j][0]), mix(map[i][1], map[j][1])]);
+      });
+    }
+    if (pts.length < 3) return;
+    const m = this.bucket(key);
     const i = m.pos.length / 3;
-    for (const v of [a, b, c, d]) {
+    for (const v of pts) {
       m.pos.push(...v);
       m.nor.push(...n);
     }
     for (const t of uv) m.uv.push(...t);
-    m.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
-    m.owners.push(this.owner, this.owner);
+    for (let k = 1; k + 1 < pts.length; k++) {
+      m.idx.push(i, i + k, i + k + 1);
+      m.owners.push(this.owner);
+    }
+  }
+
+  /** Surface inclinée posée sur un contour du plan ; la texture suit la pente. */
+  slope(key: string, points: Pt[], f: Plane, up = true) {
+    const m = this.bucket(key);
+    const base = m.pos.length / 3;
+    const g = Math.hypot(f.a, f.b);
+    const e = g > 1e-6 ? { x: f.a / g, y: f.b / g } : { x: 0, y: 1 };
+    const k = Math.hypot(1, g);
+    const s = up ? 1 : -1;
+    for (const p of points) {
+      m.pos.push(p.x, f.a * p.x + f.b * p.y + f.c, p.y);
+      m.nor.push((-f.a / k) * s, s / k, (-f.b / k) * s);
+      m.uv.push(p.x * e.y - p.y * e.x, (p.x * e.x + p.y * e.y) * k);
+    }
+    const turn = points.reduce((t, p, i) => {
+      const q = points[(i + 1) % points.length];
+      return t + p.x * q.y - q.x * p.y;
+    }, 0);
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(points.map((p) => new THREE.Vector2(p.x, p.y)), [])) {
+      if (up === turn > 0) m.idx.push(base + a, base + c, base + b);
+      else m.idx.push(base + a, base + b, base + c);
+      m.owners.push(this.owner);
+    }
+  }
+
+  /** Bandes verticales le long d'un contour, entre deux surfaces parallèles ; tournées vers l'extérieur, ou l'intérieur. */
+  skirt(key: string, points: Pt[], f: Plane, y0: number, y1: number, outward = true) {
+    const turn = points.reduce((t, p, i) => {
+      const q = points[(i + 1) % points.length];
+      return t + p.x * q.y - q.x * p.y;
+    }, 0);
+    const pts = turn > 0 === outward ? points : [...points].reverse();
+    const at = (p: Pt, y: number): V3 => [p.x, f.a * p.x + f.b * p.y + f.c + y, p.y];
+    pts.forEach((p, i) => {
+      const q = pts[(i + 1) % pts.length];
+      const l = Math.hypot(q.x - p.x, q.y - p.y);
+      this.quad(key, at(p, y0), at(p, y1), at(q, y1), at(q, y0), [[0, y0], [0, y1], [l, y1], [l, y0]]);
+    });
   }
 
   /** Boîte orientée : x le long de dir, y vertical, z selon la normale. */

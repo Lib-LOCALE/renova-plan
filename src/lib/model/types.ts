@@ -23,7 +23,7 @@ export type OpeningKind =
 export type FloorMaterial = 'oak' | 'tile' | 'slate' | 'concrete' | 'terracotta' | 'carpet' | 'vinyl';
 export type OutdoorSurface = 'grass' | 'wood-deck' | 'stone' | 'gravel' | 'asphalt' | 'paving' | 'soil' | 'water';
 export type StairShape = 'straight' | 'quarter' | 'half';
-export type RoofKind = 'gable' | 'flat';
+export type RoofKind = 'gable' | 'hip' | 'shed' | 'flat';
 export type Funding = 'eco-ptz' | 'bank' | 'cash' | 'aid' | 'none';
 export type WorkState = 'idea' | 'quote' | 'signed' | 'done';
 
@@ -140,6 +140,10 @@ export interface Stair {
   status: Status;
   /** Limite l'escalier au plan ou à la maquette quand les deux lectures diffèrent. */
   view?: '2d' | '3d';
+  /** Perce le plancher du dessus (oui par défaut). */
+  well?: boolean;
+  /** Garde-corps autour de la trémie (oui par défaut). */
+  guard?: boolean;
 }
 
 export interface Dimension {
@@ -176,6 +180,10 @@ export interface Roof {
   color: string;
   /** Hauteur de pose depuis le sol du niveau ; par défaut, le haut du niveau. */
   base?: number;
+  /** Monopente : côté bas inversé. */
+  flip?: boolean;
+  /** Couverture à refaire, comptée au budget. */
+  redo?: boolean;
 }
 
 export interface Underlay {
@@ -252,6 +260,7 @@ export interface Prices {
   wicket: number;
   door: number;
   window: number;
+  roofing: number;
 }
 
 export interface Project {
@@ -304,6 +313,7 @@ export const DEFAULT_PRICES: Prices = {
   wicket: 850,
   door: 340,
   window: 780,
+  roofing: 165,
 };
 
 export const DEFAULT_BUDGET: Budget = { waste: 10, vat: 10, plan: true };

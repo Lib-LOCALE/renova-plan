@@ -18,6 +18,7 @@ import {
   wallOpenings,
   wallPolygon,
 } from '../model/geometry';
+import { CARREZ_HEIGHT, headroom, openWells, stairRect, wellRails } from '../model/roof';
 import type { Dimension, Opening, Phase, Project, Pt, Wall } from '../model/types';
 import { visibleIn } from '../model/types';
 import { dimPoints, levelWalls } from './hit';
@@ -81,6 +82,11 @@ export const PLAN_CSS = `
 .pl .st{fill:var(--plan-sheet);fill-opacity:.7;stroke:var(--plan-ink);stroke-width:1px}
 .pl .sd{fill:none;stroke:var(--plan-soft);stroke-width:.8px}
 .pl .sa{fill:none;stroke:var(--plan-ink);stroke-width:1.25px}
+.pl .vd{fill:var(--plan-sheet);fill-opacity:.85;stroke:var(--plan-ink);stroke-width:1px}
+.pl .vx{fill:none;stroke:var(--plan-soft);stroke-width:.8px;stroke-dasharray:6 4}
+.pl .gr{fill:none;stroke:var(--plan-ink);stroke-width:2px}
+.pl .hr{fill:none;stroke:var(--mark);stroke-width:1.1px;stroke-dasharray:7 4;pointer-events:none}
+.pl .ht{font-size:calc(10px / var(--k));font-weight:600;text-anchor:middle;fill:var(--mark);pointer-events:none}
 .pl .solid{fill:url(#pl-solid);stroke:var(--plan-wall);stroke-width:1px}
 .pl .dm{fill:none;stroke:var(--plan-soft);stroke-width:.9px}
 .pl .dm.auto{stroke-opacity:.75}
@@ -325,6 +331,20 @@ export function planPieces(p: Project, level: string, phase: Phase, opts: Markup
   for (const r of rooms) {
     const cls = `rm${mark(r.status)}${opts.highlight === r.id ? ' hot' : ''}`;
     s += `<polygon data-id="${esc(r.id)}" class="${cls}" fill="${esc(r.color)}" points="${poly(r.points)}"/>`;
+  }
+  for (const r of rooms) {
+    // Sous rampants : limite des 1,80 m qui comptent en loi Carrez.
+    const low = headroom(p, r, r.ceiling ?? p.levels.find((l) => l.id === level)?.height ?? 2.5);
+    if (!low) continue;
+    s += low.length > 2 ? `<polygon class="hr" points="${poly(low)}"/>` : '';
+    const top = low.length > 2 && bounds(low);
+    if (top) s += `<text class="ht" x="${n(top.minX + top.w / 2)}" y="${n(top.minY)}" dy="-.4em">${n(CARREZ_HEIGHT).toFixed(2).replace('.', ',')} m</text>`;
+  }
+  for (const w of openWells(p, level, phase)) {
+    const q = stairRect(w);
+    s += `<g class="well"><polygon class="vd" points="${poly(q)}"/><path class="vx" d="M${P(q[0])}L${P(q[2])}M${P(q[1])}L${P(q[3])}"/>`;
+    for (const e of wellRails(p, level, phase, w)) s += `<path class="gr" d="M${P(e.a)}L${P(e.b)}"/>`;
+    s += '</g>';
   }
   for (const st of p.stairs) {
     if (st.level === level && st.view !== '3d' && visibleIn(st.status, phase)) s += `<g data-id="${esc(st.id)}" transform="translate(${n(st.x)} ${n(st.y)}) rotate(${n(st.rotation)})">${stairSymbol(st.w, st.d, st.shape, st.steps, st.flip)}</g>`;

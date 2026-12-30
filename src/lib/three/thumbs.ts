@@ -2,7 +2,8 @@ import { catalogEntry, isGateKind, itemElevation, OPENING_DEFAULTS } from '../mo
 import { addBoxedRoom, addItem, addOpening, addStair, addWall, addZone, setPlot } from '../model/ops';
 import { ANNEX_PRESETS, placeRoom, PLOT_PRESETS, ROOM_PRESETS, ZONE_PRESETS } from '../model/place';
 import { rectPoints } from '../model/geometry';
-import type { Item, OpeningKind, StairShape } from '../model/types';
+import { coverWithRoof, riseFor } from '../model/roof';
+import type { Item, OpeningKind, RoofKind, StairShape } from '../model/types';
 import { emptyProject } from '../model/types';
 import { HouseScene, type SceneOptions } from './scene';
 
@@ -67,6 +68,13 @@ function draw(s: HouseScene, key: string, source?: ThumbSource): string {
     const r = ROOM_PRESETS.find((x) => x.id === id)!;
     addBoxedRoom(p, 'l0', r.name, -r.w / 2, -r.h / 2, r.w, r.h, r.material).color = r.color;
     return s.capture(p, { ...OPTS, cut: 0.42, tint: true }, [0, 0.3, 0], [0.32, 1, 0.72], Math.hypot(r.w, r.h) * 1.75 + 1);
+  }
+  if (type === 'roof') {
+    addBoxedRoom(p, 'l0', '', -3, -2, 6, 4, 'oak', 'existing', 'exterior');
+    const roof = coverWithRoof(p, 'l0', id as RoofKind)!;
+    roof.overhang = 0.35;
+    if (id !== 'flat') roof.rise = riseFor(roof, id === 'shed' ? 14 : 36);
+    return s.capture(p, { ...OPTS, mode: 'exterior' }, [0, 1.7, 0], [0.6, 0.42, 0.85], 14.5);
   }
   if (type === 'stair') {
     const shape = id as StairShape;

@@ -277,21 +277,34 @@ export function asymPts(w: number, d: number, left: boolean, inset = 0): Pt[] {
 
 /** Partie d'un polygone, même en L ou en U, située dans un rectangle droit. */
 export function clipToRect(points: Pt[], x0: number, y0: number, x1: number, y1: number): Pt[] {
-  let out = points;
-  const cut = (inside: (p: Pt) => number) => {
-    const src = out;
-    out = [];
-    src.forEach((a, i) => {
-      const b = src[(i + 1) % src.length];
-      const da = inside(a);
-      const db = inside(b);
-      if (da >= 0) out.push(a);
-      if (da >= 0 !== db >= 0) out.push(lerp(a, b, da / (da - db)));
-    });
-  };
-  cut((p) => p.x - x0);
-  cut((p) => x1 - p.x);
-  cut((p) => p.y - y0);
-  cut((p) => y1 - p.y);
+  return clipHalf(clipHalf(clipHalf(clipHalf(points, 1, 0, -x0), -1, 0, x1), 0, 1, -y0), 0, -1, y1);
+}
+
+/** Partie d'un polygone où a·x + b·y + c est positif. */
+export function clipHalf(points: Pt[], a: number, b: number, c: number): Pt[] {
+  const out: Pt[] = [];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    const dp = a * p.x + b * p.y + c;
+    const dq = a * q.x + b * q.y + c;
+    if (dp >= 0) out.push(p);
+    if (dp >= 0 !== dq >= 0) out.push(lerp(p, q, dp / (dp - dq)));
+  });
   return out;
+}
+
+/** Polygone moins une découpe convexe, rendu en morceaux sans trou. */
+export function subtractConvex(points: Pt[], hole: Pt[]): Pt[][] {
+  const ring = signedArea(hole) > 0 ? hole : [...hole].reverse();
+  const out: Pt[][] = [];
+  let rest = points;
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    const [a, b] = [p.y - q.y, q.x - p.x];
+    const c = -(a * p.x + b * p.y);
+    out.push(clipHalf(rest, -a, -b, -c));
+    rest = clipHalf(rest, a, b, c);
+  });
+  if (rest.length < 3 || polygonArea(rest) < 1e-5) return [points];
+  return out.filter((x) => x.length > 2 && polygonArea(x) > 1e-5);
 }

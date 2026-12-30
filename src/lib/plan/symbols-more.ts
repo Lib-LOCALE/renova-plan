@@ -40,6 +40,18 @@ export function moreItemSymbol(kind: string, w: number, d: number): string | nul
       const mark = kind === 'x-ballon' ? circle(0, cy, r * 0.4) : line(-r * 0.6, cy, r * 0.6, cy) + line(0, cy - r * 0.6, 0, cy + r * 0.6);
       return bracket + circle(0, cy, r, 'fu') + mark;
     }
+    case 'x-block':
+      return base('fu', 0);
+    case 'x-round':
+      return `<ellipse class="fu" rx="${n(w / 2)}" ry="${n(d / 2)}"/>`;
+    case 'x-wedge':
+      return base('fu', 0) + line(x + 0.05, 0, -x - 0.05, 0) + line(-x - 0.15, -0.07, -x - 0.05, 0) + line(-x - 0.15, 0.07, -x - 0.05, 0);
+    case 'x-guard-rail':
+      return base('fu', 0) + line(x, 0, -x, 0);
+    case 'x-niche':
+      return base('fu', 0) + line(x, y, -x, -y);
+    case 'x-roof-window':
+      return base('fu-up', 0) + rect(x + 0.07, y + 0.07, w - 0.14, d - 0.14) + line(x + 0.07, y + 0.07, -x - 0.07, -y - 0.07) + line(x + 0.07, -y - 0.07, -x - 0.07, y + 0.07);
     case 'x-ballon-h':
       return base('fu', 0.06) + line(x + 0.05, 0, -x - 0.05, 0);
     case 'x-ballon-plat':

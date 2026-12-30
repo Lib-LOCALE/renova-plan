@@ -99,6 +99,41 @@ export function buildMoreItem(ctx: DrawCtx): boolean {
       for (const x of [-hw * 0.6, hw * 0.6]) rb(x - 0.025, x + 0.025, -hd, 0, h * 0.45, h * 0.55, METAL, 0.003);
       return true;
     }
+    case 'x-block':
+      rb(-hw, hw, -hd, hd, 0, h, color, 0.001);
+      return true;
+    case 'x-round':
+      m.prism(circlePts(0, 0, 1, 40).map((q) => local({ x: q.x * hw, y: q.y * hd })), baseY, baseY + h, color, color, color);
+      return true;
+    case 'x-wedge': {
+      const z = [-hd, hd];
+      m.quad(color, v3(-hw, 0, hd), v3(hw, h, hd), v3(hw, h, -hd), v3(-hw, 0, -hd), [[0, 0], [w, 0], [w, d], [0, d]]);
+      m.quad(color, v3(hw, 0, hd), v3(hw, 0, -hd), v3(hw, h, -hd), v3(hw, h, hd), [[0, 0], [d, 0], [d, h], [0, h]]);
+      m.triangle(color, v3(-hw, 0, z[1]), v3(hw, 0, z[1]), v3(hw, h, z[1]));
+      m.triangle(color, v3(hw, 0, z[0]), v3(-hw, 0, z[0]), v3(hw, h, z[0]));
+      return true;
+    }
+    case 'x-guard-rail': {
+      const posts = Math.max(1, Math.ceil(w / 1.2));
+      const bars = Math.max(2, Math.ceil(w / 0.11));
+      rb(-hw, hw, -hd, hd, h - 0.04, h, color, 0.005);
+      rb(-hw, hw, -0.01, 0.01, 0.08, 0.1, color, 0.002);
+      for (let i = 0; i <= posts; i++) rb(-hw + (i * (w - 0.04)) / posts, -hw + (i * (w - 0.04)) / posts + 0.04, -0.02, 0.02, 0, h - 0.04, color, 0.002);
+      for (let i = 1; i < bars; i++) rb(-hw + (i * w) / bars - 0.006, -hw + (i * w) / bars + 0.006, -0.006, 0.006, 0.1, h - 0.04, color, 0.001);
+      return true;
+    }
+    case 'x-niche': {
+      const e = 0.025;
+      rb(-hw, hw, -hd, -hd + 0.01, 0, h, tone(base2, 0.8), 0.001);
+      rb(-hw, hw, -hd, hd, 0, e, color, 0.001);
+      rb(-hw, hw, -hd, hd, h - e, h, color, 0.001);
+      for (const a of [-hw, hw - e]) rb(a, a + e, -hd, hd, e, h - e, color, 0.001);
+      return true;
+    }
+    case 'x-roof-window':
+      for (const [x0, x1, z0, z1] of [[-hw, hw, -hd, -hd + 0.07], [-hw, hw, hd - 0.07, hd], [-hw, -hw + 0.07, -hd + 0.07, hd - 0.07], [hw - 0.07, hw, -hd + 0.07, hd - 0.07]]) rb(x0, x1, z0, z1, 0, h, color, 0.002);
+      m.prism([{ x: -hw + 0.07, y: -hd + 0.07 }, { x: hw - 0.07, y: -hd + 0.07 }, { x: hw - 0.07, y: hd - 0.07 }, { x: -hw + 0.07, y: hd - 0.07 }].map(local), baseY + h * 0.5, baseY + h * 0.6, 'glass', null, null);
+      return true;
     case 'x-chaudiere':
       rb(-hw, hw, -hd, hd, 0, h, color, 0.015);
       rb(-hw + 0.03, hw - 0.03, hd - 0.002, hd + 0.004, 0.05, 0.14, DARK, 0.004);
