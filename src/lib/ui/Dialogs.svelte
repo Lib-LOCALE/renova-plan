@@ -1,5 +1,6 @@
 <script lang="ts">
   import { X } from '@lucide/svelte';
+  import { board, CIRCUIT_LABEL } from '../model/electric';
   import { computeEstimate, fmtArea, fmtEur } from '../model/estimate';
   import { polygonArea } from '../model/geometry';
   import type { Phase } from '../model/types';
@@ -26,6 +27,7 @@
   const close = () => (app.dialog = null);
   const est = $derived(computeEstimate(app.project));
   const shopping = $derived(est.lines.filter((l) => l.lot === 'Équipement'));
+  const elecBoard = $derived(board(app.project, 'after'));
   const KEYS: [string, string][] = [
     ['Glisser un objet', 'Le déplacer'], ['Glisser le vide', 'Tourner ou déplacer la vue'], ['Clic droit + glisser', 'Déplacer la vue en 3D'], ['Molette', 'Zoomer'], ['R', 'Tourner l’objet'], ['Suppr', 'Supprimer'], ['Échap', 'Annuler l’action en cours'], ['Ctrl+Z · Ctrl+Y', 'Annuler, rétablir'], ['Ctrl+D', 'Copier'], ['Ctrl+S', 'Enregistrer'], ['1 · 2 · 3', '3D, plan, les deux'], ['Maj + glisser', 'Sélectionner plusieurs objets'],
   ];
@@ -116,6 +118,18 @@
         <table><thead><tr><th>{t('Lot')}</th><th>{t('Poste')}</th><th>{t('Artisan')}</th><th>RGE</th><th class="n">{t('Montant')}</th></tr></thead>
           <tbody>{#each app.project.works as w}<tr><td>{w.lot}</td><td>{w.label}</td><td>{w.artisan}</td><td>{w.rge ? t('Oui') : t('Non')}</td><td class="n">{fmtEur(w.amount)}</td></tr>{/each}</tbody>
           <tfoot><tr><td colspan="4">{t('Total')}</td><td class="n">{fmtEur(est.works)}</td></tr></tfoot>
+        </table>
+      {/if}
+      {#if elecBoard.groups.length}
+        <h2>{t('Tableau électrique (indicatif)')}</h2>
+        <table><thead><tr><th>{t('Rangée')}</th><th>{t('Différentiel')}</th><th>{t('Circuit')}</th><th class="n">{t('Calibre (A)')}</th><th class="n">{t('Câble (mm²)')}</th><th>{t('Pièces')}</th></tr></thead>
+          <tbody>
+            {#each elecBoard.groups as g, gi}
+              {#each g.circuits as c}
+                <tr><td>{gi + 1}</td><td>{g.rating} A · 30 mA · {g.type}</td><td>{t(CIRCUIT_LABEL[c.kind])}</td><td class="n">{c.breaker}</td><td class="n">{String(c.section).replace('.', ',')}</td><td>{c.rooms.map((rn) => t(rn)).join(', ')}</td></tr>
+              {/each}
+            {/each}
+          </tbody>
         </table>
       {/if}
     </section>

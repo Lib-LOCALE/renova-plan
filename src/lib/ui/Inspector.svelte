@@ -2,6 +2,7 @@
   import { ArrowDown, ArrowUp, BookmarkPlus, Check, Copy, Fence, ImagePlus, Plus, Scan, Trash2, X } from '@lucide/svelte';
   import { CATALOG, CATALOG_GROUPS, CATALOG_RETIRED, catalogEntry, catalogFinishes, chipFor, isOutdoorWall, itemElevation, MATERIALS, OPENING_DEFAULTS, OUTDOOR_SURFACES, ROOM_CHIPS, WALL_DEFAULTS } from '../model/catalog';
   import { isPaint, setCover, textureOf, WALL_COVERS, WALL_PAINTS, wallParts, type WallPart } from '../model/covers';
+  import { isFixedLamp, isSwitch, itemRoom, switchLinks, toggleControl } from '../model/electric';
   import { canLight, lumensOf, MAX_LUMENS, toneOf, TONES } from '../model/lamps';
   import { fmtArea, fmtLen, roomWorks } from '../model/estimate';
   import { add, bounds, centroid, dist, mul, polygonArea, polygonPerimeter, round, wallDir, wallLength } from '../model/geometry';
@@ -372,6 +373,22 @@
         </div>
         <div class="seg full" role="group" aria-label={t('Teinte de la lumière')}>
           {#each Object.entries(TONES) as [id, x]}<button aria-pressed={toneOf(item) === id} title={`${x.kelvin} K`} onclick={() => setI((i) => (i.light = { ...i.light, tone: id as LampTone }))}>{t(x.label)}</button>{/each}
+        </div>
+      {/if}
+      {#if isSwitch(item.kind)}
+        {@const lamps = app.project.items.filter((l) => l.level === item.level && visibleIn(l.status, app.phase) && isFixedLamp(l.kind))}
+        {@const linked = new Set(switchLinks(app.project, app.phase).filter((lk) => lk.from.id === item.id).map((lk) => lk.to.id))}
+        <div class="field">
+          <span>{t('Lampes commandées')}</span>
+          {#if lamps.length}
+            {#each lamps as l (l.id)}
+              {@const lr = itemRoom(app.project, l, app.phase)}
+              <label class="check"><input type="checkbox" checked={linked.has(l.id)} onchange={() => app.commit((p) => toggleControl(p, item.id, l.id, app.phase))} />{l.label || t(catalogEntry(l.kind).label)}{#if lr} <small>· {t(lr.name)}</small>{/if}</label>
+            {/each}
+          {:else}
+            <p class="muted">{t('Aucune lampe fixe à ce niveau.')}</p>
+          {/if}
+          {#if item.controls}<button class="btn" onclick={() => setI((i) => (i.controls = undefined))}>{t('Par défaut (toute la pièce)')}</button>{/if}
         </div>
       {/if}
       {#if !item.model}<button class="btn" onclick={() => app.keepArticle(item, item.label || t(meta.label))}><BookmarkPlus size={14} />{t('Garder dans Mes meubles')}</button>{/if}

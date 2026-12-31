@@ -15,6 +15,7 @@
   import Icon from './lib/ui/Icon.svelte';
   import Dialogs from './lib/ui/Dialogs.svelte';
   import Inspector from './lib/ui/Inspector.svelte';
+  import NetworksPanel from './lib/ui/NetworksPanel.svelte';
   import PlanView from './lib/ui/PlanView.svelte';
   import RoomsPanel from './lib/ui/RoomsPanel.svelte';
   import SunPanel from './lib/ui/SunPanel.svelte';
@@ -176,6 +177,7 @@
       <div class="isle">
         <button class="sum" title={t('Pièces')} aria-pressed={app.panel === 'rooms'} onclick={() => togglePanel('rooms')}>{fmtArea(est.carrezArea)}</button>
         <button class="sum" title={t('Budget')} aria-pressed={app.panel === 'budget'} onclick={() => togglePanel('budget')}><Icon name="wallet" size={19} />{fmtEur(est.total)}</button>
+        <button class="sq" title={t('Réseaux')} aria-label={t('Réseaux')} aria-pressed={app.panel === 'networks'} onclick={() => togglePanel('networks')}><Icon name="bolt" /></button>
         {#if updater.status === 'ready' && updater.available}
           <button class="update-ready" disabled={updater.installing} onclick={() => updater.installNow()} title={`${t('Installer la mise à jour')} v${updater.available}`}><Download size={18} /><span>{t('Mettre à jour')}</span></button>
         {/if}
@@ -249,6 +251,7 @@
         {/if}
         <label class="check"><input type="checkbox" bind:checked={app.showFurniture} />{t('Meubles')}</label>
         <label class="check"><input type="checkbox" bind:checked={app.showElectrical} />{t('Électricité')}</label>
+        <label class="check"><input type="checkbox" bind:checked={app.showWater} />{t('Plomberie')}</label>
         {#if app.layout !== '3d'}<label class="check"><input type="checkbox" bind:checked={app.showDims} />{t('Cotes')}</label>
           <label class="check"><input type="checkbox" bind:checked={app.showLabels} />{t('Noms des pièces')}</label>
           <hr />
@@ -270,10 +273,10 @@
   {#if app.panel}
     <aside class="side" data-ui aria-label={t('Panneau')}>
       <div class="side-head">
-        <h2>{app.panel === 'rooms' ? t('Pièces') : app.panel === 'budget' ? t('Budget') : app.panel === 'sun' ? t('Terrain et soleil') : app.selection.length ? t('Détails') : t('Réglages')}</h2>
+        <h2>{app.panel === 'rooms' ? t('Pièces') : app.panel === 'budget' ? t('Budget') : app.panel === 'networks' ? t('Réseaux') : app.panel === 'sun' ? t('Terrain et soleil') : app.selection.length ? t('Détails') : t('Réglages')}</h2>
         <button class="icon" aria-label={t('Fermer')} onclick={() => (app.panel = null)}><X size={19} /></button>
       </div>
-      <div class="side-body">{#if app.panel === 'rooms'}<RoomsPanel />{:else if app.panel === 'sun'}<SunPanel />{:else if app.panel === 'props'}<Inspector />{:else}<BudgetPanel />{/if}</div>
+      <div class="side-body">{#if app.panel === 'rooms'}<RoomsPanel />{:else if app.panel === 'networks'}<NetworksPanel />{:else if app.panel === 'sun'}<SunPanel />{:else if app.panel === 'props'}<Inspector />{:else}<BudgetPanel />{/if}</div>
     </aside>
   {/if}
 

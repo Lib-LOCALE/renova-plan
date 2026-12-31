@@ -4,7 +4,10 @@
   import { editor, type ViewAdapter } from '../state/editor.svelte';
   import { t } from '../state/i18n.svelte';
   import { FAR_SCALE, PLAN_CSS, PLAN_DEFS, planBounds, planPieces } from '../plan/markup';
+  import { isFixedLamp, isSwitch } from '../model/electric';
   import { dialCircle, shadows, sunAt } from '../model/sun';
+  import { waterNet } from '../model/water';
+  import { focusMarkup, pipeMarkup, wireMarkup } from '../plan/network';
   import SunDial from './SunDial.svelte';
   import Pins from './Pins.svelte';
   import SelectionBar from './SelectionBar.svelte';
@@ -28,6 +31,14 @@
   };
 
   const pieces = $derived(planPieces(app.project, app.level, app.phase, { highlight: app.hoverRoom, labels: app.showLabels, furniture: app.showFurniture, electrical: app.showElectrical, dims: app.showDims, tr: t }));
+  const selectedItem = $derived(app.selection.length === 1 && app.selection[0].kind === 'item' ? app.project.items.find((i) => i.id === app.selection[0].id) : undefined);
+  const showWires = $derived(app.showElectrical && ((app.panel === 'networks' && app.networkTab === 'elec') || (!!selectedItem && (isSwitch(selectedItem.kind) || isFixedLamp(selectedItem.kind)))));
+  const showPipes = $derived(app.showWater || (app.panel === 'networks' && app.networkTab === 'water'));
+  const netSvg = $derived(
+    (showPipes ? pipeMarkup(waterNet(app.project, app.level, app.phase)) : '') +
+      (showWires ? wireMarkup(app.project, app.level, app.phase, selectedItem?.id) : '') +
+      (app.panel === 'networks' && app.networkFocus.length ? focusMarkup(app.project, app.level, app.networkFocus) : ''),
+  );
   const ground = $derived(app.level === app.project.levels[0]?.id);
   const shade = $derived(app.sun && ground ? shadows(app.project, app.phase, sunAt(app.project, app.season, app.hour), app.season) : null);
   const outline = (list: { x: number; y: number }[][]) => list.map((q) => `<polygon points="${q.map((c) => `${c.x.toFixed(3)},${c.y.toFixed(3)}`).join(' ')}"/>`).join('');
@@ -145,6 +156,7 @@
       <defs><pattern id="grid-a" width={gridStep} height={gridStep} patternUnits="userSpaceOnUse"><path d={`M${gridStep} 0H0V${gridStep}`} class="g1" /></pattern></defs>
       <rect x={cam.x} y={cam.y} width={size.w / cam.k} height={size.h / cam.k} fill="url(#grid-a)" />
       {#each pieces as piece, i}{@html piece}{#if !i && shade}<g class="shade">{@html outline(shade.dense)}</g><g class="shade light">{@html outline(shade.light)}</g>{/if}{/each}
+      {#if netSvg}<g class="nets">{@html netSvg}</g>{/if}
       {#if app.sun && ground}<SunDial k={cam.k} view={adapter} />{/if}
       {#each shapes as s}<polygon class={`ov ${s.tone}`} points={s.pts.map((p) => `${p.x},${p.y}`).join(' ')} />{/each}
       {#each handles as h}{#if h.round}<circle class="hd" cx={h.p.x} cy={h.p.y} r={7 / cam.k} />{:else}<rect class="hd" x={h.p.x - 7 / cam.k} y={h.p.y - 7 / cam.k} width={14 / cam.k} height={14 / cam.k} />{/if}{/each}

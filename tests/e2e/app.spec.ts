@@ -335,8 +335,10 @@ test('nouveautés : une fois après une mise à jour, puis depuis le menu', asyn
     localStorage.removeItem('renovaplan.nouveautes');
   });
   await page.reload();
-  await expect(news).toContainText('Sur Mac, et en pieds et pouces');
+  await expect(news).toContainText('Électricité vérifiée et tracé de l’eau');
   await expect(news.getByRole('button', { name: 'Précédent' })).toBeDisabled();
+  await news.getByRole('button', { name: 'Suivant' }).click();
+  await expect(news).toContainText('Sur Mac, et en pieds et pouces');
   await news.getByRole('button', { name: 'Suivant' }).click();
   await expect(news).toContainText('Le soir, vos lampes éclairent');
   await news.getByRole('button', { name: 'Suivant' }).click();
@@ -846,5 +848,75 @@ test('cotes : pieds et pouces lus et tapés', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Ce qui est affiché' }).click();
   await expect(page.locator('svg.pl')).toContainText(/\d+' \d+½?"/);
   if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('pieds.png') });
+  expect(errors).toEqual([]);
+});
+
+test('réseaux : contrôle électrique, tableau et tracé de l’eau', async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await page.goto('/?demo=1');
+  await page.keyboard.press('2');
+  const state = '/src/lib/state/app.svelte.ts';
+  await page.evaluate(async (m) => {
+    const { app } = await import(m);
+    const { addItem } = await import('/src/lib/model/ops.ts');
+    const bath = app.project.rooms.find((r: { name: string }) => /bain/i.test(r.name))!;
+    const kitchen = app.project.rooms.find((r: { name: string }) => /cuisine/i.test(r.name))!;
+    const xs = bath.points.map((q: { x: number }) => q.x);
+    const ys = bath.points.map((q: { y: number }) => q.y);
+    const bx = Math.min(...xs);
+    const by = Math.min(...ys);
+    const kxs = kitchen.points.map((q: { x: number }) => q.x);
+    const kys = kitchen.points.map((q: { y: number }) => q.y);
+    const kx = Math.min(...kxs);
+    const ky = Math.min(...kys);
+    app.commit((p: unknown) => {
+      const proj = p as { items: Array<Record<string, unknown>> };
+      const put = (kind: string, x: number, y: number, extra: Record<string, unknown> = {}) => {
+        const it = addItem(proj as never, 'l0', kind, x, y);
+        Object.assign(it, { x, y, rotation: 0 }, extra);
+      };
+      // Équipements d'eau et une prise trop proche de la douche/baignoire.
+      put('eau-arrivee', kx + 0.3, ky + 0.3);
+      put('eau-chute', bx + 0.2, by + 0.2);
+      put('ballon-200', kx + 0.8, ky + 0.4);
+      put('elec-inter', kx + 0.2, ky + 1.0);
+      put('elec-plafonnier', kx + 1.5, ky + 1.5);
+      put('elec-prise-double', kx + 1.0, ky + 0.05);
+      put('cui-plaque-ind-4f-60', kx + 2.0, ky + 0.4);
+      const tub = proj.items.find((i) => i.kind === 'bathtub' || i.kind === 'shower') as { x: number; y: number } | undefined;
+      if (tub) put('elec-prise-ip44', tub.x + 0.35, tub.y + 0.15);
+      else {
+        put('bathtub', bx + 1.0, by + 0.5);
+        put('elec-prise-ip44', bx + 1.35, by + 0.6);
+      }
+      put('elec-spot', bx + 1.0, by + 1.0);
+      put('elec-inter', bx + 0.2, by + 1.0);
+    });
+  }, state);
+
+  await page.getByRole('button', { name: 'Réseaux' }).click();
+  const side = page.locator('aside.side');
+  await expect(side.locator('h2')).toHaveText('Réseaux');
+  await expect(side.locator('.alert').first()).toBeVisible();
+  await expect(side.locator('.ln .add').first()).toBeVisible();
+  await expect(page.locator('svg.pl .nw-elec').first()).toBeVisible();
+
+  // Poser depuis la liste lance le placement, puis Échap annule.
+  await side.locator('.ln .add').first().click();
+  await page.keyboard.press('Escape');
+
+  // Cliquer un disjoncteur affiche son détail et surligne ses éléments sur le plan.
+  await side.locator('.din .br').first().click();
+  await expect(side.locator('.circuit-info')).toBeVisible();
+  await expect(page.locator('svg.pl .nw-focus').first()).toBeVisible();
+  if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('reseaux-elec.png') });
+
+  // Onglet Eau : longueurs estimées et tuyaux visibles sur le plan.
+  await side.getByRole('tab', { name: 'Eau' }).click();
+  await expect(side).toContainText('Longueurs estimées');
+  await expect(page.locator('svg.pl .nw-cold').first()).toBeVisible();
+  await expect(page.locator('svg.pl .nw-hot').first()).toBeVisible();
+  await expect(page.locator('svg.pl .nw-waste').first()).toBeVisible();
+  if (process.env.CAPTURES) await page.screenshot({ path: info.outputPath('reseaux-eau.png') });
   expect(errors).toEqual([]);
 });

@@ -1,4 +1,5 @@
 import { NEWS, unseenNews, type News } from './news';
+import { boardCsv } from '../model/electric';
 import { estimateCsv } from '../model/estimate';
 import { parseProject } from '../model/migrate';
 import { bounds } from '../model/geometry';
@@ -18,7 +19,7 @@ import { beforeAfter, putPictures, syncPictures } from './pictures';
 
 export type Tool = 'select' | 'erase' | 'wall' | 'room' | 'detect' | 'split' | 'dim' | 'note' | 'measure' | 'calibrate' | 'plot' | 'zone' | 'pin';
 export type ViewLayout = 'plan' | 'split' | '3d';
-export type Panel = 'props' | 'rooms' | 'budget' | 'sun';
+export type Panel = 'props' | 'rooms' | 'budget' | 'sun' | 'networks';
 export type Theme = 'light' | 'dark' | 'dracula';
 
 /** Place prise sur les bords par les panneaux flottants, en pixels. */
@@ -102,6 +103,9 @@ class AppState {
   snap = $state(true);
   showFurniture = $state(true);
   showElectrical = $state(true);
+  showWater = $state(false);
+  networkTab = $state<'elec' | 'water'>('elec');
+  networkFocus = $state.raw<string[]>([]);
   showLabels = $state(true);
   showDims = $state(false);
   theme = $state<Theme>('light');
@@ -657,6 +661,10 @@ class AppState {
 
   exportCsv() {
     return this.exported(() => exportFile(`${this.safeName} - chiffrage.csv`, estimateCsv(this.project), 'text/csv'));
+  }
+
+  exportBoardCsv() {
+    return this.exported(() => exportFile(`${this.safeName} - tableau.csv`, boardCsv(this.project, this.phase, t), 'text/csv;charset=utf-8'));
   }
 
   exportDxf() {

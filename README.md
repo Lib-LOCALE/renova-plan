@@ -36,6 +36,7 @@ It is a native desktop app: no account, no subscription, no telemetry. Your proj
 **Build by dragging**
 - Drag a room, a wall, a door, a window or a piece of furniture from the seven-family bottom drawer into the plan or straight into the 3D view.
 - Search the whole catalogue at once (kitchen, bathroom, water heaters, heating, electrical NF C 15-100 layer) in real shop sizes and finish palettes (IKEA, Leroy Merlin, Castorama/Brico Dépôt, Legrand/Schneider), and keep your own items in My furniture.
+- Check electrical requirements room by room (NF C 15-100), inspect an indicative consumer unit (CSV export) and route cold, hot and waste water pipes along walls in the Networks panel.
 - Rooms snap to neighbouring walls and furniture backs onto the nearest wall.
 - Quick actions float next to the selected object: rotate, copy, change the floor, delete.
 

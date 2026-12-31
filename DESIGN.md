@@ -75,4 +75,5 @@ La maquette d'abord. Le plan ou la 3D occupe toute la fenêtre, posé sur un fon
 
 - **[layout]** Planches à l'échelle : habillage « bandeau d'atelier » (cartouche en bandeau, bleu de travail), rendu couleur, lavis ou trait au choix.
 - **[layout]** Vues gardées et photos de chantier dans une pellicule en bas, à la place du tiroir ; « Comparer » tire un rideau Avant/Après sur toute la 3D. *(Pourquoi : Piste A « La pellicule » validée au Studio le 2026-12-30)*
+- **[layout]** Électricité et plomberie dans un panneau « Réseaux » à droite (comme Pièces et Budget), onglets Électricité / Eau, liste par pièce avec bouton « Poser », tableau électrique en bas et tracés sur le plan. — Pourquoi : Piste A « Le panneau » validée au Studio le 2026-12-30
 <!-- basilou-studio:fin -->
